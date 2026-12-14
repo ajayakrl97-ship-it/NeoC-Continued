@@ -11,7 +11,7 @@
 ![Language](https://img.shields.io/badge/Runtime-Pure%20C%2B%2B23%20%2F%20D3D12-00599C?style=for-the-badge&logo=cplusplus)
 ![VRAM](https://img.shields.io/badge/Peak%20VRAM-%3C%208.0%20GB-76B900?style=for-the-badge&logo=nvidia)
 
-[Download Latest Release](https://github.com/ajayakrl97-ship-it/NeoC-Continued/releases/latest) · [Benchmark Results](#-benchmark-results) · [Quick Start](#-quick-start) · [Reflex 2 Setup](#-nvidia-reflex-2-frame-warp) · [Changelog](#-optimization-waves-o1o18)
+[Download Latest Release](https://github.com/ajayakrl97-ship-it/NeoC-Continued/releases/latest) · [Benchmark Results](#benchmark-results) · [Quick Start](#quick-start) · [Reflex 2 Setup](#nvidia-reflex-2-frame-warp) · [Benchmarking](#built-in-benchmarking-larpbench)
 
 </div>
 
@@ -23,24 +23,24 @@
 
 It focuses on four concrete goals **without downgrading graphics settings, resolution, or ray tracing**:
 
-1. **Maximum Frame Rate:** Eliminates CPU submission bottlenecks (`0.8–1.0 ms/frame` idle) and optimizes shader codegen across all 655+ game shaders.
+1. **Maximum Frame Rate:** Eliminates CPU submission bottlenecks (`0.8–1.0 ms/frame` idle), enables direct native DXIL `f16` ALU + half fast-math, static BLAS `PREFER_FAST_TRACE`, and global barrier coalescing.
 2. **Rock-Solid VRAM Safety Net:** Keeps peak VRAM under **8.0 GB** across 17-minute multi-route sessions on 12 GB GPUs — eliminating WDDM memory-spill stutters and freezes.
-3. **Clean Ray-Traced Visuals:** Fixes the notorious **building & balcony RT reflection flicker** (`6d7fe7745ab9c6d8`) *without* disabling ray-traced reflections.
-4. **Ultra-Low Latency:** Ships with **NVIDIA Reflex Boost** enabled by default and opt-in **NVIDIA Reflex 2 Frame Warp** (`NVSDK_NGX_Feature_Latewarp`, feature 15) with pure-rotation warping.
+3. **Clean Ray-Traced Visuals:** Fixes the **building & balcony RT reflection flicker** across all 8 RT V-Buffer & gather shaders (`39` ray query sites) *without* disabling ray-traced reflections.
+4. **Ultra-Low Latency:** Ships with **NVIDIA Reflex Boost** enabled by default and opt-in **NVIDIA Reflex 2 Frame Warp** (`NVSDK_NGX_Feature_Latewarp`, feature 15) with pure-rotation camera warping.
 
 ---
 
 ## Benchmark Results
 
-All numbers measured on **RTX 4070 SUPER (12 GB)** · **2560×1440** · **Series X** · **DLSS Quality + Ray Reconstruction** using **LarpBench** (75% route speed, 14:00, weather 3).
+Measured on **RTX 4070 SUPER (12 GB)** · **2560×1440** · **Series X** · **DLSS Quality + Ray Reconstruction** using **LarpBench** (75% route speed, 14:00, weather 3).
 
 ### Before vs. After (Route 1)
 
 | Metric | Early Baseline | **NeoC v1.1-O18** | Improvement |
 | :--- | :---: | :---: | :---: |
-| **Route 1 Average FPS** | 33.2 fps | **36.3 fps** | **+3.1 fps (+9.3%)** |
-| **Route 1 Peak 5s FPS** | 39.8 fps | **45.9 fps** | **+6.1 fps** |
-| **Peak Game VRAM** | 10,487 MB *(WDDM spill)* | **7,975 MB** | **-2,512 MB** *(3.25 GB headroom)* |
+| **Route 1 Average FPS** | 33.2 fps | **35.8–36.3 fps** | **+2.6 to +3.1 fps** |
+| **Min 5s FPS (Lows)** | 26.8 fps | **30.9–31.2 fps** | **+4.1 to +4.4 fps lows** |
+| **Peak Game VRAM** | 10,487 MB *(WDDM spill)* | **7,771–8,099 MB** | **-2.4 to -2.7 GB** *(3+ GB headroom)* |
 | **CPU Submission Idle** | ~3.1 ms/frame | **0.81–1.02 ms/frame** | **-68% CPU idle** |
 | **Building/Balcony RT Flicker** | Flickering | **Fixed** *(RT reflections intact)* | Clean visuals |
 
@@ -64,11 +64,12 @@ All numbers measured on **RTX 4070 SUPER (12 GB)** · **2560×1440** · **Series
 
 | Area | What Changed | Why It Matters |
 | :--- | :--- | :--- |
-| **Pure C++23 Runtime** | Compiled with `/GL /LTCG /arch:AVX2`; replaced hot `std::mutex` locks with `SRWLOCK` `FastMutex` across host lists, heaps, staging, shadow lookup, and 256 heapfeed stripes; zero per-draw heap allocations. | Cuts CPU submission idle to ~0.9 ms/frame and eliminates lock contention stalls. |
+| **Pure C++23 Runtime** | Compiled with `/GL /LTCG /arch:AVX2`; replaced hot `std::mutex` locks with `SRWLOCK` `FastMutex` across host lists, heaps, staging, shadow lookup, and 256 heapfeed stripes; zero per-draw heap allocations; global barrier coalescing. | Cuts CPU submission idle to ~0.9 ms/frame and eliminates lock contention and duplicate barrier stalls. |
 | **VRAM Safety Net** | Raised alias-pool sharing threshold to 12 GiB (protected by `R11G11B10_FLOAT` alias isolation) and tightened memory budget margin. | Drops VRAM by ~820+ MB and keeps 17-min peak under 8.0 GB, eliminating WDDM spill freezes. |
 | **HLE Worker Offload** | Enabled `LARP_AUDIO_DECODE_THREAD`, Pro Audio MMCSS `LARP_SOUND_THREADS`, and `LARP_DSTORAGE_WORKER_HANDLES` by default. | Offloads 99% of audio decode CPU time off the game/render thread. |
-| **Shader Compiler** | 17-pass DXIL optimizer, `FAST_FP` + `FAST_MUL_LEGACY`, branchless native DXIL `f16` ALU (`NativeF16Pass`), and `LanePairs` for shadow masks & visibility compute shaders. | Faster GPU execution across all compiled game shaders with zero visual regressions. |
-| **Anti-Flicker RT Fix** | Patched all 39 `RayDesc` queries across all 8 RT V-Buffer & gather shaders (`6d7fe774`, `381ef164`, `8e5d070d`, `3592426e`, `aeb93e08`, `36f04a4e`, `3d121c93`, `be1e7049`) with a safe `TMin` self-intersection bias (`min(0.02f, tmax * 0.25f)`). | Eliminates building/balcony reflection flicker on jittered frames **while keeping RT reflections intact** (+0.7 fps bonus). |
+| **Shader Compiler** | 17-pass DXIL optimizer, `FAST_FP` + `FAST_MUL_LEGACY`, direct zero-round-trip `i16 -> half` native DXIL `f16` ALU + half fast-math (`0x1f`), and `LanePairs` for shadow masks & visibility compute shaders. | Faster GPU execution across all compiled game shaders with zero visual regressions. |
+| **Static BLAS Fast-Trace** | Defaulted `LARP_RT_FAST_TRACE` to `All` (static BLAS + TLAS built with `PREFER_FAST_TRACE`), plus `LARP_OPT_EARLY_COPY_SIGNAL`, `LARP_OPT_FEED_CURSOR`, and `LARP_COPY_MEMO`. | Higher-quality BVH trees on RT cores and smoother 1% / 5s lows (+1.2 fps). |
+| **Anti-Flicker RT Fix** | Patched all 39 `RayDesc` queries across all 8 RT V-Buffer & gather shaders (`6d7fe774`, `381ef164`, `8e5d070d`, `3592426e`, `aeb93e08`, `36f04a4e`, `3d121c93`, `be1e7049`) with a safe `TMin` self-intersection bias. | Eliminates building/balcony reflection flicker on jittered frames **while keeping RT reflections intact**. |
 | **NVIDIA Reflex 2** | Integrated `NVSDK_NGX_Feature_Latewarp` (NGX feature 15) with NVIDIA-signed `nvngx_latewarp.dll` (`v310.7.0.0`) using pure-rotation camera warping. | Lower camera-turn latency with zero translation parallax cuts around the 3rd-person character. |
 
 ---
@@ -128,11 +129,10 @@ LARP_FRAME_WARP_REACH=1.9
 - **Waves O11–O12:** `FastMutex::try_lock()`, replaced 11 hot `std::mutex` locks in `descriptor_stage`, 8 in `Shadow`/`Card`/`Lines` (-576 B per `Shadow`), `g_loose_lock`/`g_sends_lock`, and all 256 `heapfeed` stripe locks; ported branchless native DXIL `f16` ALU (`NativeF16Pass`).
 - **Wave O13:** 9.5 GB VRAM safety net (`kShareUnder = 12 GiB`, tightened budget target), HLE audio decode + Pro Audio MMCSS + DirectStorage worker threads defaulted on (`-823 MB` VRAM, `+1.3 fps` on Route 1).
 - **Wave O14:** Audited external shader/runtime drops (cleanly rejected unstable zero-GS shaders), fixed building/balcony RT flicker in `6d7fe7745ab9c6d8.compute.dxil` (`+0.7 fps`), and integrated pure-rotation NVIDIA Reflex 2 Frame Warp.
-
-- **Wave O15:** Direct zero-round-trip i16 -> half native ALU across all scalar & packed 16 ops (dd/sub/mul/fma/fmac/mad/mac/min/max/max3/min3/med3 + .clamp) and DXIL  x1f fast-math flags on TypeDef::Half (itcode.cpp, lower_valu_c.cpp, cache tag 34).
-- **Wave O16:** Static BLAS + TLAS PREFER_FAST_TRACE (LARP_RT_FAST_TRACE=all), LARP_OPT_EARLY_COPY_SIGNAL, LARP_OPT_FEED_CURSOR, and thread-local LARP_COPY_MEMO enabled by default (+1.2 fps 5s lows).
-- **Wave O17:** Extended anti-flicker TMin self-intersection bias to all 7 remaining RT V-Buffer & gather shaders (39 total RayDesc sites fixed, peak VRAM down to 7,771 MB).
-- **Wave O18:** In-place global barrier coalescing, kFull absorption, and pure read-to-read global barrier elision in arriers_win.cpp (zero heap allocations).
+- **Wave O15:** Direct zero-round-trip `i16 -> half` native ALU across all scalar & packed `f16` ops (`add/sub/mul/fma/fmac/mad/mac/min/max/max3/min3/med3` + `.clamp`) and DXIL `0x1f` fast-math flags on `TypeDef::Half` (`bitcode.cpp`, `lower_valu_c.cpp`, cache tag 34).
+- **Wave O16:** Static BLAS + TLAS `PREFER_FAST_TRACE` (`LARP_RT_FAST_TRACE=all`), `LARP_OPT_EARLY_COPY_SIGNAL`, `LARP_OPT_FEED_CURSOR`, and thread-local `LARP_COPY_MEMO` enabled by default (`+1.2 fps` 5s lows).
+- **Wave O17:** Extended anti-flicker `TMin` self-intersection bias to all 7 remaining RT V-Buffer & gather shaders (`39` total `RayDesc` sites fixed, peak VRAM down to `7,771 MB`).
+- **Wave O18:** In-place global barrier coalescing, `kFull` absorption, and pure read-to-read global barrier elision in `barriers_win.cpp` (zero heap allocations).
 
 </details>
 
@@ -158,13 +158,8 @@ LARP_NEO_RR_GI=0
 LARP_ANISOTROPY=16
 LARP_NEO_TITLE_DENOISERS=on
 LARP_NEO_TITLE_SHADOWS=on
-LARP_PANEL_CORNER=bottom-right
+LARP_PANEL_CORNER=top-center
 ```
-
-- **Wave O15:** Direct zero-round-trip i16 -> half native ALU across all scalar & packed 16 ops (dd/sub/mul/fma/fmac/mad/mac/min/max/max3/min3/med3 + .clamp) and DXIL  x1f fast-math flags on TypeDef::Half (itcode.cpp, lower_valu_c.cpp, cache tag 34).
-- **Wave O16:** Static BLAS + TLAS PREFER_FAST_TRACE (LARP_RT_FAST_TRACE=all), LARP_OPT_EARLY_COPY_SIGNAL, LARP_OPT_FEED_CURSOR, and thread-local LARP_COPY_MEMO enabled by default (+1.2 fps 5s lows).
-- **Wave O17:** Extended anti-flicker TMin self-intersection bias to all 7 remaining RT V-Buffer & gather shaders (39 total RayDesc sites fixed, peak VRAM down to 7,771 MB).
-- **Wave O18:** In-place global barrier coalescing, kFull absorption, and pure read-to-read global barrier elision in arriers_win.cpp (zero heap allocations).
 
 </details>
 
