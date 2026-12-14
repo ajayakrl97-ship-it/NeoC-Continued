@@ -1,0 +1,57 @@
+Neo RR: water set A zeroed on the card (blocky shoreline water)
+
+Purpose: The Rust half: texevents::zeroed, called by Neo's C++ copyback (apps/larp/copyback.cpp targets_a_clear) through larp_rs_texevents_zeroed.
+Roadmap: none (the Neo RR project, larp-neo-rr/rr-project; carried from the cooked v1.3.1-rc.1 build).
+Switch: LARP_WATER_CLEAR (on; 0 = off), read by the C++ hook.
+Quality: Changes the picture, as intended: the near-shore water simulation starts from zero as on the console.
+Cache: NONE (no shader change).
+Measured: DelusionFix v1.6.0 / larp-dilih 1.2.4 A/B: picture clean, speed unchanged. Ported and run in game in a v1.3.1-rc.1 based build (RTX 4070 SUPER).
+Source: DelusionFix v1.6.0 (larp-dan), larp-dilih 1.2.4 (GPL-3.0).
+Applies-to: release 06c7b857 after Neo's series.release, in this order.
+
+diff --git a/crates/larp-gpu/src/texevents.rs b/crates/larp-gpu/src/texevents.rs
+index 8118552..3845435 100644
+--- a/crates/larp-gpu/src/texevents.rs
++++ b/crates/larp-gpu/src/texevents.rs
+@@ -3057,6 +3057,41 @@ pub(crate) fn object_unmapped(resource: crate::object::This) {
+ /// a write state with no writer behind it counts too), the first named.
+ /// Depth and multisampled textures are left out
+ /// ([`crate::resource::lock_excluded`]).
++/// Texture `resource` (a resource object of ours) is zeroed where the
++/// console's CPU and card share its memory: the title's clear of water set
++/// A through the targets' CPU pointers, which here point at readback
++/// buffers (`crate::copyback::buffers`) and so never reach the card. Its
++/// memory is zeroed and goes up whole into its host copy ahead of the next
++/// submission's lists, as at a lock that writes it ([`lock_written`]). The
++/// bytes zeroed, or why none were. (`LARP_WATER_CLEAR`, on by default; the
++/// clear as DelusionFix v1.6.0 and larp-dilih 1.2.4 make it, GPL-3.0.)
++pub fn zeroed(resource: usize) -> Result<u64, &'static str> {
++    // A lock mode that writes (not `READ_LOCK`).
++    const WRITE_LOCK: u8 = 2;
++    let this = resource as crate::object::This;
++    if !crate::resource::is_resource(this) {
++        return Err("the texture's resource object is not one of the layer's");
++    }
++    if crate::resource::lock_excluded(this).is_some() {
++        return Err("a depth or multisampled texture");
++    }
++    let Some((memory, desc)) = crate::resource::texture_memory(this) else {
++        return Err("the resource object is no texture, or one at a handle");
++    };
++    let size = crate::resource::texture_layout(&desc).map_or(0, |t| t.size);
++    if memory.is_null() || size == 0 {
++        return Err("no console memory or layout");
++    }
++    // SAFETY: the texture's console memory, its layout's size (no larger
++    // than the console's: the layout leaves out the metadata planes); the
++    // title wrote these bytes through the CPU pointer on the console.
++    unsafe { std::ptr::write_bytes(memory.cast_mut(), 0, size as usize) };
++    let flagged = !crate::resource::title_fills(this);
++    let wrote = crate::texture::host_wrote(resource);
++    lock_written(this, WRITE_LOCK, flagged, wrote);
++    Ok(size)
++}
++
+ fn lock_written(resource: crate::object::This, mode: u8, flagged: bool, wrote: bool) {
+     let Some((memory, desc)) = crate::resource::texture_memory(resource) else { return };
+     if let Some(why) = crate::resource::lock_excluded(resource) {

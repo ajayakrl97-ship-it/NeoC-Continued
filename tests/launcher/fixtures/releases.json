@@ -1,0 +1,57 @@
+[
+  {
+    "url": "https://api.github.com/repos/larpcity/larpcity-neo/releases/1003",
+    "html_url": "https://github.com/larpcity/larpcity-neo/releases/tag/neo-t3",
+    "id": 1003,
+    "author": {"login": "larpcity-release", "id": 1, "site_admin": false},
+    "tag_name": "neo-t3",
+    "target_commitish": "main",
+    "name": "LarpCity Neo \u2014 Test 3 (Windows NVIDIA) \u2014 EXPERIMENTAL C++ edition",
+    "draft": false,
+    "prerelease": true,
+    "created_at": "2026-12-10T08:40:11Z",
+    "published_at": "2026-12-10T09:00:00Z",
+    "assets": [
+      {"name": "larpcity-neo-t3-windows-nvidia-FULL.zip", "size": 134113784, "download_count": 12,
+       "browser_download_url": "https://github.com/larpcity/larpcity-neo/releases/download/neo-t3/larpcity-neo-t3-windows-nvidia-FULL.zip"}
+    ],
+    "body": "## Not the regular build\r\n\r\nQuotes \"like this\", a tab\there, a backslash \\ and a slash \/, a face \ud83d\ude42 and an e-acute \u00e9.\r\n- one\r\n- two",
+    "reactions": {"total_count": 3, "+1": 3, "ratio": 1.5e0, "none": null}
+  },
+  {
+    "html_url": "https://github.com/larpcity/larpcity-neo/releases/tag/untagged-1",
+    "tag_name": "neo-t99",
+    "name": "a draft nobody sees",
+    "draft": true,
+    "prerelease": true,
+    "published_at": null,
+    "body": ""
+  },
+  {
+    "html_url": "https://github.com/larpcity/larpcity-neo/releases/tag/neo-t2",
+    "tag_name": "neo-t2",
+    "name": "LarpCity Neo - Test 2",
+    "draft": false,
+    "prerelease": true,
+    "published_at": "2026-12-09T02:22:10Z",
+    "body": "Test 2"
+  },
+  {
+    "html_url": "https://example.invalid/larpcity/larpcity-neo/releases/tag/neo-t10-amd",
+    "tag_name": "neo-t10-amd",
+    "name": "a page that is not the repository's",
+    "draft": false,
+    "prerelease": true,
+    "published_at": "2026-12-01T00:00:00Z",
+    "body": "x"
+  },
+  {
+    "html_url": "https://github.com/larpcity/larpcity-neo/releases/tag/notes-2026",
+    "tag_name": "notes-2026",
+    "name": "no test",
+    "draft": false,
+    "prerelease": false,
+    "published_at": "2026-11-30T00:00:00Z",
+    "body": []
+  }
+]

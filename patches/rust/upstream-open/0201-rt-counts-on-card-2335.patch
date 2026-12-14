@@ -1,0 +1,117 @@
+Open upstream larp change carried by Neo behind a switch: the ray-tracing counts buffer in card memory (#2335)
+
+Purpose: The counts buffer the ray-tracing replacement shaders add to moves from memory the CPU maps to the card's own memory in non-diagnostics builds (only diagnostics builds read it on the CPU).
+Roadmap: none (design/LESSONS-FROM-LARP.md D.4: open upstream changes with measured gains and no cache change).
+Switch: LARP_NEO_RT_COUNTS_ON_CARD=1, default OFF (Neo's switch; upstream has none).
+Quality: none expected (counters nothing reads in this build); unverified here.
+Cache: none.
+Measured: Upstream: one compute pass 4.153 to 0.191 ms; graphics-queue GPU time 40.20 to 35.59 ms on a 16 GB card. Here: not measured; default OFF until its in-game gate. PENDING.
+Upstream: larpcity/larp #2335, OPEN (not merged) when taken on 2026-12-09, head 1da3c203, from `gh pr diff 2335`; its docs/ and apps/ hunks are left out (the bridge builds neither), and the switch is Neo's addition (marked `LarpCity Neo` in the code).
+Applies-to: release 06c7b857, in the order of its series (series.release, or series.release-open-extra after it). Not in series.amd.
+Moves-to-C++: dropped when upstream merges it and the pin moves, or when its module is ported.
+
+diff --git a/crates/larp-gpu/src/rt.rs b/crates/larp-gpu/src/rt.rs
+index b7991cd..58de326 100644
+--- a/crates/larp-gpu/src/rt.rs
++++ b/crates/larp-gpu/src/rt.rs
+@@ -243,9 +243,28 @@ fn make_ready() -> Option<Ready> {
+     };
+     tracing::info!(mb = size >> 20, "host ray tracing: on, the triangles' positions are copied into a pool");
+-    let dwords = COUNTS_DWORDS;
+-    let (counts, data) = host.shared_buffer(crate::hostmem::Pool::RayTracing, u64::from(dwords) * 4)?;
++    #[cfg(feature = "diagnostics")]
++    let (counts, counts_data) = match counts_heap_for(true) {
++        CountsHeap::CpuShared => {
++            let (counts, data) = host.shared_buffer(crate::hostmem::Pool::RayTracing, COUNTS_BYTES)?;
++            // SAFETY: the mapping of a buffer of that many bytes.
++            unsafe { std::ptr::write_bytes(data, 0, COUNTS_BYTES as usize) };
++            (counts, data as usize)
++        }
++        CountsHeap::DeviceLocal => unreachable!(),
++    };
++    #[cfg(not(feature = "diagnostics"))]
++    let counts = match counts_heap_for(false) {
++        // LarpCity Neo: upstream's change is behind LARP_NEO_RT_COUNTS_ON_CARD until it is gated here;
++        // without it the buffer is the release's (memory the CPU maps, zeroed).
++        CountsHeap::DeviceLocal if neo_counts_on_card() => host.uav_buffer(crate::hostmem::Pool::RayTracing, COUNTS_BYTES)?,
++        CountsHeap::DeviceLocal => {
++            let (counts, data) = host.shared_buffer(crate::hostmem::Pool::RayTracing, COUNTS_BYTES)?;
++            // SAFETY: the mapping of a buffer of that many bytes.
++            unsafe { std::ptr::write_bytes(data, 0, COUNTS_BYTES as usize) };
++            counts
++        }
++        CountsHeap::CpuShared => unreachable!(),
++    };
+     crate::host::name(&counts, || "host ray tracing counts".into());
+-    // SAFETY: the mapping of a buffer of that many bytes.
+-    unsafe { std::ptr::write_bytes(data, 0, dwords as usize * 4) };
+     let empty = make_empty(host, &device)?;
+     // SAFETY: live buffers owned by `Ready` for the process lifetime.
+@@ -261,5 +280,5 @@ fn make_ready() -> Option<Ready> {
+         counts_gpu,
+         #[cfg(feature = "diagnostics")]
+-        counts_data: data as usize,
++        counts_data,
+         copies,
+     })
+@@ -312,4 +331,34 @@ const _: () = assert!(COUNT_DWORDS <= POSITION_COUNTS_AT);
+ const COUNTS_DWORDS: u32 = POSITION_COUNTS_AT + POSITION_COUNTS;
+ 
++/// Byte size of the counts buffer (`u252`).
++const COUNTS_BYTES: u64 = (COUNTS_DWORDS as u64) * 4;
++
++/// Heap selection for `Ready::counts` (`u252`).
++///
++/// Only `diagnostics` builds read `counts_data` on the CPU (every 5 s). Non-diagnostics
++/// builds bind `counts` exclusively as a GPU root UAV, so allocating it in device-local
++/// `DEFAULT` VRAM avoids PCIe L0 atomic serialization when full-screen RT replacement
++/// shaders (6 V-buffer passes) and `INSTANCES` execute `InterlockedAdd` on `u252`.
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++enum CountsHeap {
++    DeviceLocal,
++    CpuShared,
++}
++
++/// LarpCity Neo: `LARP_NEO_RT_COUNTS_ON_CARD=1` (off by default) takes upstream's choice above.
++#[cfg(not(feature = "diagnostics"))]
++fn neo_counts_on_card() -> bool {
++    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
++    crate::neo::opt_in(&ON, "LARP_NEO_RT_COUNTS_ON_CARD", "the ray-tracing counts buffer in the card's memory (upstream #2335)")
++}
++
++const fn counts_heap_for(diagnostics: bool) -> CountsHeap {
++    if diagnostics {
++        CountsHeap::CpuShared
++    } else {
++        CountsHeap::DeviceLocal
++    }
++}
++
+ // ---- the pool ----
+ 
+@@ -5234,3 +5283,25 @@ mod live_parts_tests {
+         assert!(unsafe { blob.GetBufferSize() } > 0);
+     }
++
++    #[test]
++    fn counts_buffer_uses_device_local_vram_without_diagnostics_and_covers_all_slots() {
++        use super::{
++            COUNT_DWORDS, COUNTS_BYTES, COUNTS_DWORDS, CountsHeap, POSITION_COUNTS, POSITION_COUNTS_AT,
++            counts_heap_for,
++        };
++
++        assert_eq!(counts_heap_for(false), CountsHeap::DeviceLocal);
++        assert_eq!(counts_heap_for(true), CountsHeap::CpuShared);
++        #[cfg(not(feature = "diagnostics"))]
++        assert_eq!(counts_heap_for(cfg!(feature = "diagnostics")), CountsHeap::DeviceLocal);
++        #[cfg(feature = "diagnostics")]
++        assert_eq!(counts_heap_for(cfg!(feature = "diagnostics")), CountsHeap::CpuShared);
++
++        // Buffer must cover both translated-site + instance-miss counters and the 16 replacement
++        // position counters starting at byte 34000 (RT_COUNTS_AT).
++        assert_eq!(COUNTS_BYTES, u64::from(COUNTS_DWORDS) * 4);
++        assert!(COUNTS_BYTES >= u64::from(COUNT_DWORDS) * 4);
++        assert!(COUNTS_BYTES >= 34000 + u64::from(POSITION_COUNTS) * 4);
++        assert_eq!(POSITION_COUNTS_AT * 4, 34000);
++    }
+ }

@@ -1,0 +1,79 @@
+Purpose: Neo RR rr/0347 (VODKA 0.6.3): the first menu takes keyboard, mouse and pad input while the startup
+  pipelines are made. Before, input was held until the queue drained (minutes on a first start). Safe because
+  the world's load already waits for every queued pipeline at the render-phase build (Neo's C++ detour
+  hooks.cpp phases_created -> wait_until_all_made); only when that detour is placed (render_phases_hooked) is
+  the menu let go. The workers' startup burst still follows the old hold. Neo's C++ input asks
+  larp_rs_holding_input -> pipeline::holding_input, the gate changed here.
+Roadmap: Neo RR: VODKA 0.6.2/0.6.3 catch-up (rr-project/PROGRESS.md).
+Switch: LARP_NEO_MENU_INPUT_HOLD=1 (the old hold).
+Quality: None.
+Cache: None.
+Measured: (pending)
+Applies-to: release 06c7b857 after Neo's series.release and rr/0301-0346. larp-gpu pipeline.rs.
+
+diff --git a/crates/larp-gpu/src/pipeline.rs b/crates/larp-gpu/src/pipeline.rs
+index 8149112..2d28cd9 100755
+--- a/crates/larp-gpu/src/pipeline.rs
++++ b/crates/larp-gpu/src/pipeline.rs
+@@ -1034,10 +1034,46 @@ pub fn feed_watchdog_at(at: usize) {
+     make::feed_watchdog_at(at);
+ }
+ 
+-/// Whether the title is kept at its menu while its pipelines are made
+-/// (`make::holding_input`).
++/// Set once, before title code runs, when the detour of the title's
++/// render-phase build is placed (`render_phases_hooked`): the world's load
++/// then waits for every queued pipeline itself (`wait_until_all_made`), so
++/// the menu no longer has to be held without input (VODKA 0.6.3, Neo RR
++/// rr/0347). A build without that detour keeps the old hold.
++static PHASE_WAIT_INSTALLED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
++
++/// `LARP_NEO_MENU_INPUT_HOLD=1`: the old behaviour, the menu gets no input
++/// until every queued pipeline is made.
++fn old_menu_hold() -> bool {
++    static ON: OnceLock<bool> = OnceLock::new();
++    *ON.get_or_init(|| std::env::var("LARP_NEO_MENU_INPUT_HOLD").is_ok_and(|v| v.trim() == "1"))
++}
++
++fn gate_menu_input(startup: bool, phase_wait_installed: bool, old_hold: bool) -> bool {
++    startup && (old_hold || !phase_wait_installed)
++}
++
++/// Whether the title gets no input yet: only while its pipelines are made at
++/// the start AND nothing else holds the world's load for them (see
++/// [`PHASE_WAIT_INSTALLED`]). The workers' own startup burst still follows
++/// `make::holding_input`.
+ pub fn holding_input() -> bool {
+-    make::holding_input()
++    gate_menu_input(
++        make::holding_input(),
++        PHASE_WAIT_INSTALLED.load(std::sync::atomic::Ordering::Acquire),
++        old_menu_hold(),
++    )
++}
++
++#[test]
++fn only_a_placed_render_phase_wait_lets_the_menu_have_input_during_startup() {
++    assert!(gate_menu_input(true, false, false));
++    assert!(!gate_menu_input(true, true, false));
++    assert!(gate_menu_input(true, true, true));
++    for installed in [false, true] {
++        for old in [false, true] {
++            assert!(!gate_menu_input(false, installed, old));
++        }
++    }
+ }
+ 
+ /// Holds the calling title thread until every queued pipeline is made
+@@ -1050,6 +1086,11 @@ pub fn wait_until_all_made() {
+ /// (`make::render_phases_hooked`).
+ pub fn render_phases_hooked() {
+     make::render_phases_hooked();
++    PHASE_WAIT_INSTALLED.store(true, std::sync::atomic::Ordering::Release);
++    tracing::info!(
++        old_hold = old_menu_hold(),
++        "pipelines: the menu takes input while pipelines are made; the world's load waits for them (render phases)"
++    );
+ }
+ 
+ /// Before the host device is made (`blobs::prepare_host`).

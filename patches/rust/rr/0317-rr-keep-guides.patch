@@ -1,0 +1,69 @@
+Neo RR: keep Ray Reconstruction across a frame without guides (port step 5 fix)
+
+Purpose: In the first run with Ray Reconstruction (rr-project/PROGRESS.md, 23:51) one dispatch had no guides from the C++ module (a frame it did not decode), so it was evaluated with Super Resolution: NGX made a Super Resolution feature and, a dispatch later, a Ray Reconstruction one again, two creations and a hitch each. rrbridge::guides_for_evaluation keeps the last guides for up to 8 evaluations in a row without new ones, and dlss.rs takes its guides from it.
+Roadmap: none (the Neo RR project, larp-neo-rr/rr-project/PROGRESS.md, port step 5).
+Switch: LARP_NEO_RR_ON (off), as rr/0316.
+Quality: with Ray Reconstruction on, a frame without new guides is denoised with the last ones (one frame's albedo, normals and camera) rather than switched to Super Resolution.
+Cache: none (no shader change).
+Measured: pending.
+Applies-to: release 06c7b857 after Neo's series.release and rr/0301-0316, in this order.
+
+diff --git a/crates/larp-gpu/src/dlss.rs b/crates/larp-gpu/src/dlss.rs
+index 2ea54c7..783dfbf 100755
+--- a/crates/larp-gpu/src/dlss.rs
++++ b/crates/larp-gpu/src/dlss.rs
+@@ -1736,8 +1736,9 @@ pub extern "system" fn dispatch(context: *mut *mut c_void, desc: *const u8) -> u
+             }
+         }
+         // The Neo RR project: Ray Reconstruction where asked, there and given its guides this dispatch.
+-        let guides = crate::rrbridge::take_guides()
+-            .filter(|_| ngx.rr && crate::rrbridge::ray_reconstruction_asked() && !RR_BROKEN.load(Relaxed));
++        let guides = crate::rrbridge::guides_for_evaluation(
++            ngx.rr && crate::rrbridge::ray_reconstruction_asked() && !RR_BROKEN.load(Relaxed),
++        );
+         let rr = guides.is_some();
+         if exposure.is_none() {
+             NO_EXPOSURE.fetch_add(1, Relaxed);
+diff --git a/crates/larp-gpu/src/rrbridge.rs b/crates/larp-gpu/src/rrbridge.rs
+index 0ad1498..0dd0b9f 100644
+--- a/crates/larp-gpu/src/rrbridge.rs
++++ b/crates/larp-gpu/src/rrbridge.rs
+@@ -253,6 +253,38 @@ pub(crate) fn take_guides() -> Option<Guides> {
+     GUIDES.take()
+ }
+ 
++// SAFETY: D3D12 resources are free-threaded, and the C++ module's guides live for the run.
++unsafe impl Send for Guides {}
++
++/// The last guides given, and for how many evaluations in a row since none came (patches/rust/rr/0317).
++static LAST_GUIDES: std::sync::Mutex<Option<(Guides, u32)>> = std::sync::Mutex::new(None);
++
++/// Evaluations in a row that keep Ray Reconstruction with the last guides when the C++ module gave none
++/// (a frame it did not decode, such as a reset or a load): switching to Super Resolution and back makes
++/// NGX make two features, a hitch each.
++const KEEP_GUIDES_FOR: u32 = 8;
++
++/// The guides for this evaluation where Ray Reconstruction may run (`rr`): this dispatch's, else the last
++/// ones for up to [`KEEP_GUIDES_FOR`] evaluations in a row; none where it may not.
++pub(crate) fn guides_for_evaluation(rr: bool) -> Option<Guides> {
++    let fresh = take_guides();
++    if !rr {
++        return None;
++    }
++    let mut last = LAST_GUIDES.lock().unwrap_or_else(|e| e.into_inner());
++    if let Some(g) = fresh {
++        *last = Some((g, 0));
++        return Some(g);
++    }
++    match last.as_mut() {
++        Some((g, missed)) if *missed < KEEP_GUIDES_FOR => {
++            *missed += 1;
++            Some(*g)
++        }
++        _ => None,
++    }
++}
++
+ /// `LARP_NEO_RR_ON=1`: evaluate Ray Reconstruction (where NGX has it and the guides are there) in place of
+ /// Super Resolution. Off by default.
+ pub(crate) fn ray_reconstruction_asked() -> bool {

@@ -1,0 +1,160 @@
+Neo RR: the F10 menu bigger and more readable
+
+Purpose: The user's ask (2026-12-13 "bigger, more readable menu redesign"): the painted F10 menu (rr/0345) drawn 1.3x larger than the small panels (ZOOM; back to 1x where it would not fit the output: 2070x1242 px at 2560x1440), a little wider (1040 units, the about column 320), and its smallest texts raised: notes and "applies" lines 9-9.5 -> 10.5, values and choices 10.5 -> 11.5, the about text 11 -> 12, the details 10 -> 11. With the C++ side's new "Neo RR" tab (src/game/settings.cpp neo(...), src/hle/settings_menu*: seven tabs) for this build's switches.
+Roadmap: none (the Neo RR project, larp-neo-rr/rr-project/PROGRESS.md, to-do item 11).
+Switch: none (panel_scale still scales it).
+Quality: unchanged (overlay only).
+Cache: none.
+Measured: pending (in game).
+Applies-to: release 06c7b857 after Neo's series.release and rr/0301-0363, in this order.
+
+diff --git a/crates/larp-gpu/src/overlay/painted/menu.rs b/crates/larp-gpu/src/overlay/painted/menu.rs
+index 45bc621..6b7a7c0 100644
+--- a/crates/larp-gpu/src/overlay/painted/menu.rs
++++ b/crates/larp-gpu/src/overlay/painted/menu.rs
+@@ -10,21 +10,27 @@ use super::super::{MenuRow, MenuView, panels};
+ use super::canvas::{Align, Canvas, Face};
+ use super::paint::{N_AMBER, N_LABEL, N_PANEL, N_SOFT, N_TEAL, N_TEXT};
+ 
+-const W: f32 = 1000.0;
++const W: f32 = 1040.0;
+ const TABS_W: f32 = 200.0;
+-const ABOUT_W: f32 = 300.0;
++const ABOUT_W: f32 = 320.0;
+ const HEAD_H: f32 = 56.0;
+ const ROWS: usize = 11;
+ const ROW_H: f32 = 44.0;
+ const BODY_H: f32 = 34.0 + ROWS as f32 * ROW_H + 10.0;
+ const FOOT_H: f32 = 40.0;
+ const H: f32 = HEAD_H + BODY_H + FOOT_H;
++/// The menu drawn this much larger than the small panels (2026-12-13, "bigger, more readable"), down to 1
++/// where that does not fit the output.
++const ZOOM: f32 = 1.3;
+ 
+ /// Shows `view` from the next present on.
+ pub(crate) fn show(view: MenuView) {
+     let view = Arc::new(view);
+     crate::overlay::show_painted(Arc::new(move |w, h| {
+-        let c = paint(&view, h);
++        let mut c = paint(&view, h, ZOOM);
++        if c.w > w || c.h > h {
++            c = paint(&view, h, 1.0);
++        }
+         (c.w <= w && c.h <= h).then(|| (c.w, c.h, super::straight(&c.px)))
+     }));
+ }
+@@ -98,8 +104,8 @@ fn tone(t: u8) -> [u8; 3] {
+     if t == 0 { N_TEAL } else { N_AMBER }
+ }
+ 
+-fn paint(v: &MenuView, height: u32) -> Canvas {
+-    let k = super::small::scale(height) * panels::scale();
++fn paint(v: &MenuView, height: u32, zoom: f32) -> Canvas {
++    let k = super::small::scale(height) * panels::scale() * zoom;
+     let mut c = Canvas::new((W * k).ceil() as u32 + 2, (H * k).ceil() as u32 + 2);
+     c.k = k;
+     let mut p = Pen { c: &mut c, k };
+@@ -115,10 +121,10 @@ fn paint(v: &MenuView, height: u32) -> Canvas {
+ 
+     // The head.
+     let tw = p.text(Face::Ui, 24.0, 15.0, 19.0, 700, N_TEXT, "Settings");
+-    p.text(Face::Ui, 24.0 + tw + 14.0, 22.0, 10.5, 400, N_LABEL, "LarpCity Neo RR");
++    p.text(Face::Ui, 24.0 + tw + 14.0, 22.0, 11.5, 400, N_LABEL, "LarpCity Neo RR");
+     let saved = "Changes save to settings.ini at once";
+-    let sw = p.width(Face::Ui, 10.0, 400, saved);
+-    p.text(Face::Ui, W - 24.0 - sw, 22.0, 10.0, 400, N_LABEL, saved);
++    let sw = p.width(Face::Ui, 11.0, 400, saved);
++    p.text(Face::Ui, W - 24.0 - sw, 22.0, 11.0, 400, N_LABEL, saved);
+ 
+     // The tabs.
+     for (i, name) in v.tabs.iter().enumerate() {
+@@ -134,12 +140,12 @@ fn paint(v: &MenuView, height: u32) -> Canvas {
+ 
+     // The tab's options.
+     let (x0, lw) = (TABS_W + 16.0, W - TABS_W - ABOUT_W - 32.0);
+-    let about = p.fit(Face::Ui, 9.5, 400, &v.page_about, lw - 70.0);
+-    p.text(Face::Ui, x0 + 4.0, HEAD_H + 12.0, 9.5, 400, N_LABEL, &about);
++    let about = p.fit(Face::Ui, 10.5, 400, &v.page_about, lw - 70.0);
++    p.text(Face::Ui, x0 + 4.0, HEAD_H + 12.0, 10.5, 400, N_LABEL, &about);
+     if v.total > 0 {
+         let count = format!("{} / {}", v.at + 1, v.total);
+-        let cw = p.width(Face::Names, 10.0, 600, &count);
+-        p.text(Face::Names, x0 + lw - cw - 4.0, HEAD_H + 11.0, 10.0, N_LABEL_W, N_LABEL, &count);
++        let cw = p.width(Face::Names, 11.0, 600, &count);
++        p.text(Face::Names, x0 + lw - cw - 4.0, HEAD_H + 11.0, 11.0, N_LABEL_W, N_LABEL, &count);
+     }
+     for (i, r) in v.rows.iter().enumerate() {
+         row(&mut p, r, x0, HEAD_H + 34.0 + ROW_H * i as f32, lw);
+@@ -149,14 +155,14 @@ fn paint(v: &MenuView, height: u32) -> Canvas {
+     let ax = W - ABOUT_W + 20.0;
+     let aw = ABOUT_W - 40.0;
+     let mut y = HEAD_H + 16.0;
+-    p.text(Face::Ui, ax, y, 9.0, 700, N_LABEL, "ABOUT THIS SETTING");
++    p.text(Face::Ui, ax, y, 10.5, 700, N_LABEL, "ABOUT THIS SETTING");
+     y += 22.0;
+     for line in p.wrap(16.0, 700, &v.label, aw, 2) {
+         p.text(Face::Ui, ax, y, 16.0, 700, N_TEXT, &line);
+         y += 22.0;
+     }
+     y += 4.0;
+-    for line in p.wrap(11.0, 400, &v.about, aw, 9) {
++    for line in p.wrap(12.0, 400, &v.about, aw, 9) {
+         p.text(Face::Ui, ax, y, 11.0, 400, N_SOFT, &line);
+         y += 16.0;
+     }
+@@ -167,29 +173,29 @@ fn paint(v: &MenuView, height: u32) -> Canvas {
+         if value.is_empty() {
+             continue;
+         }
+-        p.text(Face::Ui, ax, y, 10.0, 400, N_LABEL, label);
+-        let lines = p.wrap(10.0, 400, value, aw - 70.0, 3);
++        p.text(Face::Ui, ax, y, 11.0, 400, N_LABEL, label);
++        let lines = p.wrap(11.0, 400, value, aw - 70.0, 3);
+         for (j, line) in lines.iter().enumerate() {
+-            p.text(Face::Ui, ax + 70.0, y + 15.0 * j as f32, 10.0, 400, colour, line);
++            p.text(Face::Ui, ax + 70.0, y + 15.0 * j as f32, 11.0, 400, colour, line);
+         }
+         y += 15.0 * lines.len().max(1) as f32 + 7.0;
+     }
+     if !v.status.is_empty() {
+-        let lines = p.wrap(10.0, 400, &v.status, aw - 24.0, 3);
++        let lines = p.wrap(11.0, 400, &v.status, aw - 24.0, 3);
+         let bh = 16.0 + 15.0 * lines.len() as f32;
+         let by = HEAD_H + BODY_H - 14.0 - bh;
+         p.rect(ax - 4.0, by, aw + 8.0, bh, 10.0, N_TEAL, 0.08);
+         p.outline(ax - 4.0, by, aw + 8.0, bh, 10.0, 1.0, N_TEAL, 0.3);
+         for (j, line) in lines.iter().enumerate() {
+-            p.text(Face::Ui, ax + 8.0, by + 8.0 + 15.0 * j as f32, 10.0, 400, N_SOFT, line);
++            p.text(Face::Ui, ax + 8.0, by + 8.0 + 15.0 * j as f32, 11.0, 400, N_SOFT, line);
+         }
+     }
+ 
+     // The keys.
+-    p.text(Face::Ui, 24.0, HEAD_H + BODY_H + 12.0, 10.5, 400, N_SOFT, &v.hints);
++    p.text(Face::Ui, 24.0, HEAD_H + BODY_H + 12.0, 11.5, 400, N_SOFT, &v.hints);
+     let close = "F10 closes";
+-    let cw = p.width(Face::Ui, 10.0, 400, close);
+-    p.text(Face::Ui, W - 24.0 - cw, HEAD_H + BODY_H + 13.0, 10.0, 400, N_LABEL, close);
++    let cw = p.width(Face::Ui, 11.0, 400, close);
++    p.text(Face::Ui, W - 24.0 - cw, HEAD_H + BODY_H + 13.0, 11.0, 400, N_LABEL, close);
+ 
+     let (cw, ch) = ((W * k).ceil() as u32 + 1, (H * k).ceil() as u32 + 1);
+     c.crop(0, cw, ch)
+@@ -205,7 +211,7 @@ fn row(p: &mut Pen, r: &MenuRow, x: f32, y: f32, w: f32) {
+         p.outline(x, y, w, ROW_H - 4.0, 11.0, if r.editing { 1.6 } else { 1.0 }, N_TEAL, if r.editing { 1.0 } else { 0.5 });
+     }
+     // The control at the right first: the label gets what is left.
+-    let size = 10.5;
++    let size = 11.5;
+     let segs: Vec<f32> = r.choices.iter().map(|c| p.width(Face::Ui, size, 600, c).max(30.0) + 18.0).collect();
+     let segs_w: f32 = segs.iter().sum::<f32>() + 6.0 + 2.0 * segs.len().saturating_sub(1) as f32;
+     let (cy, chh) = (y + 6.0, 28.0);
+@@ -248,6 +254,6 @@ fn row(p: &mut Pen, r: &MenuRow, x: f32, y: f32, w: f32) {
+     let lw = (w - control_w - 34.0).max(60.0);
+     let label = p.fit(Face::Ui, 12.5, 600, &r.label, lw);
+     p.text(Face::Ui, x + 12.0, y + 5.0, 12.5, 600, N_TEXT, &label);
+-    let when = p.fit(Face::Ui, 9.5, 400, &r.when, lw);
+-    p.text(Face::Ui, x + 12.0, y + 22.0, 9.5, 400, if r.when_tone == 0 { N_LABEL } else { tone(r.when_tone) }, &when);
++    let when = p.fit(Face::Ui, 10.5, 400, &r.when, lw);
++    p.text(Face::Ui, x + 12.0, y + 22.0, 10.5, 400, if r.when_tone == 0 { N_LABEL } else { tone(r.when_tone) }, &when);
+ }

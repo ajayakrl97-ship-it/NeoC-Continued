@@ -1,0 +1,1084 @@
+Purpose: Neo RR rr/0346, aim/zoom streaming hitch (the work VODKA 0.6.2 credits, taken from upstream larpcity/larp
+  where our tree matches it): #4910 (s3lverd) the descriptor change log 4,096 -> 262,144 and the ended-view log
+  16,384 -> 262,144 entries, read by sequence offset: an aim burst (2,700 placed textures, 34-42k views a frame)
+  no longer overflows them and sends the heap pass over every buffer slot (83-95k, 0.1-1.3 s); #5400 (qwe4559999)
+  uploaded and mirrored shadow copies up to 1 MiB placed in shared ownedslab heaps instead of one committed
+  buffer each (fewer CreateCommittedResource/Map in a burst); #5698 part 2125ee9c (MrHumanRebel) the texture
+  registry's per-slot maps hashed and a slot made again at its address changed in place (a drain's making
+  ~6 us -> ~4.6 us). VODKA's own 0.6.2 rework of descriptor/draw/host locking is not carried (its tree differs
+  too much from ours to merge without a compiler); its zlib working set is in Neo's C++ dstorage_win.cpp.
+Roadmap: Neo RR: VODKA 0.6.2/0.6.3 catch-up (rr-project/PROGRESS.md).
+Switch: LARP_SHADOW_SLABS=0 (back to committed shadow copies). The log sizes have no switch (upstream has none).
+Quality: None (streaming timing and memory placement only).
+Cache: None.
+Measured: (pending)
+Applies-to: release 06c7b857 after Neo's series.release and rr/0301-0345, in this order. larp-gpu descriptor.rs,
+  descriptor/stage.rs, ownedslab.rs, shadow.rs, host.rs, texevents.rs.
+
+diff --git a/crates/larp-gpu/src/descriptor.rs b/crates/larp-gpu/src/descriptor.rs
+index 848e6fa..e917384 100755
+--- a/crates/larp-gpu/src/descriptor.rs
++++ b/crates/larp-gpu/src/descriptor.rs
+@@ -1410,8 +1410,14 @@ static ENDED: std::sync::Mutex<std::collections::VecDeque<(u64, u32)>> =
+     std::sync::Mutex::new(std::collections::VecDeque::new());
+ static ENDED_COUNT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+ /// Entries [`ENDED`] keeps: after more releases than this between two asks,
+-/// the asker is told that it does not have them all.
+-const ENDED_LOG: usize = 1 << 14;
++/// the asker is told that it does not have them all, and the pass looks at
++/// every buffer slot of the heap. A streaming burst (aiming, #3919:
++/// 14,000-16,000 streamed buffers made a frame, 34,000-42,000 views) can
++/// end more than the 16,384 the log kept when the title lets the buffers
++/// it streamed before go. 262,144, the size the reporter's own build ran
++/// with, holds such a frame several times over; at 16 bytes an entry the
++/// log holds 4 MiB once full.
++const ENDED_LOG: usize = 1 << 18;
+ 
+ /// How many table entries releases have ended so far. A record read after
+ /// this count names a view a later release ends only with a later count.
+@@ -1425,11 +1431,35 @@ pub(crate) fn ended_in(after: u64, upto: u64) -> Option<Vec<u32>> {
+     if upto <= after {
+         return Some(Vec::new());
+     }
+-    let log = ENDED.lock().unwrap_or_else(|e| e.into_inner());
+-    if log.front().is_none_or(|e| e.0 > after + 1) {
++    ended_from(&ENDED.lock().unwrap_or_else(|e| e.into_inner()), after, upto)
++}
++
++/// [`ended_in`] of `log`. Sequence counts are contiguous from `log.front()`,
++/// so the requested `(after, upto]` window is indexed directly rather than
++/// scanning newer entries that landed after `upto`.
++fn ended_from(log: &std::collections::VecDeque<(u64, u32)>, after: u64, upto: u64) -> Option<Vec<u32>> {
++    if upto <= after {
++        return Some(Vec::new());
++    }
++    let first = log.front()?.0;
++    if first > after + 1 {
+         return None;
+     }
+-    Some(log.iter().rev().skip_while(|e| e.0 > upto).take_while(|e| e.0 > after).map(|e| e.1).collect())
++    let start = usize::try_from(after + 1 - first).unwrap_or(log.len()).min(log.len());
++    let end = usize::try_from(upto.saturating_sub(first).saturating_add(1))
++        .unwrap_or(log.len())
++        .min(log.len());
++    debug_assert!(start == end || (log[start].0 == after + 1 && log[end - 1].0 <= upto));
++    Some(log.range(start..end).rev().map(|e| e.1).collect())
++}
++
++/// Adds `ended` (count after it, entry) to `log`, which keeps the last
++/// [`ENDED_LOG`].
++fn log_ended(log: &mut std::collections::VecDeque<(u64, u32)>, ended: (u64, u32)) {
++    if log.len() == ENDED_LOG {
++        log.pop_front();
++    }
++    log.push_back(ended);
+ }
+ 
+ /// The table entry the record at `handle` names, if it names one: a view of
+@@ -1469,11 +1499,8 @@ pub(crate) fn forget(resource: usize) {
+         // The view's other resource (a counter) keeps a stale entry, which
+         // `forget` of that resource skips.
+         views.free.push(i);
+-        if ended.len() == ENDED_LOG {
+-            ended.pop_front();
+-        }
+         // (The count is given under the log's lock: the log's are in order.)
+-        ended.push_back((ENDED_COUNT.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1, i));
++        log_ended(&mut ended, (ENDED_COUNT.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1, i));
+         // Under the lock: a staged view made of the entry after this asks
+         // for its generation and finds the new one.
+         stage::forgot(i, generation);
+@@ -1931,7 +1958,42 @@ static FUNCTIONS: Table<24> = {
+ 
+ #[cfg(test)]
+ mod tests {
+-    use super::{SHAPES, due, fill_text, normalize_placed_desc, shape_of};
++    use super::{ENDED_LOG, SHAPES, due, ended_from, fill_text, log_ended, normalize_placed_desc, shape_of};
++
++    /// A frame of a streaming burst ends more entries than the old log's
++    /// 16,384: the next pass still hears of every one, and the oldest go
++    /// once the log is full (#3919).
++    #[test]
++    fn ended_log_keeps_a_burst_and_says_when_it_lost_some() {
++        let mut log = std::collections::VecDeque::new();
++        let burst = 3 * (1u64 << 14);
++        for count in 1..=burst {
++            log_ended(&mut log, (count, count as u32));
++        }
++        let all = ended_from(&log, 0, burst).expect("the whole burst is kept");
++        assert_eq!(all.len() as u64, burst);
++        assert_eq!((all[0], all[all.len() - 1]), (burst as u32, 1));
++        assert_eq!(ended_from(&log, burst - 2, burst - 1), Some(vec![(burst - 1) as u32]));
++        let full = ENDED_LOG as u64 + 10;
++        for count in burst + 1..=full {
++            log_ended(&mut log, (count, count as u32));
++        }
++        assert_eq!(log.len(), ENDED_LOG);
++        assert_eq!(ended_from(&log, 9, full), None);
++        assert_eq!(ended_from(&log, 10, full).map(|v| v.len()), Some(ENDED_LOG));
++        // Small range near the front followed by a large newer suffix on a
++        // wrapped ring buffer, plus a range straddling the wrap boundary.
++        assert_eq!(ended_from(&log, 10, 11), Some(vec![11]));
++        assert_eq!(ended_from(&log, 12, 15), Some(vec![15, 14, 13]));
++        let wrap = ENDED_LOG as u64;
++        assert_eq!(
++            ended_from(&log, wrap - 2, wrap + 2),
++            Some(vec![(wrap + 2) as u32, (wrap + 1) as u32, wrap as u32, (wrap - 1) as u32])
++        );
++        assert_eq!(ended_from(&log, full, full + 5), Some(Vec::new()));
++        assert_eq!(ended_from(&log, 15, 12), Some(Vec::new()));
++        assert_eq!(ended_from(&std::collections::VecDeque::new(), 0, 1), None);
++    }
+ 
+     #[test]
+     fn fill_line_is_due_once_per_interval() {
+diff --git a/crates/larp-gpu/src/descriptor/stage.rs b/crates/larp-gpu/src/descriptor/stage.rs
+index 38f2876..fd6bc64 100755
+--- a/crates/larp-gpu/src/descriptor/stage.rs
++++ b/crates/larp-gpu/src/descriptor/stage.rs
+@@ -145,7 +145,24 @@ const SWEEP_FRAMES: u64 = 4;
+ const FRAMED_MOST: usize = 1 << 15;
+ /// Changes of host copies kept for those that ask what was told since a
+ /// count ([`met_since`], [`changes_in`]).
+-const LOG: usize = 4096;
++///
++/// The pass over the buffer views shaders pick by index (`crate::draw`'s
++/// `heap_buffers`) asks once a frame for the changes since its last pass,
++/// and looks at every buffer slot of the heap when the log no longer has
++/// them all: 83,000-95,000 slots, about 0.1 s. A streaming burst (aiming,
++/// #3919: about 2,700 placed textures a frame, each told here, beside the
++/// resources made and let go and the buffers registered) can tell more
++/// than the 4,096 the log kept: each placed texture, each buffer registered
++/// and let go (14,000-16,000 made a frame) is one change. 262,144 holds such
++/// a frame four times over, even counting all its 34,000-42,000 views
++/// besides, and is the size the reporter's own build ran with. At 24 bytes
++/// an entry the log holds 6 MiB once full.
++const LOG: usize = 1 << 18;
++/// The changes [`met_since`] reads at most: past them it answers true, as
++/// it did when the log kept no more. It is asked under the log's lock at
++/// every staged view a recording thread checks, so a stale stamp must not
++/// read the whole log.
++const MET_LOOK: u64 = 4096;
+ const BUFFER: u32 = 1;
+ 
+ /// On lines of memory of its own (64 bytes each): what recording threads
+@@ -603,10 +620,7 @@ pub(crate) fn changed(start: u64, end: u64) {
+         // Under the lock: the log's counts are in order. (After the change
+         // itself: a making that began after this count saw the change.)
+         let seq = SEQ.fetch_add(1, SeqCst) + 1;
+-        if log.len() == LOG {
+-            log.pop_front();
+-        }
+-        log.push_back((seq, start, end));
++        log_change(&mut log, (seq, start, end));
+     }
+     // The kept views whose range it meets: their entries answer no more.
+     // (After the count: a making that does not find this here sees it in
+@@ -716,11 +730,34 @@ pub(crate) fn changes_in(after: u64, upto: u64) -> Option<Vec<(u64, u64)>> {
+     if upto <= after {
+         return Some(Vec::new());
+     }
+-    let log = CHANGES.lock().unwrap_or_else(|e| e.into_inner());
+-    if log.front().is_none_or(|c| c.0 > after + 1) {
++    changes_from(&CHANGES.lock().unwrap_or_else(|e| e.into_inner()), after, upto)
++}
++
++/// Adds `change` (count, start, end) to `log`, which keeps the last [`LOG`].
++fn log_change(log: &mut VecDeque<(u64, u64, u64)>, change: (u64, u64, u64)) {
++    if log.len() == LOG {
++        log.pop_front();
++    }
++    log.push_back(change);
++}
++
++/// [`changes_in`] of `log`. Sequence counts are contiguous from `log.front()`,
++/// so the requested `(after, upto]` window is indexed directly rather than
++/// scanning newer entries that landed after `upto`.
++fn changes_from(log: &VecDeque<(u64, u64, u64)>, after: u64, upto: u64) -> Option<Vec<(u64, u64)>> {
++    if upto <= after {
++        return Some(Vec::new());
++    }
++    let first = log.front()?.0;
++    if first > after + 1 {
+         return None;
+     }
+-    Some(log.iter().rev().skip_while(|c| c.0 > upto).take_while(|c| c.0 > after).map(|c| (c.1, c.2)).collect())
++    let start = usize::try_from(after + 1 - first).unwrap_or(log.len()).min(log.len());
++    let end = usize::try_from(upto.saturating_sub(first).saturating_add(1))
++        .unwrap_or(log.len())
++        .min(log.len());
++    debug_assert!(start == end || (log[start].0 == after + 1 && log[end - 1].0 <= upto));
++    Some(log.range(start..end).rev().map(|c| (c.1, c.2)).collect())
+ }
+ 
+ /// A buffer view's host copy as `super::host::buffer_copy` resolved it: the
+@@ -734,10 +771,16 @@ pub(crate) type Resolved = (Arc<crate::shadow::Shadow>, u64, u64);
+ pub(crate) type Answer<'a> = ((&'a Arc<crate::shadow::Shadow>, u64, u64), u64, (u64, u64));
+ 
+ /// Whether a change told after `stamp` met `[start, end)`; true too if the
+-/// log no longer has them all.
+-pub(crate) fn met_since(stamp: u64, (start, end): (u64, u64)) -> bool {
+-    let log = CHANGES.lock().unwrap_or_else(|e| e.into_inner());
+-    log.front().is_some_and(|c| c.0 > stamp + 1) || log.iter().rev().take_while(|c| c.0 > stamp).any(|c| c.1 < end && start < c.2)
++/// log no longer has them all, or if more than [`MET_LOOK`] were told.
++pub(crate) fn met_since(stamp: u64, range: (u64, u64)) -> bool {
++    met_in(&CHANGES.lock().unwrap_or_else(|e| e.into_inner()), stamp, range)
++}
++
++/// [`met_since`] of `log`.
++fn met_in(log: &VecDeque<(u64, u64, u64)>, stamp: u64, (start, end): (u64, u64)) -> bool {
++    log.back().is_some_and(|c| c.0.saturating_sub(stamp) > MET_LOOK)
++        || log.front().is_some_and(|c| c.0 > stamp + 1)
++        || log.iter().rev().take_while(|c| c.0 > stamp).any(|c| c.1 < end && start < c.2)
+ }
+ 
+ /// Hashes a record's two words; and the keys of the per-list maps
+@@ -2622,6 +2665,57 @@ pub(crate) fn line(frames: f64) {
+ mod tests {
+     use super::*;
+ 
++    /// A frame of a streaming burst tells more changes than the old log's
++    /// 4,096: the heap pass still hears of every one (`changes_in`), where
++    /// it looked at every slot of the heap before (#3919). `met_since`
++    /// reads no more of the log than it could then.
++    #[test]
++    fn change_log_keeps_a_burst_and_met_since_reads_as_before() {
++        let mut log = VecDeque::new();
++        let burst = 4 * 4096u64;
++        for seq in 1..=burst {
++            log_change(&mut log, (seq, seq << 8, (seq << 8) + 16));
++        }
++        let all = changes_from(&log, 0, burst).expect("the whole burst is kept");
++        assert_eq!(all.len() as u64, burst);
++        assert_eq!(all[0], (burst << 8, (burst << 8) + 16));
++        assert_eq!(changes_from(&log, 7, 8), Some(vec![(8 << 8, (8 << 8) + 16)]));
++        // Within the last `MET_LOOK` changes: what met the range alone.
++        let recent = burst - 100;
++        assert!(met_in(&log, recent, ((burst - 50) << 8, ((burst - 50) << 8) + 1)));
++        assert!(!met_in(&log, recent, (recent << 8, (recent << 8) + 16)));
++        // Further back: true, as the 4,096 the log kept said, whatever met.
++        let stale = burst - MET_LOOK - 1;
++        assert!(met_in(&log, stale, (1, 2)));
++        assert!(!met_in(&log, burst - MET_LOOK, (1, 2)));
++        // Once full, the oldest go and an ask from before them is told so.
++        let full = LOG as u64 + 10;
++        for seq in burst + 1..=full {
++            log_change(&mut log, (seq, seq << 8, (seq << 8) + 16));
++        }
++        assert_eq!(log.len(), LOG);
++        assert_eq!(changes_from(&log, 9, full), None);
++        assert_eq!(changes_from(&log, 10, full).map(|v| v.len()), Some(LOG));
++        // Small range near the front followed by a large newer suffix on a
++        // wrapped ring buffer, plus a range straddling the wrap boundary.
++        assert_eq!(changes_from(&log, 10, 11), Some(vec![(11 << 8, (11 << 8) + 16)]));
++        assert_eq!(
++            changes_from(&log, 12, 14),
++            Some(vec![(14 << 8, (14 << 8) + 16), (13 << 8, (13 << 8) + 16)])
++        );
++        let wrap = LOG as u64;
++        assert_eq!(
++            changes_from(&log, wrap - 1, wrap + 1),
++            Some(vec![
++                ((wrap + 1) << 8, ((wrap + 1) << 8) + 16),
++                (wrap << 8, (wrap << 8) + 16),
++            ])
++        );
++        assert_eq!(changes_from(&log, full, full + 5), Some(Vec::new()));
++        assert_eq!(changes_from(&log, 14, 12), Some(Vec::new()));
++        assert_eq!(changes_from(&VecDeque::new(), 0, 1), None);
++    }
++
+     fn fake_kept(key: u64, range: Option<(u64, u64)>) -> Arc<Kept> {
+         Arc::new(Kept {
+             staged: Staged {
+diff --git a/crates/larp-gpu/src/host.rs b/crates/larp-gpu/src/host.rs
+index e2cc14b..6b961ba 100755
+--- a/crates/larp-gpu/src/host.rs
++++ b/crates/larp-gpu/src/host.rs
+@@ -18628,6 +18628,48 @@ impl Host {
+             }
+         }
+     }
++
++    /// A buffer as [`Host::shared_buffer`]'s of `size` bytes placed at byte
++    /// `from` (a multiple of 64 KiB) of `heap`, mapped for CPU access.
++    pub(crate) fn shared_buffer_from(
++        &self,
++        heap: &ID3D12Heap,
++        from: u64,
++        size: u64,
++    ) -> Option<(ID3D12Resource, *mut u8)> {
++        let desc = D3D12_RESOURCE_DESC {
++            Dimension: D3D12_RESOURCE_DIMENSION_BUFFER,
++            Width: size.max(1),
++            Height: 1,
++            DepthOrArraySize: 1,
++            MipLevels: 1,
++            SampleDesc: DXGI_SAMPLE_DESC {
++                Count: 1,
++                Quality: 0,
++            },
++            Layout: D3D12_TEXTURE_LAYOUT_ROW_MAJOR,
++            Flags: D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS,
++            ..Default::default()
++        };
++        let mut buffer: Option<ID3D12Resource> = None;
++        let mut data = std::ptr::null_mut();
++        // SAFETY: plain placed creation in a live WRITE_BACK L0 heap and full map.
++        let made = unsafe {
++            self.device
++                .CreatePlacedResource(heap, from, &desc, D3D12_RESOURCE_STATE_COMMON, None, &mut buffer)
++                .and_then(|()| {
++                    let b = buffer.as_ref().ok_or_else(windows::core::Error::empty)?;
++                    b.Map(0, None, Some(&mut data))
++                })
++        };
++        match made {
++            Ok(()) => buffer.map(|b| (b, data.cast())),
++            Err(e) => {
++                tracing::warn!(error = %e, from, size, "host buffers: no shared buffer placed in its heap");
++                None
++            }
++        }
++    }
+ }
+ 
+ /// For adapters without device-removed data (the software one): the last
+diff --git a/crates/larp-gpu/src/ownedslab.rs b/crates/larp-gpu/src/ownedslab.rs
+index 250a09f..b17665d 100755
+--- a/crates/larp-gpu/src/ownedslab.rs
++++ b/crates/larp-gpu/src/ownedslab.rs
+@@ -51,7 +51,12 @@ struct Counts {
+     kept: AtomicU64,
+ }
+ 
+-static COUNTS: Counts = Counts {
++static DEFAULT_COUNTS: Counts = Counts {
++    live: AtomicU64::new(0),
++    kept: AtomicU64::new(0),
++};
++
++static SHARED_COUNTS: Counts = Counts {
+     live: AtomicU64::new(0),
+     kept: AtomicU64::new(0),
+ };
+@@ -115,14 +120,27 @@ struct Slabs<H> {
+ }
+ 
+ impl<H: Clone> Slabs<H> {
+-    /// A heap and an offset in it, never placed before, for a buffer of
+-    /// `size` bytes, made by `make` if the last does not hold it; `None`
+-    /// for a copy to commit on its own.
+-    fn place(&mut self, size: u64, make: impl FnOnce() -> Option<H>) -> Option<(H, u64, Placed)> {
+-        if size == 0 || size > LARGEST {
+-            return None;
++    /// Detaches `self.now` when every copy placed in it has already been
++    /// dropped (`Arc::strong_count(&n.book) == 1`), dropping `book` under lock
++    /// so `counts.kept` reflects the freed heap before `may_grow` runs while
++    /// returning `heap` to be dropped outside the lock.
++    fn take_empty_now(&mut self) -> Option<H> {
++        let empty = self.now.as_ref().is_some_and(|n| Arc::strong_count(&n.book) == 1);
++        if empty {
++            let Now { heap, book, .. } = self.now.take().unwrap();
++            drop(book);
++            Some(heap)
++        } else {
++            None
+         }
+-        let bytes = size.next_multiple_of(ALIGN);
++    }
++
++    /// Tries to place `bytes` (already aligned to `ALIGN`) in the current heap.
++    /// Returns `Ok(Some(...))` on hit, `Ok(None)` when `may_grow` forbids a new
++    /// heap (leaving a non-empty `self.now` intact), or `Err(())` when the
++    /// caller should create a new heap outside the lock, along with any empty
++    /// full `self.now` heap detached for drop outside the lock.
++    fn try_place_or_need_heap(&mut self, bytes: u64) -> (Result<Option<(H, u64, Placed)>, ()>, Option<H>) {
+         let counts = self.counts;
+         if let Some(n) = self.now.as_mut()
+             && let Some((at, end)) = fit(n.next, bytes)
+@@ -133,17 +151,45 @@ impl<H: Clone> Slabs<H> {
+                 book: n.book.clone(),
+                 bytes,
+             };
+-            return Some((n.heap.clone(), at, placed));
++            return (Ok(Some((n.heap.clone(), at, placed))), None);
+         }
+-        // The last heap is let go here: the copies in it hold it.
+-        self.now = None;
++        let retired_empty = self.take_empty_now();
+         if !may_grow(counts.live.load(Relaxed), counts.kept.load(Relaxed), bytes) {
+-            return None;
++            return (Ok(None), retired_empty);
++        }
++        (Err(()), retired_empty)
++    }
++
++    /// Re-checks `self.now` and `may_grow` under lock after an unlocked `make()`,
++    /// installing `heap` only if still needed and within the bound. Returns any
++    /// discarded, empty-retired, or replaced heap for drop outside the lock.
++    fn install_and_place(
++        &mut self,
++        bytes: u64,
++        heap: H,
++    ) -> (Option<(H, u64, Placed)>, Option<H>, Option<Now<H>>, Option<H>) {
++        let counts = self.counts;
++        if let Some(n) = self.now.as_mut()
++            && let Some((at, end)) = fit(n.next, bytes)
++        {
++            n.next = end;
++            counts.live.fetch_add(bytes, Relaxed);
++            let placed = Placed {
++                book: n.book.clone(),
++                bytes,
++            };
++            return (Some((n.heap.clone(), at, placed)), Some(heap), None, None);
+         }
+-        let heap = make()?;
++        let retired_empty = self.take_empty_now();
++        if !may_grow(counts.live.load(Relaxed), counts.kept.load(Relaxed), bytes) {
++            return (None, Some(heap), None, retired_empty);
++        }
++        let Some((at, end)) = fit(0, bytes) else {
++            return (None, Some(heap), None, retired_empty);
++        };
++        let old_now = self.now.take();
+         counts.kept.fetch_add(HEAP, Relaxed);
+         let book = Arc::new(Book { counts });
+-        let (at, end) = fit(0, bytes)?;
+         counts.live.fetch_add(bytes, Relaxed);
+         let placed = Placed {
+             book: book.clone(),
+@@ -154,33 +200,125 @@ impl<H: Clone> Slabs<H> {
+             next: end,
+             book,
+         });
+-        Some((heap, at, placed))
++        (Some((heap, at, placed)), None, old_now, retired_empty)
+     }
++
++    #[cfg(test)]
++    fn place(&mut self, size: u64, make: impl FnOnce() -> Option<H>) -> Option<(H, u64, Placed)> {
++        if size == 0 || size > LARGEST {
++            return None;
++        }
++        let bytes = size.next_multiple_of(ALIGN);
++        match self.try_place_or_need_heap(bytes).0 {
++            Ok(hit) => hit,
++            Err(()) => {
++                let heap = make()?;
++                self.install_and_place(bytes, heap).0
++            }
++        }
++    }
++}
++
++fn place_unlocked<H: Clone>(
++    slabs: &Mutex<Slabs<H>>,
++    size: u64,
++    make: impl FnOnce() -> Option<H>,
++) -> Option<(H, u64, Placed)> {
++    if size == 0 || size > LARGEST {
++        return None;
++    }
++    let bytes = size.next_multiple_of(ALIGN);
++    let (need_heap, retired_empty) = {
++        let mut guard = slabs.lock().unwrap_or_else(|e| e.into_inner());
++        guard.try_place_or_need_heap(bytes)
++    };
++    drop(retired_empty);
++    if let Ok(hit) = need_heap {
++        return hit;
++    }
++    // Create the 16 MiB heap outside the lock so concurrent placers never
++    // stall on WDDM CreateHeap, then re-check both `now` and `may_grow`.
++    let heap = make()?;
++    let (res, unused, old_now, retired_empty) = {
++        let mut guard = slabs.lock().unwrap_or_else(|e| e.into_inner());
++        guard.install_and_place(bytes, heap)
++    };
++    drop(unused);
++    drop(old_now);
++    drop(retired_empty);
++    res
+ }
+ 
+-static SLABS: Mutex<Slabs<ID3D12Heap>> = Mutex::new(Slabs {
+-    counts: &COUNTS,
++static DEFAULT_SLABS: Mutex<Slabs<ID3D12Heap>> = Mutex::new(Slabs {
++    counts: &DEFAULT_COUNTS,
++    now: None,
++});
++
++static SHARED_SLABS: Mutex<Slabs<ID3D12Heap>> = Mutex::new(Slabs {
++    counts: &SHARED_COUNTS,
+     now: None,
+ });
+ 
+-/// A heap and an offset in it, never placed before, for a buffer of
++/// A device-local heap and offset in it, never placed before, for a buffer of
+ /// `size` bytes, and the place to keep with the copy; `None` for a copy to
+ /// commit on its own.
+ pub(crate) fn place(size: u64) -> Option<(ID3D12Heap, u64, Placed)> {
+-    SLABS
+-        .lock()
+-        .unwrap_or_else(|e| e.into_inner())
+-        .place(size, make)
++    place_unlocked(&DEFAULT_SLABS, size, make_default)
+ }
+ 
+-fn make() -> Option<ID3D12Heap> {
+-    let host = crate::host::host()?;
+-    let desc = D3D12_HEAP_DESC {
+-        SizeInBytes: HEAP,
+-        Properties: D3D12_HEAP_PROPERTIES {
++/// A CPU-visible `WRITE_BACK` L0 heap and offset in it, never placed before,
++/// for a mirrored buffer of `size` bytes; `None` to commit on its own.
++pub(crate) fn place_shared(size: u64) -> Option<(ID3D12Heap, u64, Placed)> {
++    place_unlocked(&SHARED_SLABS, size, make_shared)
++}
++
++fn make_default() -> Option<ID3D12Heap> {
++    make_heap(
++        D3D12_HEAP_PROPERTIES {
+             Type: D3D12_HEAP_TYPE_DEFAULT,
+             ..Default::default()
+         },
++        crate::residency::Priority::Elevated,
++        &DEFAULT_COUNTS,
++        &DEFAULT_SAID,
++        "host copies of memory the GPU owns",
++    )
++}
++
++fn make_shared() -> Option<ID3D12Heap> {
++    use windows::Win32::Graphics::Direct3D12::{
++        D3D12_CPU_PAGE_PROPERTY_WRITE_BACK, D3D12_HEAP_TYPE_CUSTOM, D3D12_MEMORY_POOL_L0,
++    };
++    make_heap(
++        D3D12_HEAP_PROPERTIES {
++            Type: D3D12_HEAP_TYPE_CUSTOM,
++            CPUPageProperty: D3D12_CPU_PAGE_PROPERTY_WRITE_BACK,
++            MemoryPoolPreference: D3D12_MEMORY_POOL_L0,
++            ..Default::default()
++        },
++        crate::residency::Priority::Low,
++        &SHARED_COUNTS,
++        &SHARED_SAID,
++        "host copies of mirrored buffers (shared)",
++    )
++}
++
++/// Per pool: whether a refused heap was logged already, so each pool says so
++/// once.
++static DEFAULT_SAID: std::sync::Once = std::sync::Once::new();
++static SHARED_SAID: std::sync::Once = std::sync::Once::new();
++
++fn make_heap(
++    properties: D3D12_HEAP_PROPERTIES,
++    priority: crate::residency::Priority,
++    counts: &Counts,
++    said: &'static std::sync::Once,
++    label: &'static str,
++) -> Option<ID3D12Heap> {
++    let host = crate::host::host()?;
++    let desc = D3D12_HEAP_DESC {
++        SizeInBytes: HEAP,
++        Properties: properties,
+         Alignment: 0,
+         Flags: D3D12_HEAP_FLAG_ALLOW_ONLY_BUFFERS,
+     };
+@@ -188,18 +326,18 @@ fn make() -> Option<ID3D12Heap> {
+     // SAFETY: plain creation.
+     let made = unsafe { host.device.CreateHeap(&desc, &mut heap) };
+     let Some(heap) = made.as_ref().ok().and(heap) else {
+-        static SAID: std::sync::Once = std::sync::Once::new();
+-        SAID.call_once(|| {
+-            tracing::warn!(error = ?made.err(), "host copies: no heap to place them in: each is made on its own (said once)")
++        said.call_once(|| {
++            tracing::warn!(error = ?made.err(), "host copies: no heap to place them in ({label}): each is made on its own (said once)")
+         });
+         return None;
+     };
+     crate::hostmem::heap(crate::hostmem::Pool::Copies, &heap);
+-    crate::host::name(&heap, || "host copies of memory the GPU owns".to_owned());
++    crate::residency::set_heap(&host.device, &heap, priority);
++    crate::host::name(&heap, || label.to_owned());
+     tracing::debug!(
+-        live_mb = COUNTS.live.load(Relaxed) >> 20,
+-        kept_mb = (COUNTS.kept.load(Relaxed) + HEAP) >> 20,
+-        "host copies: a heap made for copies of memory the GPU owns"
++        live_mb = counts.live.load(Relaxed) >> 20,
++        kept_mb = (counts.kept.load(Relaxed) + HEAP) >> 20,
++        "host copies: a heap made ({label})"
+     );
+     Some(heap)
+ }
+@@ -325,4 +463,278 @@ mod tests {
+             "placed {placed} committed {committed}"
+         );
+     }
++
++    #[test]
++    fn concurrent_unlocked_create_reuses_winning_heap_and_keeps_now_when_capped() {
++        let c = counts();
++        let slabs = Mutex::new(Slabs::<u32> {
++            counts: c,
++            now: None,
++        });
++
++        // Two threads miss concurrently and each builds a heap unlocked.
++        let mut g = slabs.lock().unwrap();
++        assert!(g.try_place_or_need_heap(ALIGN).0.is_err());
++        drop(g);
++
++        let h1 = 101u32;
++        let h2 = 202u32;
++        let mut g = slabs.lock().unwrap();
++        let (first, unused1, _, _) = g.install_and_place(ALIGN, h1);
++        let first = first.unwrap();
++        assert_eq!((first.0, first.1), (101, 0));
++        assert!(unused1.is_none());
++
++        // Second arrival finds `h1` already installed and places there without
++        // replacing `h1`; `h2` is returned to drop outside the lock.
++        let (second, unused2, _, _) = g.install_and_place(ALIGN, h2);
++        let second = second.unwrap();
++        assert_eq!((second.0, second.1), (101, ALIGN));
++        assert_eq!(unused2, Some(202));
++        assert_eq!(c.kept.load(Relaxed), HEAP);
++
++        // When `may_grow` becomes false while unlocked, a non-empty `self.now`
++        // (live copy still holds `book`) is preserved and the newly created
++        // heap is returned unused instead of clearing `now`.
++        let book3 = Arc::new(Book { counts: c });
++        let _live_pin = book3.clone();
++        let mut g2_slabs = Slabs::<u32> {
++            counts: c,
++            now: Some(Now {
++                heap: 303,
++                next: HEAP,
++                book: book3,
++            }),
++        };
++        c.kept.store(2 * c.live.load(Relaxed) + SLACK, Relaxed);
++        assert!(matches!(g2_slabs.try_place_or_need_heap(ALIGN), (Ok(None), None)));
++        assert_eq!(g2_slabs.now.as_ref().unwrap().heap, 303);
++
++        let (capped, unused3, old3, empty3) = g2_slabs.install_and_place(ALIGN, 404);
++        assert!(capped.is_none());
++        assert_eq!(unused3, Some(404));
++        assert!(old3.is_none());
++        assert!(empty3.is_none());
++        assert_eq!(g2_slabs.now.as_ref().unwrap().heap, 303);
++    }
++
++    #[test]
++    fn default_and_shared_pools_keep_independent_counts() {
++        let default_before = (
++            DEFAULT_COUNTS.live.load(Relaxed),
++            DEFAULT_COUNTS.kept.load(Relaxed),
++        );
++        let shared_before = (
++            SHARED_COUNTS.live.load(Relaxed),
++            SHARED_COUNTS.kept.load(Relaxed),
++        );
++        let shared_slabs = Mutex::new(Slabs::<u32> {
++            counts: &SHARED_COUNTS,
++            now: None,
++        });
++        let got = place_unlocked(&shared_slabs, ALIGN, || Some(77)).unwrap();
++        assert_eq!(got.0, 77);
++        assert_eq!(
++            (
++                DEFAULT_COUNTS.live.load(Relaxed),
++                DEFAULT_COUNTS.kept.load(Relaxed),
++            ),
++            default_before
++        );
++        assert_eq!(SHARED_COUNTS.live.load(Relaxed), shared_before.0 + ALIGN);
++        assert_eq!(SHARED_COUNTS.kept.load(Relaxed), shared_before.1 + HEAP);
++        drop(got);
++        drop(shared_slabs);
++        assert_eq!(SHARED_COUNTS.live.load(Relaxed), shared_before.0);
++        assert_eq!(SHARED_COUNTS.kept.load(Relaxed), shared_before.1);
++    }
++
++    /// The debug layer's stored messages of severity warning or worse, as
++    /// text; the queue is emptied.
++    fn warnings_or_worse(queue: &windows::Win32::Graphics::Direct3D12::ID3D12InfoQueue) -> Vec<String> {
++        use windows::Win32::Graphics::Direct3D12::{D3D12_MESSAGE, D3D12_MESSAGE_SEVERITY_WARNING};
++        let mut said = Vec::new();
++        // SAFETY: each message is read into a buffer of the size the queue
++        // reports, then the queue is emptied.
++        unsafe {
++            for i in 0..queue.GetNumStoredMessages() {
++                let mut size = 0;
++                if queue.GetMessage(i, None, &mut size).is_err() || size == 0 {
++                    continue;
++                }
++                let mut buffer = vec![0u64; size.div_ceil(8)];
++                let message = buffer.as_mut_ptr().cast::<D3D12_MESSAGE>();
++                if queue.GetMessage(i, Some(message), &mut size).is_ok() {
++                    let m = &*message;
++                    if m.Severity.0 <= D3D12_MESSAGE_SEVERITY_WARNING.0 {
++                        let text = std::slice::from_raw_parts(m.pDescription, m.DescriptionByteLength);
++                        said.push(format!("{}: {}", m.Severity.0, String::from_utf8_lossy(text).trim_end_matches('\0')));
++                    }
++                }
++            }
++            queue.ClearStoredMessages();
++        }
++        said
++    }
++
++    /// Copies placed in both pools, as `crate::shadow` places them
++    /// (`uploaded_copy`: a device-local unordered-access buffer;
++    /// `mirrored`: a mapped `WRITE_BACK` L0 buffer), held by their heaps,
++    /// past more than one heap each, then let go out of order: the debug
++    /// layer says nothing. Run alone: the host is made with the debug layer
++    /// on, and the pools' counts are the process's.
++    #[test]
++    #[ignore = "requires D3D12 with the debug layer (Graphics Tools); run alone"]
++    fn placed_copies_of_both_pools_draw_no_debug_layer_message() {
++        use windows::Win32::Graphics::Direct3D12::ID3D12Resource;
++        use windows::core::Interface;
++        // SAFETY: set before the host is made, on the one test thread that uses it.
++        unsafe { std::env::set_var("LARP_D3D12_DEBUG", "1") };
++        let host = crate::host::host().expect("a D3D12 host");
++        let queue: windows::Win32::Graphics::Direct3D12::ID3D12InfoQueue =
++            host.device.cast().expect("the debug layer's messages");
++        let _ = warnings_or_worse(&queue);
++        let sizes = [ALIGN, 300 << 10, LARGEST, 5 << 10, 700 << 10];
++        let (mut default_heaps, mut shared_heaps) = (Vec::new(), Vec::new());
++        let mut copies: Vec<(ID3D12Resource, Placed)> = Vec::new();
++        for i in 0..48 {
++            let size = sizes[i % sizes.len()];
++            let (heap, offset, placed) = place(size).expect("a default heap");
++            let buffer = host.uav_buffer_from(&heap, offset, size).expect("a placed buffer");
++            assert!(crate::poolheap::hold(&buffer, &heap));
++            if !default_heaps.iter().any(|h: &ID3D12Heap| h.as_raw() == heap.as_raw()) {
++                default_heaps.push(heap.clone());
++            }
++            copies.push((buffer, placed));
++
++            let (heap, offset, placed) = place_shared(size).expect("a shared heap");
++            let (buffer, data) = host.shared_buffer_from(&heap, offset, size).expect("a placed mapped buffer");
++            assert!(crate::poolheap::hold(&buffer, &heap));
++            // SAFETY: the mapping covers `size` bytes; a heap's range is
++            // zeroed when made and never placed twice.
++            unsafe {
++                assert_eq!(*data, 0, "a fresh range starts zeroed");
++                std::ptr::write_bytes(data, i as u8 + 1, size as usize);
++                assert_eq!(*data.add(size as usize - 1), i as u8 + 1);
++            }
++            if !shared_heaps.iter().any(|h: &ID3D12Heap| h.as_raw() == heap.as_raw()) {
++                shared_heaps.push(heap.clone());
++            }
++            copies.push((buffer, placed));
++        }
++        assert!(default_heaps.len() > 1, "the copies did not pass one default heap");
++        assert!(shared_heaps.len() > 1, "the copies did not pass one shared heap");
++        // The heaps live on only in the copies that hold them.
++        drop(default_heaps);
++        drop(shared_heaps);
++        assert_eq!(warnings_or_worse(&queue), Vec::<String>::new(), "placing");
++        // Out of order: every third, then the rest from the back.
++        let mut rest = Vec::new();
++        for (i, copy) in copies.into_iter().enumerate() {
++            if i % 3 == 0 {
++                drop(copy);
++            } else {
++                rest.push(copy);
++            }
++        }
++        while let Some(copy) = rest.pop() {
++            drop(copy);
++        }
++        assert_eq!(warnings_or_worse(&queue), Vec::<String>::new(), "letting go");
++        // Small mirrored buffers allocated before and after an older copy retires
++        // must each receive a fresh zeroed range and never alias or contaminate.
++        let (heap_a, off_a, placed_a) = place_shared(ALIGN).expect("mirrored A");
++        let (buf_a, ptr_a) = host.shared_buffer_from(&heap_a, off_a, ALIGN).expect("mapped A");
++        assert!(crate::poolheap::hold(&buf_a, &heap_a));
++        // SAFETY: `ptr_a` maps `ALIGN` bytes of a newly placed range.
++        let slice_a = unsafe { std::slice::from_raw_parts_mut(ptr_a, ALIGN as usize) };
++        assert!(slice_a.iter().all(|&b| b == 0), "mirrored A must start zeroed");
++        slice_a.fill(0xA5);
++
++        // Allocate B while A is still live (simulating before GPU retirement).
++        let (heap_b, off_b, placed_b) = place_shared(ALIGN).expect("mirrored B");
++        let (buf_b, ptr_b) = host.shared_buffer_from(&heap_b, off_b, ALIGN).expect("mapped B");
++        assert!(crate::poolheap::hold(&buf_b, &heap_b));
++        if heap_a.as_raw() == heap_b.as_raw() {
++            assert_ne!(off_a, off_b, "concurrent mirrored buffers must not share an offset");
++        }
++        // SAFETY: `ptr_b` maps `ALIGN` bytes of a distinct range.
++        let slice_b = unsafe { std::slice::from_raw_parts_mut(ptr_b, ALIGN as usize) };
++        assert!(slice_b.iter().all(|&b| b == 0), "mirrored B must start zeroed");
++        slice_b.fill(0x5A);
++        assert!(slice_a.iter().all(|&b| b == 0xA5), "writing B must not affect A");
++
++        // Retire A, then allocate C and verify fresh zeroed memory and B intact.
++        drop((buf_a, placed_a, heap_a));
++        assert!(slice_b.iter().all(|&b| b == 0x5A), "retiring A must not affect B");
++
++        let (heap_c, off_c, placed_c) = place_shared(ALIGN).expect("mirrored C");
++        let (buf_c, ptr_c) = host.shared_buffer_from(&heap_c, off_c, ALIGN).expect("mapped C");
++        assert!(crate::poolheap::hold(&buf_c, &heap_c));
++        if heap_b.as_raw() == heap_c.as_raw() {
++            assert_ne!(off_b, off_c, "post-retire mirrored C must not share B's offset");
++        }
++        // SAFETY: `ptr_c` maps `ALIGN` bytes of a fresh range.
++        let slice_c = unsafe { std::slice::from_raw_parts_mut(ptr_c, ALIGN as usize) };
++        assert!(slice_c.iter().all(|&b| b == 0), "mirrored C must start zeroed");
++        slice_c.fill(0x3C);
++        assert!(slice_b.iter().all(|&b| b == 0x5A), "writing C must not affect B");
++        assert!(slice_c.iter().all(|&b| b == 0x3C));
++
++        drop((buf_b, placed_b, heap_b));
++        drop((buf_c, placed_c, heap_c));
++        assert_eq!(warnings_or_worse(&queue), Vec::<String>::new(), "mirrored lifecycle");
++        // SAFETY: the device made above.
++        assert!(unsafe { host.device.GetDeviceRemovedReason() }.is_ok());
++        // The control, last: a placement off 64 KiB, which the layer reports.
++        let (heap, offset, _placed) = place(ALIGN).expect("a default heap");
++        assert!(host.uav_buffer_from(&heap, offset + 256, ALIGN).is_none());
++        assert!(!warnings_or_worse(&queue).is_empty(), "the debug layer is not on: the test told nothing");
++    }
++
++    #[test]
++    fn empty_full_now_heap_is_retired_before_may_grow_check() {
++        let c = counts();
++        let slabs = Mutex::new(Slabs::<u32> {
++            counts: c,
++            now: None,
++        });
++        let next_id = AtomicU64::new(1);
++        let make = || Some(next_id.fetch_add(1, Relaxed) as u32);
++
++        // Pin 3 older heaps with 1 small copy each (live = 192 KiB, kept = 48 MiB).
++        let mut pinned = Vec::new();
++        for _ in 0..3 {
++            let keep = place_unlocked(&slabs, ALIGN, make).unwrap();
++            pinned.push(keep);
++            drop(place_unlocked(&slabs, LARGEST - ALIGN, make).unwrap());
++            for _ in 0..((HEAP / LARGEST) - 1) {
++                drop(place_unlocked(&slabs, LARGEST, make).unwrap());
++            }
++        }
++        assert_eq!(c.kept.load(Relaxed), 3 * HEAP);
++        assert_eq!(c.live.load(Relaxed), 3 * ALIGN);
++
++        // Fill a 4th heap (`self.now`) to capacity, then drop all its copies.
++        // Without retiring the empty `self.now`, `kept = 64 MiB` would fail
++        // `may_grow` (`64 + 16 = 80 MiB > 2*(192 KiB + 1 MiB) + 64 MiB`).
++        for _ in 0..(HEAP / LARGEST) {
++            drop(place_unlocked(&slabs, LARGEST, make).unwrap());
++        }
++        assert_eq!(c.kept.load(Relaxed), 4 * HEAP);
++        assert_eq!(c.live.load(Relaxed), 3 * ALIGN);
++
++        // Next placement must detach the empty 4th heap first so `kept` drops
++        // to 48 MiB and the 5th heap is allowed.
++        let fifth = place_unlocked(&slabs, LARGEST, make).expect("empty full now heap should be retired before may_grow");
++        assert_eq!(fifth.0, 5);
++        assert_eq!(fifth.1, 0);
++        assert_eq!(c.kept.load(Relaxed), 4 * HEAP);
++        assert_eq!(c.live.load(Relaxed), 3 * ALIGN + LARGEST);
++        drop(fifth);
++        drop(pinned);
++        drop(slabs);
++        assert_eq!(c.kept.load(Relaxed), 0);
++        assert_eq!(c.live.load(Relaxed), 0);
++    }
+ }
+diff --git a/crates/larp-gpu/src/shadow.rs b/crates/larp-gpu/src/shadow.rs
+index 79ffada..48a6559 100755
+--- a/crates/larp-gpu/src/shadow.rs
++++ b/crates/larp-gpu/src/shadow.rs
+@@ -2264,12 +2264,27 @@ impl Shadow {
+     /// The copy of the buffer object `object` (`crate::bufobj`): as
+     /// [`Shadow::owned_copy`]'s, a buffer in the card's memory of the
+     /// object's size on 64 KiB, made zeroed, that no CPU maps; counted
+-    /// apart from the copies of memory the GPU owns.
++    /// apart from the copies of memory the GPU owns. Placed in a shared
++    /// `ownedslab` heap for copies up to 1 MiB, else committed.
+     fn uploaded_copy(object: Arc<crate::bufobj::Object>) -> Option<Shadow> {
+         let (start, len) = (object.start as u64, object.len as u64);
+         let size = len.next_multiple_of(1 << 16);
+-        let buffer = crate::copyheaps::buffer(size, |heap, offset| host()?.uav_buffer_from(heap, offset, size))
+-            .or_else(|| host()?.uav_buffer(crate::hostmem::Pool::Copies, size))?;
++        let host = host()?;
++        let mut slab = None;
++        let buffer = crate::copyheaps::buffer(size, |heap, offset| host.uav_buffer_from(heap, offset, size))
++            .or_else(|| {
++                if !shadow_slabs() {
++                    return None;
++                }
++                let (heap, offset, placed) = crate::ownedslab::place(size)?;
++                let buffer = host
++                    .uav_buffer_from(&heap, offset, size)
++                    .filter(|buffer| crate::poolheap::hold(buffer, &heap))?;
++                crate::host::note_buffer("unordered access", &buffer, size);
++                slab = Some(placed);
++                Some(buffer)
++            })
++            .or_else(|| host.uav_buffer(crate::hostmem::Pool::Copies, size))?;
+         crate::host::name(&buffer, || format!("buffer object {start:#x}+{len:#x}, uploaded"));
+         // SAFETY: a live buffer.
+         let gpu = unsafe { buffer.GetGPUVirtualAddress() };
+@@ -2277,6 +2292,7 @@ impl Shadow {
+         *shadow.watched.get_mut() = NOT_WATCHED;
+         shadow.owned = true;
+         shadow.uploaded = Some(object);
++        shadow.slab = slab;
+         UPLOADED_LIVE[0].fetch_add(1, Ordering::Relaxed);
+         UPLOADED_LIVE[1].fetch_add(size, Ordering::Relaxed);
+         Some(shadow)
+@@ -4804,7 +4820,20 @@ fn fed_for(start: u64, len: u64, from: u64, to: u64) -> Option<Arc<Shadow>> {
+ /// see, the one in the PC's memory then the CPU's side ([`card_for`]).
+ fn mirrored(start: u64, len: u64) -> Option<Shadow> {
+     let size = len.next_multiple_of(1 << 16);
+-    let (buffer, data) = host()?.shared_buffer(crate::hostmem::Pool::Copies, size)?;
++    let host = host()?;
++    let mut slab = None;
++    let placed = shadow_slabs().then(|| crate::ownedslab::place_shared(size)).flatten().and_then(|(heap, offset, placed)| {
++        let (buffer, data) = host
++            .shared_buffer_from(&heap, offset, size)
++            .filter(|(buffer, _)| crate::poolheap::hold(buffer, &heap))?;
++        crate::host::note_buffer("shared", &buffer, size);
++        slab = Some(placed);
++        Some((buffer, data))
++    });
++    let (buffer, data) = match placed {
++        Some(made) => made,
++        None => host.shared_buffer(crate::hostmem::Pool::Copies, size)?,
++    };
+     crate::host::name(&buffer, || format!("title buffer {start:#x}+{len:#x}"));
+     let (buffer, card) = match card_for(size) {
+         Some(on_card) => {
+@@ -4829,6 +4858,7 @@ fn mirrored(start: u64, len: u64) -> Option<Shadow> {
+         tracing::trace!(start = format_args!("{start:#x}"), len, "host copy: a buffer's made");
+     }
+     let mut shadow = Shadow::new(buffer, data, gpu, start, len);
++    shadow.slab = slab;
+     // A small one in the PC's memory alone: counted alive until its drop.
+     if card.is_none() && size < CARD_LEAST {
+         SMALL[0].fetch_add(1, Ordering::Relaxed);
+@@ -5495,3 +5525,10 @@ mod retire_tests {
+         assert!(dropped.load(Ordering::SeqCst));
+     }
+ }
++
++/// Small uploaded and mirrored copies are placed in shared `ownedslab` heaps
++/// (larpcity/larp#5400, Neo RR rr/0346) unless `LARP_SHADOW_SLABS=0`.
++fn shadow_slabs() -> bool {
++    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
++    crate::perf_flags::env_bool(&ON, "LARP_SHADOW_SLABS", "small shadow copies in shared heaps (#5400)")
++}
+diff --git a/crates/larp-gpu/src/texevents.rs b/crates/larp-gpu/src/texevents.rs
+index a3796c7..54c6f4b 100755
+--- a/crates/larp-gpu/src/texevents.rs
++++ b/crates/larp-gpu/src/texevents.rs
+@@ -795,24 +795,51 @@ struct Entry {
+     chain: [u64; crate::writers::DEPTH],
+ }
+ 
++/// The texture the slot at `handle` shows among `slots` (an address's) is
++/// `hosted` from here on; false if the slot is not among them.
++fn reshow<T: Clone>(slots: &mut [(u64, T)], handle: u64, hosted: &T) -> bool {
++    match slots.iter_mut().find(|(h, _)| *h == handle) {
++        Some(slot) => {
++            slot.1 = hosted.clone();
++            true
++        }
++        None => false,
++    }
++}
++
++#[cfg(test)]
++#[test]
++fn a_slot_made_again_at_its_address_changes_only_its_own_note() {
++    let mut slots = vec![(1u64, 'a'), (2, 'b'), (3, 'c')];
++    assert!(reshow(&mut slots, 2, &'x'));
++    assert_eq!(slots, [(1, 'a'), (2, 'x'), (3, 'c')]);
++    assert!(!reshow(&mut slots, 4, &'y'));
++    assert_eq!(slots, [(1, 'a'), (2, 'x'), (3, 'c')]);
++}
++
++/// A map by title slot, read in no order: each making of a slot asks it a
++/// few times under the registry's lock, which a tree of the slots shown made
++/// ~3 us of a drain's ~6 us making.
++type Slots<T> = std::collections::HashMap<u64, T, crate::host::FastHash>;
++
+ #[derive(Default)]
+ struct Registry {
+     entries: BTreeMap<u64, Entry>,
+     /// Title slots whose host slot shows a texture of the registry: by
+     /// handle the view it was made from, and by address the handles and
+     /// textures.
+-    by_handle: BTreeMap<u64, Shown>,
++    by_handle: Slots<Shown>,
+     /// Title slots whose record a texture event wrote (device 0x230 through
+     /// [`placed`]: the title's own view slot of the texture), with that
+     /// record's key (`descriptor::record_key`). A record copied into a slot
+     /// is not the slot's own ([`hold`]).
+-    written: BTreeMap<u64, u64>,
++    written: Slots<u64>,
+     by_address: BTreeMap<u64, Vec<(u64, Arc<Hosted>)>>,
+     /// Title slots whose host slot still shows a texture whose memory the
+     /// title released ([`release`]): the view it was made from and the
+     /// texture, until the slot is made again or made null ([`linger`]). The
+     /// console's slot names the released memory until the title writes it.
+-    lingering: BTreeMap<u64, (Shown, Arc<Hosted>)>,
++    lingering: Slots<(Shown, Arc<Hosted>)>,
+     /// By mip handle, in the order exchanged: the entries that wait behind
+     /// the handle's entry until a drain has sent their texture's copies
+     /// ([`handle_shows`], [`handle_sent`]).
+@@ -826,12 +853,27 @@ impl Registry {
+     /// The title slot at `handle` is made from `view` of the texture
+     /// `found` has, or (none) shows no texture of the registry.
+     fn show(&mut self, handle: u64, view: &View, found: &Found) {
+-        self.forget_slot(handle);
+-        let (Ok((hosted, _)), View::Placed(_, resource, desc)) = (&found.texture, view) else { return };
++        let (Ok((hosted, _)), View::Placed(_, resource, desc)) = (&found.texture, view) else {
++            self.forget_slot(handle);
++            return;
++        };
+         let at = address(desc);
+         let mut words = [0; 10];
+         words.copy_from_slice(&desc[..10]);
+-        self.by_handle.insert(handle, Shown { address: at, key: crate::resource::placed_desc_key(resource), view: words });
++        let shown = Shown { address: at, key: crate::resource::placed_desc_key(resource), view: words };
++        // Made again at the address it showed (most makings): its notes are
++        // changed where they are, with no tree's node taken out and put back.
++        if let Some(old) = self.by_handle.get_mut(&handle)
++            && old.address == at
++            && let Some(slots) = self.by_address.get_mut(&at)
++            && reshow(slots, handle, hosted)
++        {
++            *old = shown;
++            self.lingering.remove(&handle);
++            return;
++        }
++        self.forget_slot(handle);
++        self.by_handle.insert(handle, shown);
+         self.by_address.entry(at).or_default().push((handle, hosted.clone()));
+     }
+ 
+@@ -2289,7 +2331,13 @@ pub(crate) fn hold(handle: u64, key: u64, view: &View, for_draw: bool) -> Hold {
+             Some(s) => (r.by_address.get(&s.address).and_then(|v| v.iter().find(|(h, _)| *h == handle)).map(|(_, old)| (s, old)), false),
+             None => (r.lingering.get(&handle).map(|(s, old)| (s, old)), true),
+         };
+-        let Some(new) = r.entries.get(&address).filter(|e| e.key == new_key).map(|e| e.hosted.clone()) else {
++        // (`find` found the entry's texture when it has one of this view's
++        // description: the trees are not walked twice for it.)
++        let new = match &texture.texture {
++            Ok((hosted, _)) => Some(hosted.clone()),
++            Err(_) => r.entries.get(&address).filter(|e| e.key == new_key).map(|e| e.hosted.clone()),
++        };
++        let Some(new) = new else {
+             let released = released && showing.is_some();
+             // (Kept on the released texture; else made null.)
+             if !released {

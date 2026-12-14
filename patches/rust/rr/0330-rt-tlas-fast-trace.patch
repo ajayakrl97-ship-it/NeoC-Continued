@@ -1,0 +1,75 @@
+Neo RR project: ray tracing top levels built for fast tracing (from VODKA 0.5.5)
+
+Purpose: The title builds its top-level ray tracing structures with PREFER_FAST_BUILD; built with PREFER_FAST_TRACE instead, every ray of the frame (RT reflections, shadows, GI probes) walks a better tree for a slower build of one small structure. Taken from VODKA 0.5.5 rt.rs fast_trace_flags (skuza-oss/vodka, GPL-3.0), whose default is top levels only: forced on bottom levels it makes them ~1.47x larger on NVIDIA and their copies into the title's fixed pool slots are refused (VODKA #66).
+Roadmap: none (the Neo RR project: GPU speed from VODKA, 2026-12-11).
+Switch: on (top levels); LARP_RT_FAST_TRACE=0 or off as before, =all bottom levels too.
+Quality: none (the same rays, the same hits).
+Cache: none (no shader changes).
+Measured: see PROGRESS.md 2026-12-11 evening.
+Applies-to: release 06c7b857 after Neo's series.release and rr/0301-0328, in this order.
+
+diff --git a/crates/larp-gpu/src/rt.rs b/crates/larp-gpu/src/rt.rs
+index 58de326..c206465 100755
+--- a/crates/larp-gpu/src/rt.rs
++++ b/crates/larp-gpu/src/rt.rs
+@@ -2678,6 +2678,51 @@ fn describe(g: u64, stand_in: u64) -> Result<Described, Refusal> {
+     Ok(Described { desc, index_format, vertex_format, transform, indices, vertices, ib, vb, stride, swap })
+ }
+ 
++/// Neo RR (from VODKA 0.5.5, rt.rs): the traversal preference, the same for sizing, builds and
++/// updates (all through [`host_inputs`]). Default: the top level only is built with
++/// `PREFER_FAST_TRACE` in place of `PREFER_FAST_BUILD` (faster rays, a slower build of one small
++/// structure a frame). Bottom levels stay as the title asks: forced fast trace makes them ~1.47x
++/// larger on NVIDIA and their copies into the title's fixed pool slots are then refused (VODKA
++/// #66). `LARP_RT_FAST_TRACE=0`/`off`: as before; `all`: bottom levels too.
++fn fast_trace_flags(top: bool, flags: u32) -> u32 {
++    #[derive(Clone, Copy, PartialEq, Eq)]
++    enum Mode {
++        Off,
++        TlasOnly,
++        All,
++    }
++    static MODE: std::sync::OnceLock<Mode> = std::sync::OnceLock::new();
++    let mode = *MODE.get_or_init(|| {
++        let mode = match std::env::var("LARP_RT_FAST_TRACE").ok().as_deref().map(str::trim) {
++            Some("0" | "off") => Mode::Off,
++            Some("all" | "blas") => Mode::All,
++            _ => Mode::TlasOnly,
++        };
++        tracing::info!(
++            "ray tracing structures: fast trace for {} (LARP_RT_FAST_TRACE)",
++            match mode {
++                Mode::Off => "none",
++                Mode::TlasOnly => "the top levels",
++                Mode::All => "every structure built without updates allowed, and the top levels",
++            }
++        );
++        mode
++    });
++    let allow_update = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAG_ALLOW_UPDATE.0 as u32;
++    let promote = match mode {
++        Mode::Off => false,
++        Mode::TlasOnly => top,
++        Mode::All => top || flags & allow_update == 0,
++    };
++    if promote {
++        let fast_build = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAG_PREFER_FAST_BUILD.0 as u32;
++        let fast_trace = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAG_PREFER_FAST_TRACE.0 as u32;
++        (flags & !fast_build) | fast_trace
++    } else {
++        flags
++    }
++}
++
+ /// D3D12 inputs of a structure: `count` instances at `instances` for a top level, `geometries`
+ /// for a bottom level. The prebuild and the build make theirs here.
+ fn host_inputs(
+@@ -2693,7 +2738,7 @@ fn host_inputs(
+         } else {
+             D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL
+         },
+-        Flags: D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAGS(flags as i32),
++        Flags: D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAGS(fast_trace_flags(top, flags) as i32),
+         NumDescs: if top { count } else { geometries.len() as u32 },
+         DescsLayout: D3D12_ELEMENTS_LAYOUT_ARRAY,
+         Anonymous: if top {

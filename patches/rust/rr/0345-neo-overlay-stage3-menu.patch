@@ -1,0 +1,460 @@
+Neo RR: the new overlay, stage 3: the F10 menu painted, the pipelines' startup card
+
+Purpose: The design "Neo RR overlay and menu" (claude.ai design canvas), third stage. overlay::show_menu paints the settings menu's view (overlay::MenuView, made by Neo's C++ settings_menu.inc with the classic panel, given through larp_rs_menu_show) as one dark rounded panel in the middle: the tabs at the left (Display, Upscaling, Frame gen & latency, Graphics, Controls, Advanced), the tab's options in the middle (each with its picks as buttons when they are four or fewer and fit, else the value between arrows; the selected row outlined, in teal while its value is being chosen; an option set by an environment variable shows its value, locked), what the selected option does at the right (its description, when a change applies, its default, its key in settings.ini, the status line), the keys at the bottom. Painted at the present that first shows it, for the output's size. The pipelines' progress at the top (the startup hold and long batches) becomes a card in the same style (toasts::top_progress: the layer's title, made / all with separators, a bar, the share and a line on what it means); the toasts' "Preparing shaders" card waits while it shows.
+Roadmap: none (the Neo RR project, larp-neo-rr/rr-project/PROGRESS.md).
+Switch: none (F10 as before; the classic panel is drawn where the host gives no view).
+Quality: unchanged (overlay only).
+Cache: none (no shader change).
+Measured: pending (layout checked from pictures drawn with a stand-in font).
+Applies-to: release 06c7b857 after Neo's series.release and rr/0301-0344, in this order.
+
+diff --git a/crates/larp-gpu/src/overlay.rs b/crates/larp-gpu/src/overlay.rs
+index 825d3d1..9ca5cde 100755
+--- a/crates/larp-gpu/src/overlay.rs
++++ b/crates/larp-gpu/src/overlay.rs
+@@ -216,6 +216,47 @@ pub fn show_painted(painter: Painter) {
+     put_content(Place::Middle, Content::Painted(painter));
+ }
+ 
++/// The Neo menu's view (patches/rust/rr/0345): what the painted menu draws, from the settings
++/// menu (`larp_hle` / Neo's C++ `settings_menu.inc`).
++#[derive(Clone, Debug, Default)]
++pub struct MenuRow {
++    pub label: String,
++    pub value: String,
++    pub when: String,
++    pub choices: Vec<String>,
++    /// The lit choice, if any.
++    pub chosen: Option<usize>,
++    pub selected: bool,
++    pub editing: bool,
++    pub locked: bool,
++    /// 0 at once, 1 later, 2 fixed (the environment).
++    pub when_tone: u8,
++}
++
++#[derive(Clone, Debug, Default)]
++pub struct MenuView {
++    pub tabs: Vec<String>,
++    pub tab: usize,
++    pub rows: Vec<MenuRow>,
++    pub first: usize,
++    pub total: usize,
++    pub at: usize,
++    pub page_about: String,
++    pub label: String,
++    pub about: String,
++    pub effect: String,
++    pub effect_tone: u8,
++    pub def: String,
++    pub key: String,
++    pub status: String,
++    pub hints: String,
++}
++
++/// Shows the Neo menu, painted, in the middle from the next present on (patches/rust/rr/0345).
++pub fn show_menu(view: MenuView) {
++    painted::menu::show(view);
++}
++
+ /// Shows no panel in the middle from the next present on.
+ pub fn hide() {
+     take_away(Place::Middle);
+@@ -254,6 +295,12 @@ pub(crate) fn show_at_top(panel: Panel) {
+     put(Place::Top, panel);
+ }
+ 
++/// Shows `painter`'s picture in the middle of the top from the next present on (the pipelines'
++/// progress card, patches/rust/rr/0345).
++pub(crate) fn show_painted_at_top(painter: Painter) {
++    put_content(Place::Top, Content::Painted(painter));
++}
++
+ /// Shows no panel at the top from the next present on.
+ pub(crate) fn hide_top() {
+     take_away(Place::Top);
+@@ -1134,6 +1181,7 @@ mod copy {
+         let at = match place {
+             Place::Corner => super::panels::place((f.Width, f.Height), (width, height), (14 * height).div_ceil(941)),
+             Place::Toast => toast_at((f.Width, f.Height), (width, height)),
++            Place::Top => ((width - f.Width) / 2, (24 * height).div_ceil(941)),
+             _ => ((width - f.Width) / 2, (height - f.Height) / 2),
+         };
+         super::blend::draw(host, list, back, format, (width, height), buffer, f.RowPitch, at, (f.Width, f.Height))
+diff --git a/crates/larp-gpu/src/overlay/painted.rs b/crates/larp-gpu/src/overlay/painted.rs
+index b7df1b4..28c47c4 100755
+--- a/crates/larp-gpu/src/overlay/painted.rs
++++ b/crates/larp-gpu/src/overlay/painted.rs
+@@ -5,6 +5,7 @@
+ 
+ mod canvas;
+ mod detail;
++pub(crate) mod menu;
+ mod paint;
+ mod small;
+ pub(crate) mod toasts;
+diff --git a/crates/larp-gpu/src/overlay/painted/menu.rs b/crates/larp-gpu/src/overlay/painted/menu.rs
+new file mode 100644
+index 0000000..759e1c9
+--- /dev/null
++++ b/crates/larp-gpu/src/overlay/painted/menu.rs
+@@ -0,0 +1,251 @@
++//! The Neo menu (F10), painted (patches/rust/rr/0345; the design "Neo RR overlay and menu"): a
++//! dark rounded panel in the middle with the tabs at the left, the tab's options in the middle
++//! (each with its choices as buttons, or the value between arrows when they are many), what the
++//! selected option does at the right, and the keys at the bottom. Painted at the present that
++//! first shows it, for the output's size (the menu changes only on input).
++
++use std::sync::Arc;
++
++use super::super::{MenuRow, MenuView, panels};
++use super::canvas::{Align, Canvas, Face};
++use super::paint::{N_AMBER, N_LABEL, N_PANEL, N_SOFT, N_TEAL, N_TEXT};
++
++const W: f32 = 1000.0;
++const TABS_W: f32 = 200.0;
++const ABOUT_W: f32 = 300.0;
++const HEAD_H: f32 = 56.0;
++const ROWS: usize = 11;
++const ROW_H: f32 = 44.0;
++const BODY_H: f32 = 34.0 + ROWS as f32 * ROW_H + 10.0;
++const FOOT_H: f32 = 40.0;
++const H: f32 = HEAD_H + BODY_H + FOOT_H;
++
++/// Shows `view` from the next present on.
++pub(crate) fn show(view: MenuView) {
++    let view = Arc::new(view);
++    crate::overlay::show_painted(Arc::new(move |w, h| {
++        let c = paint(&view, h);
++        (c.w <= w && c.h <= h).then(|| (c.w, c.h, super::straight(&c.px)))
++    }));
++}
++
++struct Pen<'a> {
++    c: &'a mut Canvas,
++    k: f32,
++}
++
++impl Pen<'_> {
++    fn text(&mut self, face: Face, x: f32, y: f32, size: f32, weight: i32, colour: [u8; 3], t: &str) -> f32 {
++        self.c.face = face;
++        let k = self.k;
++        self.c.text(x * k, y * k, size * k, weight, colour, 1.0, Align::Left, t) / k
++    }
++    fn width(&mut self, face: Face, size: f32, weight: i32, t: &str) -> f32 {
++        self.c.face = face;
++        self.c.measure(size * self.k, weight, t) / self.k
++    }
++    fn rect(&mut self, x: f32, y: f32, w: f32, h: f32, r: f32, colour: [u8; 3], alpha: f32) {
++        let k = self.k;
++        self.c.round_rect(x * k, y * k, w * k, h * k, r * k, colour, alpha);
++    }
++    fn outline(&mut self, x: f32, y: f32, w: f32, h: f32, r: f32, width: f32, colour: [u8; 3], alpha: f32) {
++        let k = self.k;
++        self.c.round_rect_line(x * k, y * k, w * k, h * k, r * k, (width * k).max(1.0), colour, alpha);
++    }
++    /// `t` cut to `width` with an ellipsis.
++    fn fit(&mut self, face: Face, size: f32, weight: i32, t: &str, width: f32) -> String {
++        if self.width(face, size, weight, t) <= width {
++            return t.to_owned();
++        }
++        let mut s: Vec<char> = t.chars().collect();
++        while !s.is_empty() {
++            s.pop();
++            let tried: String = s.iter().collect::<String>() + "\u{2026}";
++            if self.width(face, size, weight, &tried) <= width {
++                return tried;
++            }
++        }
++        String::new()
++    }
++    /// `t` in lines of at most `width`, at most `most` lines (the last cut with an ellipsis).
++    fn wrap(&mut self, size: f32, weight: i32, t: &str, width: f32, most: usize) -> Vec<String> {
++        let mut lines: Vec<String> = Vec::new();
++        let mut line = String::new();
++        for word in t.split_whitespace() {
++            let tried = if line.is_empty() { word.to_owned() } else { format!("{line} {word}") };
++            if !line.is_empty() && self.width(Face::Ui, size, weight, &tried) > width {
++                lines.push(std::mem::take(&mut line));
++                line = word.to_owned();
++            } else {
++                line = tried;
++            }
++        }
++        if !line.is_empty() {
++            lines.push(line);
++        }
++        if lines.len() > most {
++            lines.truncate(most);
++            if let Some(last) = lines.last_mut() {
++                let cut = format!("{last} \u{2026}");
++                *last = self.fit(Face::Ui, size, weight, &cut, width);
++            }
++        }
++        lines
++    }
++}
++
++fn tone(t: u8) -> [u8; 3] {
++    if t == 0 { N_TEAL } else { N_AMBER }
++}
++
++fn paint(v: &MenuView, height: u32) -> Canvas {
++    let k = super::small::scale(height) * panels::scale();
++    let mut c = Canvas::new((W * k).ceil() as u32 + 2, (H * k).ceil() as u32 + 2);
++    c.k = k;
++    let mut p = Pen { c: &mut c, k };
++
++    // The panel, its rules and the about column's ground.
++    p.rect(0.0, 0.0, W, H, 18.0, N_PANEL, 0.96);
++    p.outline(0.0, 0.0, W, H, 18.0, 1.0, [255, 255, 255], 0.08);
++    p.rect(W - ABOUT_W, HEAD_H, ABOUT_W - 1.0, BODY_H, 0.0, [255, 255, 255], 0.02);
++    p.rect(0.0, HEAD_H, W, 1.0, 0.0, [255, 255, 255], 0.08);
++    p.rect(0.0, HEAD_H + BODY_H, W, 1.0, 0.0, [255, 255, 255], 0.08);
++    p.rect(TABS_W, HEAD_H, 1.0, BODY_H, 0.0, [255, 255, 255], 0.08);
++    p.rect(W - ABOUT_W, HEAD_H, 1.0, BODY_H, 0.0, [255, 255, 255], 0.08);
++
++    // The head.
++    let tw = p.text(Face::Ui, 24.0, 15.0, 19.0, 700, N_TEXT, "Settings");
++    p.text(Face::Ui, 24.0 + tw + 14.0, 22.0, 10.5, 400, N_LABEL, "LarpCity Neo RR");
++    let saved = "Changes save to settings.ini at once";
++    let sw = p.width(Face::Ui, 10.0, 400, saved);
++    p.text(Face::Ui, W - 24.0 - sw, 22.0, 10.0, 400, N_LABEL, saved);
++
++    // The tabs.
++    for (i, name) in v.tabs.iter().enumerate() {
++        let y = HEAD_H + 14.0 + 38.0 * i as f32;
++        let on = i == v.tab;
++        if on {
++            p.rect(12.0, y, TABS_W - 24.0, 34.0, 9.0, N_TEAL, 0.14);
++            p.rect(12.0, y + 6.0, 3.0, 22.0, 1.5, N_TEAL, 1.0);
++        }
++        let name = p.fit(Face::Ui, 12.5, if on { 600 } else { 400 }, name, TABS_W - 52.0);
++        p.text(Face::Ui, 26.0, y + 8.0, 12.5, if on { 600 } else { 400 }, if on { [255, 255, 255] } else { N_SOFT }, &name);
++    }
++
++    // The tab's options.
++    let (x0, lw) = (TABS_W + 16.0, W - TABS_W - ABOUT_W - 32.0);
++    let about = p.fit(Face::Ui, 9.5, 400, &v.page_about, lw - 70.0);
++    p.text(Face::Ui, x0 + 4.0, HEAD_H + 12.0, 9.5, 400, N_LABEL, &about);
++    if v.total > 0 {
++        let count = format!("{} / {}", v.at + 1, v.total);
++        let cw = p.width(Face::Names, 10.0, 600, &count);
++        p.text(Face::Names, x0 + lw - cw - 4.0, HEAD_H + 11.0, 10.0, N_LABEL_W, N_LABEL, &count);
++    }
++    for (i, r) in v.rows.iter().enumerate() {
++        row(&mut p, r, x0, HEAD_H + 34.0 + ROW_H * i as f32, lw);
++    }
++
++    // What the selected option does.
++    let ax = W - ABOUT_W + 20.0;
++    let aw = ABOUT_W - 40.0;
++    let mut y = HEAD_H + 16.0;
++    p.text(Face::Ui, ax, y, 9.0, 700, N_LABEL, "ABOUT THIS SETTING");
++    y += 22.0;
++    for line in p.wrap(16.0, 700, &v.label, aw, 2) {
++        p.text(Face::Ui, ax, y, 16.0, 700, N_TEXT, &line);
++        y += 22.0;
++    }
++    y += 4.0;
++    for line in p.wrap(11.0, 400, &v.about, aw, 9) {
++        p.text(Face::Ui, ax, y, 11.0, 400, N_SOFT, &line);
++        y += 16.0;
++    }
++    y += 12.0;
++    let grid: [(&str, &str, [u8; 3]); 3] =
++        [("Applies", &v.effect, tone(v.effect_tone)), ("Default", &v.def, N_TEXT), ("File key", &v.key, N_SOFT)];
++    for (label, value, colour) in grid {
++        if value.is_empty() {
++            continue;
++        }
++        p.text(Face::Ui, ax, y, 10.0, 400, N_LABEL, label);
++        let lines = p.wrap(10.0, 400, value, aw - 70.0, 3);
++        for (j, line) in lines.iter().enumerate() {
++            p.text(Face::Ui, ax + 70.0, y + 15.0 * j as f32, 10.0, 400, colour, line);
++        }
++        y += 15.0 * lines.len().max(1) as f32 + 7.0;
++    }
++    if !v.status.is_empty() {
++        let lines = p.wrap(10.0, 400, &v.status, aw - 24.0, 3);
++        let bh = 16.0 + 15.0 * lines.len() as f32;
++        let by = HEAD_H + BODY_H - 14.0 - bh;
++        p.rect(ax - 4.0, by, aw + 8.0, bh, 10.0, N_TEAL, 0.08);
++        p.outline(ax - 4.0, by, aw + 8.0, bh, 10.0, 1.0, N_TEAL, 0.3);
++        for (j, line) in lines.iter().enumerate() {
++            p.text(Face::Ui, ax + 8.0, by + 8.0 + 15.0 * j as f32, 10.0, 400, N_SOFT, line);
++        }
++    }
++
++    // The keys.
++    p.text(Face::Ui, 24.0, HEAD_H + BODY_H + 12.0, 10.5, 400, N_SOFT, &v.hints);
++    let close = "F10 closes";
++    let cw = p.width(Face::Ui, 10.0, 400, close);
++    p.text(Face::Ui, W - 24.0 - cw, HEAD_H + BODY_H + 13.0, 10.0, 400, N_LABEL, close);
++
++    let (cw, ch) = ((W * k).ceil() as u32 + 1, (H * k).ceil() as u32 + 1);
++    c.crop(0, cw, ch)
++}
++
++/// The figures' weight in the count.
++const N_LABEL_W: i32 = 600;
++
++/// One option's row at `y`, `w` wide from `x`.
++fn row(p: &mut Pen, r: &MenuRow, x: f32, y: f32, w: f32) {
++    if r.selected {
++        p.rect(x, y, w, ROW_H - 4.0, 11.0, [255, 255, 255], 0.07);
++        p.outline(x, y, w, ROW_H - 4.0, 11.0, if r.editing { 1.6 } else { 1.0 }, N_TEAL, if r.editing { 1.0 } else { 0.5 });
++    }
++    // The control at the right first: the label gets what is left.
++    let size = 10.5;
++    let segs: Vec<f32> = r.choices.iter().map(|c| p.width(Face::Ui, size, 600, c).max(30.0) + 18.0).collect();
++    let segs_w: f32 = segs.iter().sum::<f32>() + 6.0 + 2.0 * segs.len().saturating_sub(1) as f32;
++    let (cy, chh) = (y + 6.0, 28.0);
++    let right = x + w - 10.0;
++    let control_w;
++    if r.locked {
++        let value = p.fit(Face::Ui, size, 600, &r.value, w * 0.45);
++        let vw = p.width(Face::Ui, size, 600, &value);
++        p.text(Face::Ui, right - vw, y + 12.0, size, 600, N_LABEL, &value);
++        control_w = vw;
++    } else if !r.choices.is_empty() && r.choices.len() <= 4 && segs_w <= w * 0.6 {
++        let mut sx = right - segs_w;
++        p.rect(sx, cy, segs_w, chh, 9.0, [255, 255, 255], 0.06);
++        sx += 3.0;
++        for (i, (choice, sw)) in r.choices.iter().zip(&segs).enumerate() {
++            let lit = r.chosen == Some(i);
++            if lit {
++                p.rect(sx, cy + 3.0, *sw, chh - 6.0, 7.0, N_TEAL, 1.0);
++            }
++            let tw = p.width(Face::Ui, size, if lit { 700 } else { 400 }, choice);
++            let colour = if lit { N_PANEL } else { N_SOFT };
++            p.text(Face::Ui, sx + (sw - tw) / 2.0, cy + 6.0, size, if lit { 700 } else { 400 }, colour, choice);
++            sx += sw + 2.0;
++        }
++        control_w = segs_w;
++    } else {
++        let value = p.fit(Face::Ui, size, 600, &r.value, w * 0.42);
++        let vw = p.width(Face::Ui, size, 600, &value);
++        let bw = vw + 52.0;
++        let bx = right - bw;
++        p.rect(bx, cy, bw, chh, 9.0, [255, 255, 255], 0.06);
++        let arrow = if r.editing { N_TEAL } else { N_LABEL };
++        p.text(Face::Ui, bx + 10.0, cy + 5.0, 12.0, 700, arrow, "\u{2039}");
++        p.text(Face::Ui, bx + 26.0, cy + 6.0, size, 600, if r.editing { [255, 255, 255] } else { N_TEXT }, &value);
++        p.text(Face::Ui, bx + bw - 18.0, cy + 5.0, 12.0, 700, arrow, "\u{203a}");
++        control_w = bw;
++    }
++    let lw = (w - control_w - 34.0).max(60.0);
++    let label = p.fit(Face::Ui, 12.5, 600, &r.label, lw);
++    p.text(Face::Ui, x + 12.0, y + 5.0, 12.5, 600, N_TEXT, &label);
++    let when = p.fit(Face::Ui, 9.5, 400, &r.when, lw);
++    p.text(Face::Ui, x + 12.0, y + 22.0, 9.5, 400, if r.when_tone == 0 { N_LABEL } else { tone(r.when_tone) }, &when);
++}
+diff --git a/crates/larp-gpu/src/overlay/painted/toasts.rs b/crates/larp-gpu/src/overlay/painted/toasts.rs
+index 3ba40cd..0e4ad39 100644
+--- a/crates/larp-gpu/src/overlay/painted/toasts.rs
++++ b/crates/larp-gpu/src/overlay/painted/toasts.rs
+@@ -90,7 +90,8 @@ fn run() {
+             list.iter().map(|t| (t.kind, t.title.clone(), t.body.clone())).collect()
+         };
+         let [made, loaded, _, waiting] = crate::pipeline::host_counts();
+-        let progress = if waiting >= PROGRESS_FROM {
++        // (Not while the startup card at the top shows the same, patches/rust/rr/0345.)
++        let progress = if waiting >= PROGRESS_FROM && !TOP_SHOWN.load(std::sync::atomic::Ordering::Relaxed) {
+             let since = *queued_since.get_or_insert(now);
+             // (Rounded to 25, so that the card is not painted again for every pipeline.)
+             (now.duration_since(since) >= PROGRESS_AFTER).then(|| ((made + loaded) / 25 * 25, (made + loaded + waiting) / 25 * 25))
+@@ -186,3 +187,61 @@ fn paint(s: &Shown) -> Canvas {
+     let total_h = (y - gap).max(1.0);
+     c.crop(0, px(w).ceil() as u32 + 1, px(total_h).ceil() as u32 + 1)
+ }
++
++/// Whether the pipelines' progress card shows at the top (patches/rust/rr/0345).
++static TOP_SHOWN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
++
++/// `n` with thousands separated by commas.
++fn thousands(n: u64) -> String {
++    let digits = n.to_string();
++    let mut out = String::new();
++    for (i, ch) in digits.chars().enumerate() {
++        if i > 0 && (digits.len() - i) % 3 == 0 {
++            out.push(',');
++        }
++        out.push(ch);
++    }
++    out
++}
++
++/// The pipelines' progress at the top of the screen (the startup hold and long batches), in the Neo
++/// overlay's style (patches/rust/rr/0345): `title` (the layer's text for loading the cache or
++/// making pipelines), `made` of `of`, and a bar.
++pub(crate) fn top_progress(title: &str, made: u64, of: u64, holding: bool) {
++    TOP_SHOWN.store(true, std::sync::atomic::Ordering::Relaxed);
++    let (_, height) = super::output();
++    let k = super::small::scale(height) * super::super::panels::scale();
++    let px = |v: f32| v * k;
++    let (w, h) = (380.0, 66.0);
++    let mut c = Canvas::new(px(w).ceil() as u32 + 2, px(h).ceil() as u32 + 2);
++    c.k = k;
++    c.face = Face::Ui;
++    c.round_rect(0.0, 0.0, px(w), px(h), px(12.0), N_PANEL, 0.92);
++    c.round_rect_line(0.0, 0.0, px(w), px(h), px(12.0), px(1.0).max(1.0), [255, 255, 255], 0.08);
++    c.text(px(16.0), px(11.0), px(12.5), 600, N_TEXT, 1.0, Align::Left, title);
++    let count = format!("{} / {}", thousands(made), thousands(of));
++    c.face = Face::Names;
++    let cw = c.measure(px(12.0), 600, &count) / k;
++    c.text(px(w - 16.0 - cw), px(11.0), px(12.0), 600, N_TEXT, 1.0, Align::Left, &count);
++    c.face = Face::Ui;
++    let (bx, by, bw) = (16.0, 34.0, w - 32.0);
++    c.round_rect(px(bx), px(by), px(bw), px(6.0), px(3.0), [255, 255, 255], 0.1);
++    let share = if of > 0 { (made as f32 / of as f32).clamp(0.0, 1.0) } else { 1.0 };
++    if share > 0.0 {
++        c.round_rect(px(bx), px(by), px(bw * share).max(px(6.0)), px(6.0), px(3.0), N_TEAL, 1.0);
++    }
++    let note = if holding {
++        format!("{:.0}%  \u{b7}  The game waits at its menu until this finishes. Only after an update.", share * 100.0)
++    } else {
++        format!("{:.0}%  \u{b7}  Short stutters are normal until this finishes.", share * 100.0)
++    };
++    c.text(px(16.0), px(45.0), px(10.0), 400, N_LABEL, 1.0, Align::Left, &note);
++    let strip = std::sync::Arc::new((c.w, c.h, super::straight(&c.px)));
++    crate::overlay::show_painted_at_top(super::shows(strip));
++}
++
++/// The pipelines' progress card is done (patches/rust/rr/0345).
++pub(crate) fn top_done() {
++    TOP_SHOWN.store(false, std::sync::atomic::Ordering::Relaxed);
++    crate::overlay::hide_top();
++}
+diff --git a/crates/larp-gpu/src/pipeline/make.rs b/crates/larp-gpu/src/pipeline/make.rs
+index 643d468..6e2e46b 100755
+--- a/crates/larp-gpu/src/pipeline/make.rs
++++ b/crates/larp-gpu/src/pipeline/make.rs
+@@ -2158,7 +2158,7 @@ fn progress() {
+                     batch_made_from = super::blobs::MADE.load(Ordering::Relaxed);
+                     batch_loaded_from = super::blobs::LOADED.load(Ordering::Relaxed);
+                     if shown.take().is_some() {
+-                        crate::overlay::hide_top();
++                        crate::overlay::toasts::top_done();
+                     }
+                     continue;
+                 }
+@@ -2167,7 +2167,9 @@ fn progress() {
+             }
+             if (hold || of >= SHOWN_FROM) && shown != Some((made, of, loading_cache)) {
+                 shown = Some((made, of, loading_cache));
+-                crate::overlay::show_at_top(progress_panel(made, of, loading_cache));
++                // The Neo overlay's card (patches/rust/rr/0345) in place of the text panel.
++                let key = if loading_cache { "overlay.loading_pipelines" } else { "overlay.compiling_pipelines" };
++                crate::overlay::toasts::top_progress(larp_core::i18n::text(key), made, of, hold);
+             }
+         }
+     });
+@@ -2180,6 +2182,7 @@ fn progress() {
+ 
+ /// The progress panel: the count, and a bar under it, the panel widened
+ /// for a title longer than the English one ([`crate::overlay::Panel::fit`]).
++#[allow(dead_code)]
+ fn progress_panel(made: u64, of: u64, loading_cache: bool) -> crate::overlay::Panel {
+     use crate::overlay::{Band, Panel, Row, Span, Tone};
+     const COLUMNS: u16 = 40;

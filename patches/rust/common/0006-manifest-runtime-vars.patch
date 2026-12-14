@@ -1,0 +1,108 @@
+Neo patch: the warm manifest's identity leaves out the variables Neo's launchers and menu set
+
+Purpose: The warm manifest (pipeline/manifest.rs) passes over, at a later start, the pipelines whose blob is
+  on disk without describing them. Its identity hashes every LARP_ variable not listed as runtime-only, and
+  Neo's launchers and larp.exe's start set more than the release's did: LARP_DATA_DIR, LARP_FRAME_RATE, and
+  the layer's menu choices put in the environment at each start (display mode, panel, prompts, pad triggers
+  and lights, overlay...). A change of one of them made the next start drop the whole manifest, said at debug
+  level only ("another build's"): one tester's later start had no "pipeline warm manifest: loaded" line.
+  These, LARP_ASYNC_PIPELINES and Neo's own LARP_NEO_* switches are now runtime-only too. None of them
+  reaches a pipeline's description; a pipeline the manifest passes over still has its blob checked on disk.
+Roadmap: none (Test 3 reports; t31 notes).
+Switch: none (which file is read, not what is drawn).
+Quality: none. Unit tests: `pipeline::manifest::neo_runtime::tests`.
+Cache: none (the manifest's identity changes with every new larp.exe anyway; manifest.rs is not in the
+  shader cache's key).
+Measured: not applicable (the identity's parts are not logged); the next tester log has the loaded line.
+Applies-to: release 06c7b857 and amd 15c6efcd.
+Moves-to-C++: with the flip of pipeline/manifest.
+
+diff --git a/crates/larp-gpu/src/pipeline/manifest.rs b/crates/larp-gpu/src/pipeline/manifest.rs
+index 2eba6c4..595badf 100644
+--- a/crates/larp-gpu/src/pipeline/manifest.rs
++++ b/crates/larp-gpu/src/pipeline/manifest.rs
+@@ -69,2 +69,5 @@ const RUNTIME_ONLY: [&str; 15] = [
+ const RUNTIME_ONLY_PREFIXES: [&str; 2] = ["LARP_PRELOAD_", "LARP_LOG_"];
++// LarpCity Neo: the variables its launchers and start set that change no description (common/0006).
++#[path = "manifest/neo_runtime.rs"]
++mod neo_runtime;
+ 
+@@ -532,2 +535,3 @@ fn affects_blobs(key: &OsStr) -> bool {
+         && !RUNTIME_ONLY.contains(&key.as_str())
++        && !neo_runtime::runtime_only(&key)
+         && !RUNTIME_ONLY_PREFIXES.iter().any(|prefix| key.starts_with(prefix))
+diff --git a/crates/larp-gpu/src/pipeline/manifest/neo_runtime.rs b/crates/larp-gpu/src/pipeline/manifest/neo_runtime.rs
+new file mode 100644
+index 0000000..a9101dc
+--- /dev/null
++++ b/crates/larp-gpu/src/pipeline/manifest/neo_runtime.rs
+@@ -0,0 +1,69 @@
++//! LarpCity Neo: variables that change no pipeline description, beside the
++//! release's [`super::RUNTIME_ONLY`], so the warm manifest of one start is
++//! read by the next (common/0006).
++//!
++//! The manifest's identity hashes every `LARP_` variable that is not listed
++//! as a runtime one. Neo's launchers and larp.exe's start set more of them
++//! than the release's launchers did: the data folder, the frame-rate cap,
++//! and the choices of the layer's menu that larp.exe puts in the environment
++//! at each start (display mode, panel, prompts, pad triggers and lights...).
++//! A change of any of them, in the menu or in options.ini, made the next
++//! start drop the whole manifest without a word at info level and describe
++//! every pipeline again. None of them reaches a pipeline's description: they
++//! are input, display, logging and Neo's own runtime switches.
++
++/// Whole names.
++const NAMES: [&str; 13] = [
++    "LARP_DATA_DIR",
++    "LARP_FRAME_RATE",
++    "LARP_CONTROLS",
++    "LARP_PROMPTS",
++    "LARP_HAPTICS_GAIN_DB",
++    "LARP_PERF_OVERLAY",
++    "LARP_NO_ADVISOR",
++    "LARP_DISPLAY_MODE",
++    "LARP_STRETCH",
++    "LARP_TRAINER",
++    "LARP_MINIDUMP",
++    "LARP_RESIDENCY_PRIORITY",
++    "LARP_ASYNC_PIPELINES",
++];
++
++/// Prefixes: the pad's triggers, light bar and haptics, the panel's place
++/// and looks, and Neo's own switches (`LARP_NEO_*`: pipelines made ahead,
++/// card memory, the blob writer; none changes a description).
++const PREFIXES: [&str; 3] = ["LARP_DS_", "LARP_PANEL_", "LARP_NEO_"];
++
++/// Whether the variable `key` (upper case) is one of Neo's runtime-only ones.
++pub(super) fn runtime_only(key: &str) -> bool {
++    NAMES.contains(&key) || PREFIXES.iter().any(|prefix| key.starts_with(prefix))
++}
++
++#[cfg(test)]
++mod tests {
++    use super::super::affects_blobs;
++    use std::ffi::OsStr;
++
++    #[test]
++    fn menu_and_launcher_variables_leave_the_identity_alone() {
++        for key in [
++            "LARP_DISPLAY_MODE",
++            "LARP_FRAME_RATE",
++            "LARP_DATA_DIR",
++            "LARP_DS_TRIGGERS",
++            "LARP_PANEL_CORNER",
++            "LARP_NEO_PIPELINES_AHEAD",
++            "LARP_ASYNC_PIPELINES",
++            "larp_perf_overlay",
++        ] {
++            assert!(!affects_blobs(OsStr::new(key)), "{key}");
++        }
++    }
++
++    #[test]
++    fn variables_that_may_change_a_description_still_count() {
++        for key in ["LARP_GRAPHICS_MODE", "LARP_HDR", "LARP_SHADER_OPT", "VKD3D_CONFIG", "LARP_DSX"] {
++            assert!(affects_blobs(OsStr::new(key)), "{key}");
++        }
++    }
++}

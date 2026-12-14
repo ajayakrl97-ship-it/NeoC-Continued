@@ -1,0 +1,53 @@
+Neo RR: LARP_TEXHEAP_MB, the placed textures' heap size on any card (after Clancy 2201598)
+
+Purpose: The layer cuts placed textures from D3D12 Memory Allocator heaps of 64 MB on cards of 10 GiB or more (32 MB below). A heap goes back only when empty, and the title's streamed textures come and go in pieces of a few MB, so big heaps strand free space. Clancy (ka1qux/clancy-larp 2201598) made 32 MB its default on every card: on a 16 GB card in a drive the free space held in the streamed textures' heaps went 36% -> 24%, ~0.5 GB of card memory back, the same long frames. This adds LARP_TEXHEAP_MB (16/32/64/128) to choose the size on any card; the default is unchanged. For the 12 GB card that filled its memory on 12-13 01:17: LARP_TEXHEAP_MB=32.
+Roadmap: none (Neo RR project; rr-project/PROGRESS.md 2026-12-13 morning).
+Switch: LARP_TEXHEAP_MB=16|32|64|128 (unset: 64 MB at >= 10 GiB, 32 MB below, as before).
+Quality: none (where textures are placed, not what they hold).
+Cache: none.
+Measured: pending (a drive with and without, card memory summary's free_in_layer_heaps_mb and no_room). Not compiled here (larp-gpu needs the Windows target): the PC build checks it.
+Source: github.com/ka1qux/clancy-larp (GPL-3.0-or-later) 2201598 (its heap size only; its separate tile heaps are not ported: our tree has no CardTiles kind).
+Applies-to: release 06c7b857 after Neo's series.release and rr/0301-0355, in this order.
+
+diff --git a/crates/larp-gpu/src/texheap.rs b/crates/larp-gpu/src/texheap.rs
+index e517ef8..182dc5a 100755
+--- a/crates/larp-gpu/src/texheap.rs
++++ b/crates/larp-gpu/src/texheap.rs
+@@ -119,6 +119,16 @@ pub(crate) fn block_for(dedicated: u64) -> u64 {
+     if dedicated != 0 && dedicated < SMALL_CARD { SMALL_CARD_BLOCK } else { BLOCK }
+ }
+ 
++/// `LARP_TEXHEAP_MB` (16, 32, 64 or 128): the heap size whatever the card's
++/// size (the Neo RR project, rr/0356, after Clancy 2201598: 32 MB heaps gave
++/// ~0.5 GB of card memory back on a 16 GB card in a drive, the free space
++/// held in the streamed textures' heaps 36% -> 24%). Unset or another value:
++/// [`block_for`].
++fn block_from_env() -> Option<u64> {
++    let mb = std::env::var("LARP_TEXHEAP_MB").ok()?.trim().parse::<u64>().ok()?;
++    matches!(mb, 16 | 32 | 64 | 128).then_some(mb << 20)
++}
++
+ /// The heap size chosen at the allocator's making ([`block_for`]).
+ static CHOSEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(BLOCK);
+ 
+@@ -147,7 +157,7 @@ fn allocator(host: &crate::host::Host) -> Option<&'static Allocator> {
+                     let adapter: IDXGIAdapter = CreateDXGIFactory2::<IDXGIFactory4>(DXGI_CREATE_FACTORY_FLAGS(0))?
+                         .EnumAdapterByLuid(host.device.GetAdapterLuid())?;
+                     let dedicated = adapter.GetDesc().map_or(0, |d| d.DedicatedVideoMemory as u64);
+-                    let block = block_for(dedicated);
++                    let block = block_from_env().unwrap_or_else(|| block_for(dedicated));
+                     CHOSEN.store(block, std::sync::atomic::Ordering::Relaxed);
+                     let mut allocator = std::ptr::null_mut();
+                     let flags = if info_cache() { INFO_CACHE } else { 0 } | if narrow_search() { NARROW_SEARCH } else { 0 };
+@@ -159,8 +169,9 @@ fn allocator(host: &crate::host::Host) -> Option<&'static Allocator> {
+                 Ok(allocator) => {
+                     tracing::info!(
+                         "placed textures: host textures cut from D3D12 Memory Allocator's heaps of {} MB in the \
+-                         layer's pools, a heap made while the card's budget allows",
+-                        block() >> 20
++                         layer's pools, a heap made while the card's budget allows{}",
++                        block() >> 20,
++                        if block_from_env().is_some() { " (LARP_TEXHEAP_MB)" } else { "" }
+                     );
+                     Some(allocator)
+                 }

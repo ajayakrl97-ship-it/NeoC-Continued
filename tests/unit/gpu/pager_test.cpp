@@ -1,0 +1,509 @@
+// pager.rs: its own tests (the automatic budget, resting blocks, the
+// refusals' line), and the allocator on an arena reserved here, with a
+// stand-in for the title's lock and counters.
+#include <windows.h>
+
+#include <algorithm>
+#include <cstring>
+#include <string>
+#include <vector>
+
+#include "check.h"
+#include "larp/gpu/cardmem.h"
+#include "larp/gpu/mips.h"
+#include "larp/gpu/pager.h"
+#include "larp/gpu/resource.h"
+
+using namespace larp;
+namespace pg = larp::gpu::pager;
+namespace pd = larp::gpu::pager::detail;
+using pd::Refused;
+
+namespace {
+
+constexpr u64 kMib = u64{1} << 20;
+constexpr u64 kPage = pg::kPage;
+
+// What the title keeps for its pager.
+struct FakeTitle {
+  int lock = 0;
+  int locks = 0;
+  u64 used = 0;
+  u64 budget = 0;
+  u64 peak = 0;
+  u8 starved = 0;
+  u64 categories[10] = {};
+};
+FakeTitle g_title;
+
+void __stdcall take_lock(usize lock) {
+  ++*reinterpret_cast<int*>(lock);
+  ++g_title.locks;
+}
+void __stdcall give_lock(usize lock) { --*reinterpret_cast<int*>(lock); }
+
+pg::Title where() {
+  pg::Title t;
+  t.lock = reinterpret_cast<usize>(&g_title.lock);
+  t.lock_fn = reinterpret_cast<usize>(&take_lock);
+  t.unlock_fn = reinterpret_cast<usize>(&give_lock);
+  t.used = reinterpret_cast<usize>(&g_title.used);
+  t.budget = reinterpret_cast<usize>(&g_title.budget);
+  t.starved = reinterpret_cast<usize>(&g_title.starved);
+  t.peak = reinterpret_cast<usize>(&g_title.peak);
+  t.categories = reinterpret_cast<usize>(&g_title.categories[0]);
+  return t;
+}
+
+// The range a storage read still writes.
+usize g_busy[2] = {0, 0};
+bool in_flight(usize at, usize len) { return at < g_busy[1] && g_busy[0] < at + len; }
+
+std::vector<std::pair<usize, usize>> g_released;
+
+// A resource map: `virtuals` then `physicals` chunks of `sizes`.
+struct Map {
+  u8 bytes[16 + 24 * 6] = {};
+  Map(u8 virtuals, u8 physicals, std::initializer_list<u64> sizes) {
+    bytes[0] = virtuals;
+    bytes[1] = physicals;
+    usize i = 0;
+    for (const u64 s : sizes) std::memcpy(bytes + 16 + 24 * i++ + 16, &s, 8);
+  }
+  [[nodiscard]] usize at(usize i) const {
+    u64 v;
+    std::memcpy(&v, bytes + 16 + 24 * i + 8, 8);
+    return static_cast<usize>(v);
+  }
+  [[nodiscard]] usize base() const {
+    u64 v;
+    std::memcpy(&v, bytes + 8, 8);
+    return static_cast<usize>(v);
+  }
+  void keep(u16 slots) { std::memcpy(bytes + 2, &slots, 2); }
+};
+
+bool committed(usize at) {
+  MEMORY_BASIC_INFORMATION info{};
+  return VirtualQuery(reinterpret_cast<void*>(at), &info, sizeof info) != 0 && info.State == MEM_COMMIT;
+}
+
+// An arena of `pages` pages (and half a page more, which is not the
+// allocator's), the title's budget `budget`.
+struct Arena {
+  usize base = 0;
+  usize len = 0;
+  gpu::pager::PagerHooks before;
+  Arena(u32 pages, u64 budget, std::optional<u64> asked = std::nullopt) {
+    before = pg::pager_hooks();
+    pd::reset();
+    g_title = {};
+    g_title.budget = budget;
+    g_busy[0] = g_busy[1] = 0;
+    g_released.clear();
+    len = pages * kPage + 0x8000;
+    base = reinterpret_cast<usize>(VirtualAlloc(nullptr, len, MEM_RESERVE, PAGE_NOACCESS));
+    pg::PagerHooks hooks;
+    hooks.pieces_released = [](usize address, usize bytes) { g_released.emplace_back(address, bytes); };
+    pg::set_pager_hooks(hooks);
+    pg::install(where(), in_flight, asked);
+    if (base != 0) pg::open(base, len);
+  }
+  ~Arena() {
+    if (base != 0) VirtualFree(reinterpret_cast<void*>(base), 0, MEM_RELEASE);
+    pd::reset();
+    pg::set_pager_hooks(before);
+  }
+};
+
+}  // namespace
+
+TEST(gpu_pager_auto_stream_budget_only_lowers_small_cards_without_an_asked_budget) {
+  constexpr u64 kGib = u64{1} << 30;
+  // An asked-for budget always stands, whatever the card.
+  CHECK(pd::auto_stream_budget(2000 * kMib, 8 * kGib, 8 * kGib) == 2000 * kMib);
+  CHECK(pd::auto_stream_budget(2000 * kMib, 16 * kGib, 16 * kGib) == 2000 * kMib);
+  // No ask: a third of the smaller of the process's budget and the adapter's
+  // memory, where that memory is under 10 GiB.
+  CHECK(pd::auto_stream_budget(0, 8 * kGib, 8 * kGib) == ((8 * kGib / 3) & ~u64{0xFFFF}));
+  CHECK(pd::auto_stream_budget(0, 6 * kGib, 8 * kGib) == 2 * kGib);
+  // A larger adapter whose process budget is under the gate is no small card.
+  CHECK(pd::auto_stream_budget(0, 8 * kGib, 16 * kGib) == 0);
+  CHECK(pd::auto_stream_budget(0, 4 * kGib, 16 * kGib) == 0);
+  CHECK(pd::auto_stream_budget(0, 10 * kGib, 10 * kGib) == 0);
+  CHECK(pd::auto_stream_budget(0, 16 * kGib, 16 * kGib) == 0);
+  CHECK(pd::auto_stream_budget(0, 0, 0) == 0);
+  CHECK(pd::auto_stream_budget(0, 8 * kGib, 0) == 0);
+}
+
+TEST(gpu_pager_settling_resting_entries_reuses_capacity_while_reads_remain_in_flight) {
+  std::vector<pd::Resting> resting;
+  resting.reserve(8);
+  for (const u32 page : {1u, 2u, 3u, 4u}) resting.emplace_back(page, usize{0}, 1u);
+  const usize capacity = resting.capacity();
+  std::vector<u32> released;
+  pd::settle_resting(
+      resting, [](u32 page, usize) { return page % 2 == 0; }, [&](u32 page, usize, u32) { released.push_back(page); });
+  std::sort(released.begin(), released.end());
+  CHECK((released == std::vector<u32>{1, 3}));
+  CHECK(resting.size() == 2);
+  for (const auto& r : resting) CHECK(std::get<0>(r) % 2 == 0);
+  CHECK(resting.capacity() == capacity);
+  int gone = 0;
+  for (int i = 0; i < 32; ++i) {
+    pd::settle_resting(
+        resting, [](u32, usize) { return true; }, [&](u32, usize, u32) { ++gone; });
+    CHECK(resting.capacity() == capacity);
+  }
+  CHECK(gone == 0);
+}
+
+TEST(gpu_pager_refusals_are_said_at_once_then_at_most_once_a_period) {
+  using std::chrono::milliseconds;
+  using std::chrono::seconds;
+  const auto t0 = pd::Refusals::Clock::now();
+  const auto every = pd::kRefusalsEvery;
+  {
+    // Quiet until a hand-out is refused.
+    pd::Refusals r;
+    CHECK(!r.note(t0, Refused{}));
+    CHECK(!r.note(t0 + seconds(600), Refused{}));
+  }
+  {
+    pd::Refusals r;
+    const auto first = r.note(t0, Refused{3, 3 << 20, 1, 64 << 10});
+    REQUIRE(first.has_value());
+    CHECK((first->first == Refused{3, 3 << 20, 1, 64 << 10}) && !first->second);
+    // Within the period: counted and summed, not said.
+    CHECK(!r.note(t0 + seconds(1), Refused{5, 5 << 20, 0, 0}));
+    CHECK(!r.note(t0 + every - milliseconds(1), Refused{2, 8 << 10, 4, 4 << 20}));
+    // At the period: the sums since the last line, and the time since it.
+    const auto second = r.note(t0 + every, Refused{});
+    REQUIRE(second.has_value());
+    CHECK((second->first == Refused{7, (5 << 20) + (8 << 10), 4, 4 << 20}) && second->second == every);
+    // Counts and bytes start again from zero.
+    CHECK(!r.note(t0 + 3 * every, Refused{}));
+    const auto third = r.note(t0 + 3 * every, Refused{0, 0, 2, 128 << 10});
+    REQUIRE(third.has_value());
+    CHECK((third->first == Refused{0, 0, 2, 128 << 10}) && third->second == 2 * every);
+  }
+  {
+    // The lock is taken only with refusals new or held.
+    CHECK(!pd::must_note(Refused{}, false));
+    CHECK(pd::must_note(Refused{}, true));
+    CHECK(pd::must_note(Refused{0, 0, 1, 0}, false));
+    CHECK(pd::must_note(Refused{0, 64 << 10, 0, 0}, false));
+    pd::Refusals r;
+    CHECK(!r.held());
+    CHECK(r.note(t0, Refused{1, 1, 0, 0}).has_value());
+    CHECK(!r.held());
+    CHECK(!r.note(t0, Refused{0, 0, 1, 1}));
+    CHECK(r.held());
+    CHECK(r.note(t0 + every, Refused{}).has_value());
+    CHECK(!r.held());
+  }
+  {
+    // The sums saturate.
+    pd::Refusals r;
+    CHECK(r.note(t0, Refused{1, 1, 0, 0}).has_value());
+    CHECK(!r.note(t0, Refused{1, ~u64{0}, 0, 0}));
+    const auto said = r.note(t0 + every, Refused{});
+    REQUIRE(said.has_value());
+    CHECK((said->first == Refused{1, ~u64{0}, 0, 0}) && said->second == every);
+  }
+}
+
+TEST(gpu_pager_refusals_line_says_the_bytes_refused_per_reason) {
+  const std::string line = pd::refusals_line(Refused{12, 48 << 20, 3, 1'258'291}, pd::kRefusalsEvery, u64{1998} << 20,
+                                             u64{2000} << 20, pd::budget_from(pd::kBudgetAuto));
+  CHECK(line ==
+        "streamed memory: 12 refusals of 48.0 MB in all for the title's budget and 3 of 1.2 MB for room in the arena in "
+        "the last 60 s (in use 1998.0 MB of a 2000.0 MB budget, automatic for this card's memory); while refused, the "
+        "title may show lower-detail or missing streamed models and textures");
+  const std::string first =
+      pd::refusals_line(Refused{1, 64 << 10, 0, 0}, std::nullopt, 0, 0, pd::budget_from(pd::kBudgetTitles));
+  CHECK(first.find("1 refusal of 0.1 MB in all for the title's budget and 0 of 0.0 MB for room in the arena since the "
+                   "start (in use 0.0 MB of a 0.0 MB budget, the title's own)") != std::string::npos);
+  CHECK(pd::budget_from(pd::kBudgetAsked) == "asked for at launch");
+}
+
+TEST(gpu_pager_shapes) {
+  CHECK((pd::longest_free(0) == std::pair<u32, u32>{0, 16}));
+  CHECK((pd::longest_free(0xFFFF) == std::pair<u32, u32>{0, 0}));
+  CHECK((pd::longest_free(0b0000'1111'0000'0011) == std::pair<u32, u32>{2, 6}));
+  CHECK((pd::longest_free(0b0000'0000'1000'0000) == std::pair<u32, u32>{8, 8}));
+  CHECK(pd::first_fit(0, 16) == 0u && !pd::first_fit(1, 16));
+  CHECK(pd::first_fit(0b0000'1111'0000'0011, 4) == 2u && pd::first_fit(0b0000'1111'0000'0011, 7) == std::nullopt);
+  CHECK(pd::first_fit(0x7FFF, 1) == 15u);
+  CHECK(pd::order_for(0) == 0 && pd::order_for(1) == 0 && pd::order_for(kPage) == 0 && pd::order_for(kPage + 1) == 1);
+  CHECK(pd::order_for(3 * kPage) == 2 && pd::order_for(4 * kPage) == 2 && pd::order_for(5 * kPage) == 3);
+  CHECK(pd::round64k(0) == 0 && pd::round64k(1) == kPage && pd::round64k(kPage) == kPage && pd::round64k(~u64{0}) == 0);
+  CHECK(pd::slots_for(0) == 1 && pd::slots_for(1) == 1 && pd::slots_for(4096) == 1 && pd::slots_for(4097) == 2);
+  CHECK(pd::slots_for(61441) == 16 && pd::slots_for(1 << 20) == 16);
+  // The buddy allocator: the lowest free block that fits, joined again when given back.
+  pd::Buddy b(11);
+  CHECK(b.take(3) == 0u && b.take(0) == 8u && b.take(1) == std::nullopt && b.take(0) == 9u && b.take(0) == 10u);
+  CHECK(b.take(0) == std::nullopt);
+  b.give(8, 0);
+  b.give(9, 0);
+  CHECK(b.take(1) == 8u);
+  b.give(0, 3);
+  CHECK(b.take(0) == 0u && b.take(0) == 1u && b.take(1) == 2u && b.take(2) == 4u);
+  b.give(1, 0);
+  b.give(4, 2);
+  b.give(0, 0);
+  b.give(2, 1);
+  CHECK(b.take(3) == 0u);
+}
+
+TEST(gpu_pager_hands_out_blocks_and_slots_of_its_arena) {
+  CHECK(!pg::in_arena(0x10000, 1) && !pg::meets_window(0x10000, 1));
+  Arena a(64, 32 * kPage);
+  REQUIRE(a.base != 0);
+  CHECK(pg::in_arena(a.base, 64 * kPage) && !pg::in_arena(a.base, 64 * kPage + 1) && !pg::in_arena(a.base - 1, 2));
+  CHECK(!pg::in_arena(a.base + 1, ~usize{0}));
+  // The windows are the reservation's whole length.
+  CHECK(pg::meets_window(a.base + 64 * kPage, 0) && !pg::meets_window(a.base + a.len, 1) && pg::meets_window(a.base - 1, 2));
+  CHECK(!pg::meets_window(a.base - 1, 1));
+
+  // Two CPU chunks (a block of 3 pages in one of 4, 5 slots) and two GPU
+  // chunks (a page, a slot): the CPU's and the GPU's slots in pages apart.
+  Map m(2, 2, {3 * kPage, 5 * 4096 - 1, 61442, 100});
+  CHECK(pg::alloc_map(m.bytes));
+  CHECK(g_title.lock == 0 && g_title.locks == 1);
+  CHECK(m.at(0) == a.base && m.base() == a.base);
+  CHECK(m.at(1) == a.base + 4 * kPage && m.at(2) == a.base + 5 * kPage && m.at(3) == a.base + 6 * kPage);
+  // Committed: the chunk's pages, not the rest of its block.
+  CHECK(committed(a.base) && committed(a.base + 3 * kPage - 1) && !committed(a.base + 3 * kPage));
+  CHECK(committed(m.at(1)) && committed(m.at(2)) && committed(m.at(3)) && !committed(a.base + 7 * kPage));
+  CHECK(pd::committed_bytes() == 6 * kPage);
+  // The title's count: the blocks' 64 KiB and a page for each small page.
+  CHECK(g_title.used == 3 * kPage + kPage + kPage + kPage && g_title.peak == g_title.used && g_title.starved == 0);
+  CHECK(pd::counted_resting().first == 6 * kPage);
+  // More slots of each class come from the pages there are, first fit.
+  Map n(1, 1, {4096, 16 * 4096 - 4095});
+  CHECK(pg::alloc_map(n.bytes));
+  CHECK(n.at(0) == a.base + 4 * kPage + 5 * 4096);
+  // 16 slots take a page of their own.
+  CHECK(n.at(1) == a.base + 7 * kPage);
+  CHECK(g_title.used == 7 * kPage);
+  // An empty map: its base is whatever its first chunk's place holds.
+  Map none(0, 0, {});
+  const u64 mark = 0x1234;
+  std::memcpy(none.bytes + 24, &mark, 8);
+  CHECK(pg::alloc_map(none.bytes) && none.base() == 0x1234);
+
+  // Given back: the pieces of the buffers there are released, the pages decommitted.
+  g_released.clear();
+  pg::free_map(m.bytes);
+  CHECK((g_released == std::vector<std::pair<usize, usize>>{
+                           {a.base, 4 * kPage}, {a.base + 4 * kPage, 5 * 4096}, {a.base + 5 * kPage, kPage}, {a.base + 6 * kPage, 4096}}));
+  CHECK(!committed(a.base) && committed(a.base + 4 * kPage) && !committed(a.base + 5 * kPage) && !committed(a.base + 6 * kPage));
+  CHECK(g_title.used == 2 * kPage);
+  pg::free_map(n.bytes);
+  CHECK(g_title.used == 0 && pd::committed_bytes() == 0 && pd::counted_resting().first == 0);
+  CHECK(g_title.peak == 7 * kPage);
+  CHECK(pd::breaches() == 0);
+  const auto c = pd::take_counts();
+  CHECK(c[pd::kBlocksCpu] == 1 && c[pd::kBlocksGpu] == 1 && c[pd::kSlotsCpu] == 2 && c[pd::kSlotsGpu] == 2);
+  CHECK(c[pd::kFreedCpu] == 1 && c[pd::kFreedGpu] == 1 && c[pd::kFreedSlotsCpu] == 2 && c[pd::kFreedSlotsGpu] == 2);
+  CHECK(c[pd::kSmallPages] == 3 && c[pd::kSmallEmptied] == 3 && c[pd::kCommits] == 5 && c[pd::kDecommits] == 5);
+  // The whole arena is free again: a block of all of it fits.
+  Map all(1, 0, {64 * kPage});
+  g_title.budget = 64 * kPage;
+  CHECK(pg::alloc_map(all.bytes) && all.at(0) == a.base);
+  pg::free_map(all.bytes);
+}
+
+TEST(gpu_pager_refuses_past_the_budget_and_undoes_a_map_with_no_room) {
+  Arena a(8, 6 * kPage);
+  REQUIRE(a.base != 0);
+  // The estimate does not fit: refused, the title starved.
+  Map big(1, 0, {7 * kPage});
+  CHECK(!pg::alloc_map(big.bytes));
+  CHECK(g_title.starved == 1 && g_title.used == 0);
+  auto c = pd::take_counts();
+  CHECK(c[pd::kRefusedBudget] == 1 && c[pd::kRefusedBudgetBytes] == 7 * kPage);
+  // It fits the budget but not the arena: 4 pages, then 4 more that are not
+  // free in one block after a small page took one. All goes back.
+  Map m(2, 1, {100, 4 * kPage, 2 * kPage});
+  g_title.budget = 16 * kPage;
+  Map hold(1, 0, {4 * kPage});
+  CHECK(pg::alloc_map(hold.bytes) && hold.at(0) == a.base);
+  CHECK(!pg::alloc_map(m.bytes));
+  c = pd::take_counts();
+  CHECK(c[pd::kRefusedRoom] == 1 && c[pd::kRefusedRoomBytes] == 4 * kPage && c[pd::kRefusedMaps] == 1);
+  CHECK(g_title.used == 4 * kPage && pd::counted_resting().first == 4 * kPage && pd::committed_bytes() == 4 * kPage);
+  // A new small page is refused where the use stands at the budget.
+  g_title.budget = g_title.used;
+  Map slot(1, 0, {0});
+  CHECK(!pg::alloc_map(slot.bytes));
+  c = pd::take_counts();
+  CHECK(c[pd::kRefusedBudget] == 1 && c[pd::kRefusedBudgetBytes] == 4096);
+  // The refusals are said by the frame's line (its counts were taken above:
+  // nothing to say, nothing held).
+  pg::line(1.0);
+  CHECK(pd::breaches() == 0);
+  pg::free_map(hold.bytes);
+}
+
+TEST(gpu_pager_trims_a_chunk_to_its_first_slots_and_says_what_does_not_match) {
+  Arena a(16, 16 * kPage);
+  REQUIRE(a.base != 0);
+  // A one-page block trimmed to 5 slots: a small page with those handed out.
+  Map m(1, 0, {kPage});
+  CHECK(pg::alloc_map(m.bytes) && m.at(0) == a.base);
+  m.keep(5);
+  g_released.clear();
+  pg::free_map(m.bytes);
+  CHECK((g_released == std::vector<std::pair<usize, usize>>{{a.base + 5 * 4096, 11 * 4096}}));
+  CHECK(g_title.used == kPage && committed(a.base) && pd::breaches() == 0);
+  auto c = pd::take_counts();
+  CHECK(c[pd::kTrims] == 1 && c[pd::kMadeSmall] == 1 && c[pd::kFreedCpu] == 0);
+  // The page's other slots are handed out again, to the CPU's chunks only.
+  Map cpu(1, 1, {11 * 4096, 4096});
+  CHECK(pg::alloc_map(cpu.bytes));
+  CHECK(cpu.at(0) == a.base + 5 * 4096 && cpu.at(1) == a.base + kPage);
+  // The kept slots go back as a small chunk's.
+  Map kept(1, 0, {5 * 4096});
+  u64 at = a.base;
+  std::memcpy(kept.bytes + 16 + 8, &at, 8);
+  pg::free_map(kept.bytes);
+  pg::free_map(cpu.bytes);
+  CHECK(g_title.used == 0 && pd::committed_bytes() == 0 && pd::breaches() == 0);
+
+  // What does not match is refused and counted: a release of what is not
+  // handed out, of the other processor's block, of slots twice, a trim of a
+  // block of several pages.
+  pg::free_map(kept.bytes);
+  CHECK(pd::breaches() == 1);
+  Map block(0, 1, {2 * kPage});
+  CHECK(pg::alloc_map(block.bytes));
+  Map wrong(1, 0, {2 * kPage});
+  at = block.at(0);
+  std::memcpy(wrong.bytes + 16 + 8, &at, 8);
+  pg::free_map(wrong.bytes);
+  CHECK(pd::breaches() == 2 && g_title.used == 2 * kPage);
+  wrong.keep(3);
+  pg::free_map(wrong.bytes);
+  CHECK(pd::breaches() == 3);
+  at = block.at(0) + 4096;
+  Map inside(0, 1, {2 * kPage});
+  std::memcpy(inside.bytes + 16 + 8, &at, 8);
+  pg::free_map(inside.bytes);
+  CHECK(pd::breaches() == 4);
+  Map outside(1, 0, {100});
+  at = a.base + 64 * kPage;
+  std::memcpy(outside.bytes + 16 + 8, &at, 8);
+  pg::free_map(outside.bytes);
+  CHECK(pd::breaches() == 5);
+  pg::free_map(block.bytes);
+  CHECK(pd::breaches() == 5 && g_title.used == 0);
+}
+
+TEST(gpu_pager_a_block_a_read_still_writes_rests) {
+  Arena a(8, 8 * kPage);
+  REQUIRE(a.base != 0);
+  Map m(1, 0, {2 * kPage});
+  CHECK(pg::alloc_map(m.bytes) && m.at(0) == a.base);
+  g_busy[0] = a.base + kPage;
+  g_busy[1] = a.base + kPage + 1;
+  pg::free_map(m.bytes);
+  // The title's count leaves at the release; the pages stay committed and
+  // are not handed out.
+  CHECK((g_title.used == 0 && pd::counted_resting() == std::pair<u64, usize>(0, 1) && committed(a.base)));
+  Map n(1, 0, {2 * kPage});
+  CHECK(pg::alloc_map(n.bytes) && n.at(0) == a.base + 2 * kPage);
+  // The read done: the block is free again before the next is taken.
+  g_busy[0] = g_busy[1] = 0;
+  Map o(1, 0, {2 * kPage});
+  CHECK(pg::alloc_map(o.bytes) && o.at(0) == a.base);
+  CHECK(pd::counted_resting().second == 0);
+  const auto c = pd::take_counts();
+  CHECK(c[pd::kRested] == 1 && c[pd::kInFlightAsks] >= 2);
+  pg::free_map(n.bytes);
+  pg::free_map(o.bytes);
+  CHECK(pd::committed_bytes() == 0 && pd::breaches() == 0);
+}
+
+TEST(gpu_pager_lowers_the_titles_budgets_for_the_launch_or_a_small_card) {
+  constexpr u64 kGib = u64{1} << 30;
+  const auto categories = [] {
+    for (usize i = 0; i < 10; ++i) g_title.categories[i] = (i + 1) * 100 * kMib;
+  };
+  {
+    // The launch's budget, below the title's: the categories in its ratio,
+    // on 64 KiB.
+    Arena a(4, 0);
+    REQUIRE(a.base != 0);
+    pd::reset();
+    g_title.budget = 3000 * kMib;
+    categories();
+    pg::install(where(), nullptr, 1000 * kMib + 12345);
+    pg::open(a.base, a.len);
+    CHECK(g_title.budget == 1000 * kMib);
+    for (usize i = 0; i < 10; ++i) CHECK(g_title.categories[i] == (((i + 1) * 100 * kMib / 3) & ~u64{0xFFFF}));
+  }
+  {
+    // At or above the title's: the title's stays.
+    Arena a(4, 0);
+    REQUIRE(a.base != 0);
+    pd::reset();
+    g_title.budget = 3000 * kMib;
+    categories();
+    pg::install(where(), nullptr, 3000 * kMib);
+    pg::open(a.base, a.len);
+    CHECK(g_title.budget == 3000 * kMib && g_title.categories[9] == 1000 * kMib);
+  }
+  {
+    // No ask, a card of 8 GiB whose budget is 6 GiB: a third of the budget.
+    const gpu::cardmem::CardmemHooks card_before = gpu::cardmem::cardmem_hooks();
+    gpu::cardmem::CardmemHooks card;
+    card.host_initialized = [] { return true; };
+    card.host_video_memory = [](std::array<u64, 4>* out) {
+      *out = {u64{6} << 30, 0, 0, 0};
+      return true;
+    };
+    gpu::cardmem::set_cardmem_hooks(card);
+    gpu::cardmem::detail::reset();
+    Arena a(4, 0);
+    REQUIRE(a.base != 0);
+    pd::reset();
+    g_title.budget = 3000 * kMib;
+    categories();
+    pg::PagerHooks hooks;
+    hooks.host_adapter_memory = [] { return u64{8} << 30; };
+    static u64 opened[2];
+    hooks.rt_window_opened = [](u64 base, u64 len) {
+      opened[0] = base;
+      opened[1] = len;
+    };
+    pg::set_pager_hooks(hooks);
+    pg::install(where(), nullptr, std::nullopt);
+    pg::open(a.base, a.len);
+    CHECK(g_title.budget == 2 * kGib && g_title.categories[2] == ((300 * kMib * 2048 / 3000) & ~u64{0xFFFF}));
+    CHECK(opened[0] == a.base && opened[1] == a.len);
+    // A card of 16 GiB: the title's own.
+    pd::reset();
+    g_title.budget = 3000 * kMib;
+    hooks.host_adapter_memory = [] { return u64{16} << 30; };
+    pg::set_pager_hooks(hooks);
+    pg::install(where(), nullptr, std::nullopt);
+    pg::open(a.base, a.len);
+    CHECK(g_title.budget == 3000 * kMib);
+    gpu::cardmem::set_cardmem_hooks(card_before);
+    gpu::cardmem::detail::reset();
+  }
+  // install_hooks() puts in_arena behind the resources' and the mips' tables.
+  const gpu::resource::ResourceHooks resource_before = gpu::resource::resource_hooks();
+  const gpu::mips::MipsHooks mips_before = gpu::mips::mips_hooks();
+  pg::install_hooks();
+  {
+    Arena a(4, kPage);
+    REQUIRE(a.base != 0);
+    CHECK(gpu::resource::resource_hooks().pager_in_arena(a.base + 5, 1) && gpu::mips::mips_hooks().pager_in_arena(a.base, kPage));
+    CHECK(!gpu::mips::mips_hooks().pager_in_arena(a.base + 4 * kPage, 1));
+  }
+  gpu::resource::set_resource_hooks(resource_before);
+  gpu::mips::set_mips_hooks(mips_before);
+}

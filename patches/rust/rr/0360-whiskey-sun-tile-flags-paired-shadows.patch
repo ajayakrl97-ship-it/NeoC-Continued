@@ -1,0 +1,58 @@
+Neo RR: Whiskey v0.1.1's sun-shadow fixes (black squares on sunlit railings, docks and foliage; faster sun shadows)
+
+Purpose: Whiskey v0.1.1 (nerofrizzy/Whiskey, VODKA v0.7.0 based). (1) Its SUN_TILE_PACK: two GFX10 words in 2f03a2df10503cef (packs material flags per 16x16 sun-shadow tile): the upper field is ANDed with 15 and packed with s_lshl4_add_u32, so a carried bit 5 no longer saturates the R8_UINT byte to 255 and falsely sets bit 1 (skip shadow classification) -> no more flickering black squares on sunlit surfaces. As two by_hash::CODE entries (always on; Whiskey's LARP_SUN_TILE_PACK=0 switch not taken). (2) CS_RTConstantCostShadowsTileClassificationNormalCones (2620618869072a85) back from Rule::WaveWide (rr/0358, VODKA v0.7.0) to Rule::LanePairs, as Whiskey ships it. (3) CS_ShadowRenderTiledCascadesAlphaCB (922e1d0ee1e19a85) and CS_ShadowRenderTiledCascadesCB (be6ce5d849d51127) on Rule::LanePairs (Whiskey measured 0.80 -> <=0.33 ms a frame for the two at 4K on an RTX 5080, no dark blocks).
+Roadmap: none (other-build sync, rr-project/PROGRESS.md 2026-12-13).
+Switch: none.
+Quality: fixes black squares in sun shadows; same image otherwise.
+Cache: FULL (larp-shader: the CODE rules enter 2f03a2df10503cef's key by rules_for; the whole.rs rules enter the three programs' keys).
+Measured: pending (build + test run). cargo check -p larp-shader OK on Linux.
+Source: github.com/nerofrizzy/Whiskey v0.1.1 whiskey-source.zip (GPL-3.0): crates/larp-shader/src/emit/by_hash.rs SUN_TILE_PACK, by_hash/whole.rs.
+Applies-to: release 06c7b857 after Neo's series.release and rr/0301-0359, in this order.
+
+diff --git a/crates/larp-shader/src/emit/by_hash/code.rs b/crates/larp-shader/src/emit/by_hash/code.rs
+index 3412e4c..fd15c01 100644
+--- a/crates/larp-shader/src/emit/by_hash/code.rs
++++ b/crates/larp-shader/src/emit/by_hash/code.rs
+@@ -935,5 +935,15 @@ const POPS_NOTHING_TO_WAIT_FOR: &[u32] = &[
+     },
+     Code { len: 2240, fnv: 0x344d95a200f626b7, every_host: true, from: 0x798, to: 0x79c,
+         words: &[0x9304_0D0C] }, // s_mul_i32 s4, s12, s13 (the list stride)
++// Whiskey v0.1.1 (nerofrizzy/Whiskey, GPL-3.0, its SUN_TILE_PACK): 2f03a2df10503cef packs material
++// flags for each 16x16 sun-shadow tile. The low field (s8) is already ANDed with 15 or set to 2; the OR
++// reduction in s20 can also carry bit 5, and shifting it into R8_UINT saturated the whole byte to 255,
++// falsely setting bit 1 (skip shadow classification): flickering black squares on sunlit railings, docks
++// and foliage. Narrow the upper field too; the fields are disjoint, so (s9 << 4) + s8 is exactly the byte.
++// Both SCC results are dead before the next scalar shift at 0x1390.
++    Code { len: 7424, fnv: 0x7c6d_ae8c_1b0c_607b, every_host: true, from: 0x1330, to: 0x1334,
++        words: &[0x8709_8F14] }, // s_and_b32 s9, s20, 15
++    Code { len: 7424, fnv: 0x7c6d_ae8c_1b0c_607b, every_host: true, from: 0x1354, to: 0x1358,
++        words: &[0x98AE_0809] }, // s_lshl4_add_u32 s46, s9, s8
+ ]
+ }
+diff --git a/crates/larp-shader/src/emit/by_hash/whole.rs b/crates/larp-shader/src/emit/by_hash/whole.rs
+index 8b57556..3d86934 100644
+--- a/crates/larp-shader/src/emit/by_hash/whole.rs
++++ b/crates/larp-shader/src/emit/by_hash/whole.rs
+@@ -22,6 +22,10 @@
+     (0x31d703207b51549a, Rule::LanePairs), // CS_ShadowRenderTiledMiscAlpha
+     (0x1d44a723bdebbf27, Rule::LanePairs), // CS_ShadowRenderTiledMiscHairAlpha
+     (0x65de113e23fa4fdd, Rule::LanePairs), // CS_ShadowRenderTiledMisc
++    // Whiskey v0.1.1: the sun's tiled shadows on paired lanes too (RTX 5080, 4K: 0.80 -> <=0.33 ms
++    // a frame for the two, no dark blocks standing or in a city drive).
++    (0x922e1d0ee1e19a85, Rule::LanePairs), // CS_ShadowRenderTiledCascadesAlphaCB
++    (0xbe6ce5d849d51127, Rule::LanePairs), // CS_ShadowRenderTiledCascadesCB
+     (0x466ec41d3f9d24c0, Rule::LanePairs), // CS_ShadowRenderTiledMiscPPPC
+     (0x56f3bf2d9388e5a7, Rule::LanePairs), // CS_ShadowRenderTiledMiscCBPPPC
+     (0x240cb516c1af0bc3, Rule::LanePairs), // CS_ShadowRenderTiledMiscHair
+@@ -250,7 +254,10 @@
+     // classifier of the constant-cost RT local shadows (`rt_local_shadows` medium and above), one
+     // thread per 2 x 2 tiles (16 x 16 render pixels). Without a rule it comes out in the per-half-wave
+     // form on 32-lane hosts (its waterfall reads at 0x2510-0x252c fail the allocation-idiom check).
+-    (0x2620_6188_6907_2a85, Rule::WaveWide),
++    // Whiskey v0.1.1 (nerofrizzy/Whiskey, GPL-3.0, VODKA v0.7.0 + this change): WaveWide here
++    // lost tiles' shadow flags, flickering black squares on sunlit railings, docks and foliage;
++    // paired lanes keep each tile's flags.
++    (0x2620_6188_6907_2a85, Rule::LanePairs),
+     // CS_TraceShadowRays_ScreenSpaceOnlyFullRes (8 x 8 threads: one 8 x 8-pixel tile per console
+     // wave), same path. 0x1308-0x1330: `s_bcnt1_i32_b64` of VCC choose the whole tile's path ("some
+     // pixel needs a ray", "every pixel is below the cut-off"); a half-wave would choose for its four

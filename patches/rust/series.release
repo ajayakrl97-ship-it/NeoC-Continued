@@ -1,0 +1,117 @@
+# LarpCity Neo's patches on the released Rust source (NVIDIA flavor, 06c7b857), applied in this order by
+# cmake/RustPatches.cmake to a copy of the checkout. One path a line, relative to this folder.
+# README.md here has the rules; design/HYBRID.md lists each patch with its reason and measurement.
+
+# Neo's own: each behind a LARP_NEO_* switch.
+common/0001-pipelines-ahead.patch
+common/0002-card-memory-reserve-trim.patch
+common/0003-card-budget-advisor.patch
+common/0004-no-build-folder.patch
+
+# Fixes merged upstream after the pin, on as upstream has them. 0101, 0103 and 0105 to 0108 are
+# Cache: FULL (one batch: every shader is translated once more at the first start of a build with them).
+upstream/0101-ssr-reciprocal-3251.patch
+upstream/0102-stale-sampler-blobs-2206.patch
+upstream/0103-tiled-shadow-lane-pairs-2586.patch
+upstream/0104-descriptor-sweep-3986.patch
+upstream/0105-black-flicker-2811.patch
+upstream/0106-scoped-keys-3099.patch
+upstream/0107-scoped-keys-3683.patch
+upstream/0108-scoped-keys-3875.patch
+upstream/0109-scoped-keys-3755.patch
+# Test 5, upstream #4420 (Cache: none): DLSS frame generation gets the title's camera again (Neo issue #32);
+# the menu says when a generator's runtime is missing.
+upstream/0110-slfg-camera-3838.patch
+common/0007-fg-missing-runtime-4191.patch
+# Test 5, upstream #3844 (in #4512; Cache: none): no panic when a table's list before is short of records.
+common/0008-table-list-records-3844.patch
+
+# Open (not merged) upstream changes, each OFF behind a switch until it is gated here. Only those whose
+# code is exactly the release's while the switch is off; the others are in series.release-open-extra.
+upstream-open/0201-rt-counts-on-card-2335.patch
+upstream-open/0204-stream-small-reserve-4097.patch
+upstream-open/0206-heap-coalesce-936.patch
+upstream-open/0207-record-priority-3751.patch
+upstream-open/0208-async-pipelines-2673.patch
+
+# Neo own, after the series (made on the fully patched copy): the blob writer and the warm manifest (Test 3.1).
+common/0005-blob-writer-keeps-up.patch
+common/0006-manifest-runtime-vars.patch
+
+# Neo RR project (larp-neo-rr): fixes carried from the cooked v1.3.1-rc.1 build. FULL cache impact batched.
+rr/0301-water-set-a-clear.patch
+rr/0302-idle-lds-water-cull-plane-shot.patch
+rr/0303-local-shadow-ballot-3958.patch
+rr/0304-rayquery-tmin-3586.patch
+rr/0305-f16-interp-4584.patch
+rr/0306-shader-opt-cfg-3758.patch
+rr/0307-shader-opt-float-phis-3883.patch
+rr/0308-heap-spans-4178.patch
+rr/0309-heap-span-stale-4726.patch
+rr/0310-f16-native.patch
+# Neo RR project: debug views of DLSS's inputs (F11, LARP_NEO_DLSS_VIEW). Cache: none.
+rr/0311-dlss-debug-views.patch
+# Neo RR project: hooks for the C++ Ray Reconstruction module (apps/larp/rr_cpp.cpp). Cache: none.
+rr/0312-rr-bridge-gbuffer-hook.patch
+rr/0313-rr-bridge-dispatch-hook.patch
+rr/0314-rr-bridge-copy-read-ranges.patch
+rr/0315-rr-bridge-upscale-hook-guides-view.patch
+rr/0316-ray-reconstruction.patch
+rr/0317-rr-keep-guides.patch
+# Cache: FULL (larp-shader changes): every shader is translated again at the first start.
+rr/0318-rr-reflection-blend.patch
+rr/0319-rr-menu-switch.patch
+rr/0320-rr-hold-fallback.patch
+rr/0321-rr-glass-watch.patch
+# Neo RR project (vodka's pager backoff, upstream #3746): moved from open-extra; on with LARP_NEO_PAGER_PARK=1.
+upstream-open/0202-pager-park-3746.patch
+# Neo RR project: merged upstream fixes from larp v1.3.1-rc.4 (2026-12-11), Cache none.
+rr/0322-list-recycled-clean-4219.patch
+rr/0323-pipeline-shader-once-4434.patch
+rr/0324-rect-f16-vertex-5323.patch
+rr/0325-mips-upload-dedupe-5399.patch
+# Neo RR project: the title fence wait (#4477), the layer half; the detour is apps/larp/fence_wait.cpp.
+rr/0327-fence-wait-wake-4477.patch
+# Neo RR project: the blend edge bars, test switch LARP_NEO_RR_BLEND_MASK (Cache FULL).
+rr/0328-rr-blend-mask.patch
+# Neo RR project: VODKA top-level fast trace (12-11 evening).
+rr/0330-rt-tlas-fast-trace.patch
+# Neo RR project: VODKA 0.5.5 shader translator (12-11 evening), Cache FULL.
+rr/0331-vodka-shader-translator.patch
+# Neo RR project: async compute (VODKA, completed), 12-11 night.
+rr/0332-async-compute.patch
+rr/0335-vodka060-rt-sanitize-shoreline.patch
+rr/0336-vodka060-detile-barriers.patch
+rr/0338-postfx-switches-dof.patch
+rr/0339-larpcity-v1.3.1-gpu.patch
+rr/0340-vodka061-streaming.patch
+rr/0341-larpcity-v1.3.1-shaders.patch
+rr/0342-rr-guides-view-query.patch
+rr/0343-neo-overlay-stage1.patch
+rr/0344-neo-overlay-stage2-detail.patch
+rr/0345-neo-overlay-stage3-menu.patch
+rr/0346-zoom-streaming-4910-5400-5698.patch
+rr/0347-menu-input-during-startup.patch
+rr/0348-rr-keep-both-features.patch
+rr/0349-texheap-compaction-5698.patch
+rr/0350-overlay-readable-colours.patch
+rr/0351-rr-gi-history-variant.patch
+rr/0352-rr-reflection-blend-vodka.patch
+rr/0353-larpcity-translator-fixes-1212.patch
+rr/0354-larpcity-gpu-fixes-1212.patch
+rr/0355-larpcity-3d-slab-layout-clouds.patch
+rr/0356-texheap-mb-switch.patch
+rr/0357-sampler-secondary-bias-anisotropy.patch
+rr/0358-vodka070-wavewide-ssr-shadows.patch
+rr/0359-larpcity-gpu-fixes-1213.patch
+rr/0360-whiskey-sun-tile-flags-paired-shadows.patch
+rr/0361-clancy-183-long-session-fixes.patch
+rr/0362-capture-full-size-switch.patch
+rr/0363-whiskey-shader-optimizer-profiles.patch
+rr/0364-menu-bigger-readable.patch
+rr/0365-larpcity-5698-copies-chunks.patch
+rr/0366-larpcity-5698-texture-threads.patch
+rr/0367-larpcity-fixes-1213b.patch
+rr/0368-overlay-no-graph-vram-always.patch
+rr/0369-regions-error-fixes-3064.patch
+rr/0370-larpcity-fixes-1214.patch

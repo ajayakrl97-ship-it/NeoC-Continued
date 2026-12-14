@@ -1,0 +1,163 @@
+Purpose: Depth of field off switch (and vignette, dark screen edges, heat haze): LARP_DEPTH_OF_FIELD=0 (etc.)
+  translates the title programs that work out the blur's circle of confusion without it (VODKA's plumbing
+  for the Darner post-processing strips already in our VODKA larp-shader). Those few programs are translated
+  each start outside the shader cache, so the cache key is untouched; a stripped program's shader
+  replacement is not used (it was written with the effect).
+Roadmap: Neo RR picture options (user asked: depth of field off).
+Switch: LARP_DEPTH_OF_FIELD / LARP_VIGNETTE / LARP_DARK_EDGES / LARP_HEAT_HAZE = 0 or off; unset = as before.
+Quality: Everything in focus when off; nothing else changes.
+Cache: Shader cache untouched; the warm pipeline manifest is rebuilt once when the variable changes.
+Measured: n/a
+Applies-to: larp-gpu (postfx.rs new, pipeline.rs, shader_replace.rs, lib.rs)
+
+diff --git a/crates/larp-gpu/src/lib.rs b/crates/larp-gpu/src/lib.rs
+index 55e4b7c..f9c4c46 100755
+--- a/crates/larp-gpu/src/lib.rs
++++ b/crates/larp-gpu/src/lib.rs
+@@ -42,6 +42,8 @@ pub mod pieces;
+ pub mod mips;
+ /// GPU compute detiling of streamed BC textures (VODKA 0.6.0 / LarpCity #5479, `LARP_GPU_DETILE`).
+ mod detile_gpu;
++/// Screen effects left out by switch (`LARP_DEPTH_OF_FIELD` and the like).
++mod postfx;
+ mod bufobj;
+ /// The title's freed view slots, held back from its pool while lists in flight can name them.
+ pub mod slotfree;
+diff --git a/crates/larp-gpu/src/pipeline.rs b/crates/larp-gpu/src/pipeline.rs
+index 760c5fa..b4c0dc9 100755
+--- a/crates/larp-gpu/src/pipeline.rs
++++ b/crates/larp-gpu/src/pipeline.rs
+@@ -173,10 +173,24 @@ impl Shader {
+                         let _ = std::fs::write(dir.join(format!("{stem}.dxil")), &t.host.dxil);
+                     }
+                 }
++                // Neo RR (VODKA): a program translated with screen effects left out keeps that
++                // translation; its replacement was written from the one with them.
++                let stripped = !without
++                    && done.is_ok()
++                    && crate::postfx::strips(&self.container).any()
++                    && crate::shader_replace::has(&self.hash, self.stage);
++                if stripped {
++                    tracing::info!(
++                        stage = self.stage,
++                        hash = %self.hash,
++                        "shader replacement not used: screen effects are left out of this program"
++                    );
++                }
+                 // Our own code for the program in place of the translation's, its bindings the
+                 // translation's (`shader_replace`); after the save, which keeps the translator's
+                 // output.
+                 match &mut done {
++                    Ok(_) if stripped => {}
+                     Ok(t) => {
+                         let applied = crate::shader_replace::apply(&self.hash, self.stage, &mut t.host);
+                         t.replaced = applied.is_some();
+@@ -407,7 +421,28 @@ fn translate(container: &[u8], quad_masked: bool) -> Result<Translated, String>
+         Some(part) => larp_shader::native_programs(part.data).map_err(|e| e.to_string())?,
+         None => Vec::new(),
+     };
+-    let host = if quad_masked {
++    // Neo RR (`crate::postfx`): a program a screen effect left out changes is translated without
++    // it here, outside the cache (a dozen programs; the cache keeps every other one as it was).
++    let strips = crate::postfx::strips(container);
++    let host = if strips.any() {
++        let host = larp_shader::emit::with_postfx_strips(strips, || {
++            if quad_masked {
++                larp_shader::emit::translate_quad_masked(container)
++            } else {
++                larp_shader::emit::translate(container)
++            }
++        });
++        match host {
++            Ok(h) => {
++                tracing::debug!(?strips, quad_masked, "screen effects left out of this program");
++                h
++            }
++            Err(e) => {
++                tracing::warn!(?strips, error = %e, "screen effects left out: the program does not translate without them");
++                return Err(e.to_string());
++            }
++        }
++    } else if quad_masked {
+         crate::shader_cache::host_shader_quad_masked(container)?
+     } else {
+         crate::shader_cache::host_shader(container)?
+diff --git a/crates/larp-gpu/src/postfx.rs b/crates/larp-gpu/src/postfx.rs
+new file mode 100644
+index 0000000..81a8cff
+--- /dev/null
++++ b/crates/larp-gpu/src/postfx.rs
+@@ -0,0 +1,57 @@
++//! Neo RR: the title's screen effects left out by switch (`LARP_DEPTH_OF_FIELD`, `LARP_VIGNETTE`,
++//! `LARP_DARK_EDGES`, `LARP_HEAT_HAZE` = 0 or off). Ported from VODKA's `shader_cache` (Darner's
++//! post-processing strips, GPL-3.0-or-later); the translator's half is VODKA's `larp-shader`
++//! (`larp_shader::emit::postfx_strips_for`, `with_postfx_strips`).
++//!
++//! The few programs an effect changes (the depth of field's circle of confusion: about a dozen) are
++//! translated without it each start, outside the shader cache (`crate::pipeline::translate`), so
++//! every other program keeps its cached translation and the cache's key is not changed.
++
++use std::sync::OnceLock;
++
++use larp_shader::emit::Strips;
++
++/// A screen effect's switch: kept unless the variable is `0` or `off`.
++fn effect_kept(name: &str) -> bool {
++    std::env::var(name).map_or(true, |v| {
++        let v = v.trim();
++        v != "0" && !v.eq_ignore_ascii_case("off")
++    })
++}
++
++/// The screen effects left out (`LARP_DEPTH_OF_FIELD`, `LARP_VIGNETTE`, `LARP_DARK_EDGES`,
++/// `LARP_HEAT_HAZE` = 0 or off), read once. Ported from VODKA's `shader_cache` (Darner's
++/// post-processing strips, GPL-3.0-or-later); the translator's half is VODKA's `larp-shader`.
++fn postfx_asked() -> Strips {
++    static ASKED: OnceLock<Strips> = OnceLock::new();
++    *ASKED.get_or_init(|| {
++        let asked = Strips {
++            vignette: !effect_kept("LARP_VIGNETTE"),
++            gradient: !effect_kept("LARP_DARK_EDGES"),
++            dof: !effect_kept("LARP_DEPTH_OF_FIELD"),
++            heat_haze: !effect_kept("LARP_HEAT_HAZE"),
++        };
++        if asked.any() {
++            tracing::info!(
++                depth_of_field = !asked.dof,
++                vignette = !asked.vignette,
++                dark_edges = !asked.gradient,
++                heat_haze = !asked.heat_haze,
++                "screen effects left out (LARP_DEPTH_OF_FIELD / LARP_VIGNETTE / LARP_DARK_EDGES / LARP_HEAT_HAZE = 0): \
++                 the programs they change are translated without them"
++            );
++        }
++        asked
++    })
++}
++
++/// Which of the effects left out change the program of `container`; none without a look when
++/// none is left out.
++pub(crate) fn strips(container: &[u8]) -> Strips {
++    let asked = postfx_asked();
++    if !asked.any() {
++        return Strips::default();
++    }
++    larp_shader::emit::postfx_strips_for(container, asked)
++}
++
+diff --git a/crates/larp-gpu/src/shader_replace.rs b/crates/larp-gpu/src/shader_replace.rs
+index 618ed69..a1e10d0 100755
+--- a/crates/larp-gpu/src/shader_replace.rs
++++ b/crates/larp-gpu/src/shader_replace.rs
+@@ -276,6 +276,11 @@ fn file(hash: &str, stage: &str) -> Option<&'static File> {
+     entry(hash, stage).and_then(pick_heap_variant)
+ }
+ 
++/// Whether the folder has a usable replacement for program `hash` of `stage`.
++pub fn has(hash: &str, stage: &str) -> bool {
++    file(hash, stage).is_some()
++}
++
+ /// Reads the folder, once. Called at the start of `larp run` and
+ /// `translate`, before any program is translated; each stops on the error,
+ /// which names the folders looked for.

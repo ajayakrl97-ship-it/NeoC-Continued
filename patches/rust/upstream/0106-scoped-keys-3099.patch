@@ -1,0 +1,150 @@
+Upstream larp fix carried by Neo: scoped shader cache keys, 1 of 4: test-only code and the package version out of the translator key (#3099)
+
+Purpose: The shader cache key no longer hashes test-only code or the package version.
+Roadmap: none (design/LESSONS-FROM-LARP.md part (d), D.1): a fix reviewed and merged upstream after the pin.
+Switch: none (on, as upstream: a correctness fix with no switch of its own).
+Quality: none (which entries are found, not what is translated).
+Cache: FULL once (crates/larp-shader/src/lib.rs, larp-gpu shader_cache.rs); from then a translator edit re-translates only the shaders that use the edited part. Batched with the other FULL patches.
+Measured: Upstream: translation speed unchanged (5.15 s against 5.23 s). Here: applies cleanly, builds.
+Upstream: larpcity/larp #3099, commit 0b9ef62b (2026-12-09), taken whole with `git diff 0b9ef62b^1 0b9ef62b`.
+Applies-to: release 06c7b857, in this order of series.release.
+Moves-to-C++: when the port of the files it changes is brought to a release that has it; then it is dropped.
+
+diff --git a/crates/larp-gpu/src/pipeline/manifest.rs b/crates/larp-gpu/src/pipeline/manifest.rs
+index 394cd015..49ccf64b 100644
+--- a/crates/larp-gpu/src/pipeline/manifest.rs
++++ b/crates/larp-gpu/src/pipeline/manifest.rs
+@@ -365,7 +365,7 @@ struct Parts {
+     /// pipeline and every other compiled part.
+     exe: [u8; 32],
+     /// The translation's settings ([`translation_settings`]); its sources
+-    /// and the package version are in [`Parts::exe`].
++    /// are in [`Parts::exe`].
+     translation: [u8; 32],
+     diagnostics: bool,
+     /// The shader replacements (`crate::shader_replace::identity`).
+@@ -441,7 +441,7 @@ fn identity_now(dir: &Path) -> Option<[u8; IDENTITY]> {
+ 
+ /// The settings a translation runs with, as the shader cache's identity
+ /// takes them in: `build` in `crate::shader_cache` hashes the translator's
+-/// sources (`larp_shader::sources`), its own source, the package version,
++/// sources (`larp_shader::sources`), its own source,
+ /// the loop limit (`larp_shader::emit::loop_limit`), the view heap's null
+ /// slot (`view_heap_limit`) and the end of the title's slots there
+ /// (`view_title_limit`), whether the host runs waves of 32
+@@ -449,7 +449,7 @@ fn identity_now(dir: &Path) -> Option<[u8; IDENTITY]> {
+ /// (`larp_shader::SWITCHES`) and the clean-up passes (`shader_opt`). This
+ /// hashes the same settings, by the same accessors, the switches by name
+ /// whatever their prefix, so none is left to [`blob_env`]; the sources, that
+-/// file and the package version are in the executable's hash
++/// file are in the executable's hash
+ /// ([`Parts::exe`]). Not `build`'s hash itself: that file is left as it is.
+ /// An input added to `build` is to be added here.
+ fn translation_settings() -> [u8; 32] {
+diff --git a/crates/larp-gpu/src/shader_cache.rs b/crates/larp-gpu/src/shader_cache.rs
+index 97f99ca8..9a1162ed 100644
+--- a/crates/larp-gpu/src/shader_cache.rs
++++ b/crates/larp-gpu/src/shader_cache.rs
+@@ -44,7 +44,7 @@ pub(crate) fn counts() -> (u64, u64) {
+ /// What identifies this translator: the BLAKE3 of its sources
+ /// (`larp_shader::sources`: the rules by hash are not among them, each
+ /// program's key takes its own, [`cached`]), of this file (the entries' encoding), of
+-/// the package version, and of the translation settings it runs with (the loop limit, the view heap's null slot and the
++/// and of the translation settings it runs with (the loop limit, the view heap's null slot and the
+ /// end of the title's slots there, the clean-up passes, and every
+ /// `LARP_` switch a translation reads, `larp_shader::SWITCHES`).
+ fn build() -> &'static [u8; 32] {
+@@ -62,7 +62,6 @@ fn build() -> &'static [u8; 32] {
+             hash.update(&(source.len() as u64).to_le_bytes());
+             hash.update(source.as_bytes());
+         }
+-        hash.update(env!("CARGO_PKG_VERSION").as_bytes());
+         hash.update(&limit.to_le_bytes());
+         // So are the view heap's null slot (it differs by host GPU) and the
+         // null slot that ends the title's slots there (it follows from the
+diff --git a/crates/larp-shader/src/lib.rs b/crates/larp-shader/src/lib.rs
+index 49e4b201..02e43f22 100644
+--- a/crates/larp-shader/src/lib.rs
++++ b/crates/larp-shader/src/lib.rs
+@@ -54,7 +54,6 @@ pub fn sources() -> &'static [&'static str] {
+         include_str!("emit/bitcode.rs"),
+         include_str!("emit/bitcode/opt.rs"),
+         include_str!("emit/bitcode/pairs.rs"),
+-        include_str!("emit/buffer_tests.rs"),
+         include_str!("emit/by_hash.rs"),
+         include_str!("emit/container.rs"),
+         include_str!("emit/counted.rs"),
+diff --git a/crates/larp-shader/tests/sources.rs b/crates/larp-shader/tests/sources.rs
+index 4ce2147b..82457f2e 100644
+--- a/crates/larp-shader/tests/sources.rs
++++ b/crates/larp-shader/tests/sources.rs
+@@ -1,6 +1,7 @@
+ //! `larp_shader::sources` (part of what identifies the translator, and so
+ //! of every kept translation's key) holds every source of the crate but the
+-//! data entries of the rules by hash, each exactly once.
++//! data entries of the rules by hash and the files only tests compile, each
++//! exactly once.
+ //!
+ //! Here, not in `src/`: `lib.rs` is among the sources, and a test added to
+ //! it would change the key of every kept translation.
+@@ -12,6 +13,29 @@ use std::path::{Path, PathBuf};
+ /// the translator's.
+ const DATA_ENTRIES: &str = "// The entries of ";
+ 
++/// Whether `name` (relative to `src`, `/`-separated) is a module its parent
++/// declares only for tests: `#[cfg(test)]` on the line before `mod <stem>;`.
++/// Such a file is never compiled into the translator, so editing it must not
++/// change every kept translation's key. Nothing else is exempt: a file the
++/// translator compiles, `#[cfg(test)]` blocks inside it included, stays listed.
++fn test_only(src: &Path, name: &str) -> bool {
++    let path = Path::new(name);
++    let Some(stem) = path.file_stem().and_then(|s| s.to_str()) else { return false };
++    let dir = path.parent().unwrap_or(Path::new(""));
++    // The parent module: `dir/mod.rs`, or `dir.rs` beside the folder, or
++    // `lib.rs` for a file at the top.
++    let parents = if dir.as_os_str().is_empty() {
++        vec![src.join("lib.rs")]
++    } else {
++        vec![src.join(dir).join("mod.rs"), src.join(dir.with_extension("rs"))]
++    };
++    let decl = format!("#[cfg(test)]\nmod {stem};");
++    parents
++        .iter()
++        .filter_map(|p| std::fs::read_to_string(p).ok())
++        .any(|t| t.replace("\r\n", "\n").lines().map(str::trim).collect::<Vec<_>>().join("\n").contains(&decl))
++}
++
+ fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
+     for entry in std::fs::read_dir(dir).unwrap() {
+         let path = entry.unwrap().path();
+@@ -49,6 +73,11 @@ fn sources_holds_every_source_but_the_data_entries_once() {
+                 !listed,
+                 "{name}: data entries are not the translator's sources"
+             );
++        } else if test_only(&src, &name) {
++            assert!(
++                !listed,
++                "{name}: only tests compile it; it is not the translator's source"
++            );
+         } else {
+             code += 1;
+             if !listed {
+@@ -66,3 +95,18 @@ fn sources_holds_every_source_but_the_data_entries_once() {
+         "`larp_shader::sources` holds an entry twice"
+     );
+ }
++
++/// Only a module its parent declares with `#[cfg(test)]` is exempt: the
++/// buffer tests are; a module the translator compiles is not, even one that
++/// holds `#[cfg(test)]` blocks of its own (`emit/lower.rs`).
++#[test]
++fn only_modules_declared_for_tests_are_left_out() {
++    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
++    assert!(test_only(&src, "emit/buffer_tests.rs"));
++    for name in ["emit/lower.rs", "emit/mod.rs", "lib.rs", "emit/bitcode/opt.rs"] {
++        assert!(!test_only(&src, name), "{name}");
++    }
++    let sources = larp_shader::sources();
++    let tests = std::fs::read_to_string(src.join("emit/buffer_tests.rs")).unwrap();
++    assert!(!sources.iter().any(|s| *s == tests), "buffer tests in the translator's key");
++}

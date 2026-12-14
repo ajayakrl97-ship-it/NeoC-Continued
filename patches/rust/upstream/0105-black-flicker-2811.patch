@@ -1,0 +1,512 @@
+Upstream larp fix carried by Neo: black and flickering objects on NVIDIA (#2811, upstream issue #433)
+
+Purpose: User-data reads of graphics stages add a host zero: stale user data in mesh-shader pipelines made objects black or flickering on NVIDIA.
+Roadmap: none (design/LESSONS-FROM-LARP.md part (d), D.1): a fix reviewed and merged upstream after the pin.
+Switch: none (on, as upstream: a correctness fix with no switch of its own).
+Quality: Changes the picture, as intended: the fix of a wrong one. Merged upstream after v1.3.0-rc.1, in no upstream release yet.
+Cache: FULL (larp-shader sources and larp-gpu shader_cache.rs). Batched with the other FULL patches.
+Measured: Upstream: 0 wrong reads in 5 captures; GPU time 33.6 to 33.8 ms. Here: applies cleanly after 0101 to 0104, builds; the picture needs a driven run: PENDING.
+Upstream: larpcity/larp #2811, commit 038c34ec (2026-12-08), taken whole with `git diff 038c34ec^ 038c34ec`.
+Applies-to: release 06c7b857, in this order of series.release.
+Moves-to-C++: when the port of the files it changes is brought to a release that has it; then it is dropped.
+
+diff --git a/crates/larp-gpu/src/draw.rs b/crates/larp-gpu/src/draw.rs
+index 872bf04d..c7c50254 100644
+--- a/crates/larp-gpu/src/draw.rs
++++ b/crates/larp-gpu/src/draw.rs
+@@ -2956,11 +2956,16 @@ impl State {
+     ) -> u32 {
+         use larp_shader::emit::{
+             USER_GROUP_BASE, USER_MEMORY_BASE, USER_QUAD_MASK, USER_VIEW_ADDRESS, USER_VIEW_BIAS,
++            USER_ZERO,
+         };
+         // Set between the parts of a large dispatch (`group_base`).
+         if kind == USER_GROUP_BASE {
+             return 0;
+         }
++        // Added to the row of every other user-data read (`USER_ZERO`).
++        if kind == USER_ZERO {
++            return 0;
++        }
+         // The pixels of the quad the draw enables ([`State::quad_pipeline`]).
+         if kind == USER_QUAD_MASK {
+             return self.quad_bits;
+diff --git a/crates/larp-gpu/src/host.rs b/crates/larp-gpu/src/host.rs
+index 4d4eae3b..7cd771dc 100644
+--- a/crates/larp-gpu/src/host.rs
++++ b/crates/larp-gpu/src/host.rs
+@@ -3209,6 +3209,11 @@ fn create() -> windows::core::Result<Host> {
+         let adapter = CreateDXGIFactory2::<IDXGIFactory4>(DXGI_CREATE_FACTORY_FLAGS(0))
+             .and_then(|factory| factory.EnumAdapterByLuid::<IDXGIAdapter3>(device.GetAdapterLuid()))
+             .ok();
++        // NVIDIA's graphics stages read user data at rows the driver cannot know
++        // (`larp_shader::emit::USER_ZERO`), whichever way the device was chosen.
++        larp_shader::emit::set_host_nvidia(
++            adapter.as_ref().and_then(|a| a.GetDesc1().ok()).is_some_and(|d| d.VendorId == 0x10de),
++        );
+         if native {
+             set_windows_identity(adapter.as_ref().and_then(|adapter| windows_pipeline_identity(adapter, pix)));
+         }
+diff --git a/crates/larp-gpu/src/pipeline/manifest.rs b/crates/larp-gpu/src/pipeline/manifest.rs
+index 394cd015..4faca9a4 100644
+--- a/crates/larp-gpu/src/pipeline/manifest.rs
++++ b/crates/larp-gpu/src/pipeline/manifest.rs
+@@ -445,7 +445,7 @@ fn identity_now(dir: &Path) -> Option<[u8; IDENTITY]> {
+ /// the loop limit (`larp_shader::emit::loop_limit`), the view heap's null
+ /// slot (`view_heap_limit`) and the end of the title's slots there
+ /// (`view_title_limit`), whether the host runs waves of 32
+-/// (`host_uses_wave32`), every switch a translation reads
++/// (`host_uses_wave32`), whether the host is NVIDIA's (`host_nvidia`), every switch a translation reads
+ /// (`larp_shader::SWITCHES`) and the clean-up passes (`shader_opt`). This
+ /// hashes the same settings, by the same accessors, the switches by name
+ /// whatever their prefix, so none is left to [`blob_env`]; the sources, that
+@@ -461,6 +461,7 @@ fn translation_settings() -> [u8; 32] {
+     hash.update(&larp_shader::emit::view_heap_limit().to_le_bytes());
+     hash.update(&larp_shader::emit::view_title_limit().to_le_bytes());
+     hash.update(&[u8::from(larp_shader::emit::host_uses_wave32())]);
++    hash.update(&[u8::from(larp_shader::emit::host_nvidia())]);
+     hash.update(&larp_shader::emit::shader_opt().to_le_bytes());
+     hash.update(&(larp_shader::SWITCHES.len() as u64).to_le_bytes());
+     for name in larp_shader::SWITCHES {
+diff --git a/crates/larp-gpu/src/shader_cache.rs b/crates/larp-gpu/src/shader_cache.rs
+index 97f99ca8..5d1d4243 100644
+--- a/crates/larp-gpu/src/shader_cache.rs
++++ b/crates/larp-gpu/src/shader_cache.rs
+@@ -74,6 +74,9 @@ fn build() -> &'static [u8; 32] {
+         // And whether the host runs waves of 32 (wave64 programs are made
+         // for them then): known once the host is made, as it is now.
+         hash.update(&[u8::from(larp_shader::emit::host_uses_wave32())]);
++        // And whether the host is NVIDIA's, whose graphics stages read user
++        // data at rows the driver cannot know (`larp_shader::emit::USER_ZERO`).
++        hash.update(&[u8::from(larp_shader::emit::host_nvidia())]);
+         // So are the switches a translation reads: without them here a
+         // run with a translator switch set is served the translations an
+         // earlier run of the same executable cached with the switch unset.
+diff --git a/crates/larp-shader/src/emit/bitcode.rs b/crates/larp-shader/src/emit/bitcode.rs
+index 4dbf2638..8e3fc0fc 100644
+--- a/crates/larp-shader/src/emit/bitcode.rs
++++ b/crates/larp-shader/src/emit/bitcode.rs
+@@ -452,6 +452,25 @@ impl Module {
+         })
+     }
+ 
++    /// Each `cbufferLoadLegacy` on `handle`, before any clean-up: its constant row, and the
++    /// value added to that row if the row is `row + value` (`None` for a constant row).
++    #[cfg(test)]
++    pub(super) fn cbuffer_rows(&self, handle: V) -> Vec<(i64, Option<V>)> {
++        self.insts.iter().filter_map(|inst| {
++            let Op::Call(func, args) = &inst.op else { return None };
++            if !self.funcs[*func as usize].name.starts_with("dx.op.cbufferLoadLegacy.") || args.get(1) != Some(&handle) {
++                return None;
++            }
++            let row = *args.get(2)?;
++            if let Some(r) = self.int_value(row) {
++                return Some((r, None));
++            }
++            let V::Inst(i) = row else { return None };
++            let Op::Bin(Bin::Add, a, b) = self.insts[i as usize].op else { return None };
++            Some((self.int_value(a)?, Some(b)))
++        }).collect()
++    }
++
+     /// Gives constant `old` the content of `new` (both stay valid).
+     pub fn replace_const(&mut self, old: V, new: V) {
+         if let (V::Const(o), V::Const(n)) = (old, new) {
+diff --git a/crates/larp-shader/src/emit/buffer_tests.rs b/crates/larp-shader/src/emit/buffer_tests.rs
+index 2f77ec8a..2c500517 100644
+--- a/crates/larp-shader/src/emit/buffer_tests.rs
++++ b/crates/larp-shader/src/emit/buffer_tests.rs
+@@ -588,6 +588,7 @@ mod gpu {
+                     ud[u.index as usize] = match (u.root, u.slot) {
+                         (RootType::Constants, 0) => case[u.dword as usize],
+                         (RootType::Table, 1) | (RootType::ResourceHeap, 2) => 0,
++                        (RootType::Other(crate::emit::USER_ZERO), 0) => 0,
+                         other => return Err(format!("unexpected user data {other:?}")),
+                     };
+                 }
+@@ -1315,6 +1316,7 @@ mod gpu {
+             for u in &shader.user_data {
+                 ud[u.index as usize] = match (u.root, u.slot) {
+                     (RootType::Constants, 0) | (RootType::Table, 1) => 0,
++                    (RootType::Other(crate::emit::USER_ZERO), 0) => 0,
+                     other => return Err(format!("unexpected user data {other:?}")),
+                 };
+             }
+diff --git a/crates/larp-shader/src/emit/lower.rs b/crates/larp-shader/src/emit/lower.rs
+index 4e784005..9f2d7972 100644
+--- a/crates/larp-shader/src/emit/lower.rs
++++ b/crates/larp-shader/src/emit/lower.rs
+@@ -61,6 +61,10 @@ pub(crate) struct Lowered {
+     pub dxil: Vec<u8>,
+     #[cfg(all(test, windows))]
+     pub(super) typed_buffer_accesses: Vec<(String, [i64; 2], Option<i64>)>,
++    /// For tests: each user-data `cbufferLoadLegacy` of the lowered IR, before clean-up, as
++    /// (constant row, the value added to it if any; see `bitcode::Module::cbuffer_rows`).
++    #[cfg(test)]
++    pub(super) user_rows: Vec<(i64, Option<V>)>,
+     /// Bit n: immediate sampler n is used for comparisons.
+     pub cmp_samplers: u64,
+     pub root_cbvs: Vec<u8>,
+@@ -734,6 +738,10 @@ struct Lower<'a> {
+     /// The queries of the sites with a candidate body, by site ordinal
+     /// ([`rayquery::OpenQuery`]).
+     ray_queries: HashMap<u32, rayquery::OpenQuery>,
++    /// The [`super::shader::USER_ZERO`] dword once loaded, and whether it is
++    /// being loaded ([`Self::user_at`]).
++    user_zero: Option<V>,
++    user_zero_loading: bool,
+ }
+ 
+ /// The round mode of 16-bit float results (MODE bits 3:2: 0 nearest even, 3 toward zero)
+@@ -2278,6 +2286,50 @@ thread_local! {
+     pub(super) static TEST_HOST_WAVE32: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+ }
+ 
++/// Whether the host GPU is NVIDIA's; see [`set_host_nvidia`].
++static HOST_NVIDIA: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
++
++#[cfg(test)]
++thread_local! {
++    /// For tests on this thread: whether user-data rows add the host's zero
++    /// ([`user_zero_wanted`]), whatever the host and the stage.
++    pub(super) static TEST_USER_ZERO: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
++    /// For tests on this thread: whether the host is NVIDIA's for [`user_zero_wanted`], whatever
++    /// [`set_host_nvidia`] said (the stage still decides, as on a real host).
++    pub(super) static TEST_HOST_NVIDIA: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
++}
++
++/// Whether the host GPU is NVIDIA's: its graphics stages add the host's zero to their
++/// user-data rows (`super::shader::USER_ZERO` says why).
++pub fn set_host_nvidia(nvidia: bool) {
++    HOST_NVIDIA.store(nvidia, std::sync::atomic::Ordering::Relaxed);
++}
++
++/// Whether the host GPU is NVIDIA's ([`set_host_nvidia`]).
++pub fn host_nvidia() -> bool {
++    HOST_NVIDIA.load(std::sync::atomic::Ordering::Relaxed)
++}
++
++/// Whether a program of `stage` adds the host's zero to its user-data rows: on NVIDIA, in the
++/// stages of a graphics pipeline (`super::shader::USER_ZERO`); compute programs and other
++/// GPUs read their rows as before.
++fn user_zero_wanted(stage: HwStage) -> bool {
++    #[cfg(test)]
++    if let Some(wanted) = TEST_USER_ZERO.get() {
++        return wanted;
++    }
++    #[cfg(test)]
++    if let Some(nvidia) = TEST_HOST_NVIDIA.get() {
++        return user_zero_for(nvidia, stage);
++    }
++    user_zero_for(host_nvidia(), stage)
++}
++
++/// [`user_zero_wanted`] on a host that is NVIDIA's (`nvidia`) or not.
++fn user_zero_for(nvidia: bool, stage: HwStage) -> bool {
++    nvidia && stage != HwStage::Cs
++}
++
+ /// The host GPU's `WaveLaneCountMax`: 32 lets console wave64 compute programs whose cross-lane
+ /// code stays inside 32-lane halves run in waves of 32 instead of being refused.
+ pub fn set_host_max_wave(lanes: u32) {
+@@ -3098,6 +3150,8 @@ impl<'a> Lower<'a> {
+             round16: &fixed.round16,
+             mode16: Some(0),
+             ray_queries: HashMap::new(),
++            user_zero: None,
++            user_zero_loading: false,
+         }
+     }
+ 
+@@ -3824,6 +3878,8 @@ impl<'a> Lower<'a> {
+         let typed_buffer_accesses = self.s.m.typed_buffer_accesses()
+             .map(|(name, props, mask)| (name.to_owned(), props, mask))
+             .collect();
++        #[cfg(test)]
++        let user_rows = self.user_data.map_or_else(Vec::new, |h| self.s.m.cbuffer_rows(h));
+         let dxil = {
+             let _zone = larp_tracy::zone!("shader: write DXIL");
+             self.s.finish()
+@@ -3831,6 +3887,8 @@ impl<'a> Lower<'a> {
+         Ok(Lowered {
+             #[cfg(all(test, windows))]
+             typed_buffer_accesses,
++            #[cfg(test)]
++            user_rows,
+             wave_size,
+             cmp_samplers,
+             root_cbvs,
+@@ -4269,6 +4327,22 @@ impl<'a> Lower<'a> {
+         };
+         let entry = self.s.entry;
+         let row = self.s.m.i32(index / 4);
++        // The row plus a dword the host sets to 0 (`USER_ZERO`, which says why).
++        let row = if self.user_zero_loading || !user_zero_wanted(self.x.native.stage) {
++            row
++        } else {
++            let zero = match self.user_zero {
++                Some(z) => z,
++                None => {
++                    self.user_zero_loading = true;
++                    let z = self.host_word(RootType::Other(super::shader::USER_ZERO), 0, 0);
++                    self.user_zero_loading = false;
++                    self.user_zero = Some(z);
++                    z
++                }
++            };
++            self.s.m.bin(entry, Bin::Add, row, zero)
++        };
+         let r = self.s.op(
+             entry,
+             "cbufferLoadLegacy.i32",
+@@ -15689,6 +15763,10 @@ mod int_image_load_tests {
+     }
+ 
+     fn emit_image_load_cs_with(load: [u32; 2], body: &[u32]) -> Vec<u8> {
++        lower_image_load_cs_with(load, body).dxil
++    }
++
++    fn lower_image_load_cs_with(load: [u32; 2], body: &[u32]) -> super::Lowered {
+         // s0..s3: root constants -> v1..v4 (v1,v2 = 2D coords, v3 = mip/aux, v4 = aux2)
+         // s4: UAV output table -> s[8:11]
+         // s6: SRV image table  -> s[16:23]
+@@ -15766,7 +15844,7 @@ mod int_image_load_tests {
+         let res = resource::track(&p, &native.layout, native.stage, Some(&st))
+             .expect("resource::track");
+         let stage_io = io::raise(&p, &native).expect("io::raise");
+-        let lowered = super::lower(&super::Parts {
++        super::lower(&super::Parts {
+             native: &native,
+             p: &p,
+             st: &st,
+@@ -15777,8 +15855,166 @@ mod int_image_load_tests {
+             prims: Vec::new(),
+             mesh_stride: 0,
+         })
+-        .expect("lower");
+-        lowered.dxil
++        .expect("lower")
++    }
++
++    /// The program's user data and DXIL, lowered with user-data rows adding the host's zero
++    /// (`wanted`) or not.
++    fn lower_with_user_zero(wanted: bool) -> (Vec<super::UserData>, Vec<u8>) {
++        super::TEST_USER_ZERO.set(Some(wanted));
++        let lowered = lower_image_load_cs_with(image_load_2d(5, 1, 16, 1), &[vop1(0x006, 0, 256 + 5)]);
++        super::TEST_USER_ZERO.set(None);
++        (lowered.user_data, lowered.dxil)
++    }
++
++    #[test]
++    fn user_data_rows_add_the_host_zero() {
++        // When wanted, every user-data read adds the host's zero dword to its row (`USER_ZERO`,
++        // #433): the program reads several user-data dwords and asks for the zero once.
++        let zero = RootType::Other(crate::emit::USER_ZERO);
++        let (user_data, _) = lower_with_user_zero(true);
++        assert_eq!(user_data.iter().filter(|u| u.root == zero).count(), 1, "{user_data:?}");
++        assert!(user_data.iter().any(|u| u.root != zero), "{user_data:?}");
++        // Otherwise the translation is the one without it: no zero dword, the same DXIL as
++        // with the host's own choice for a compute program (never wanted).
++        let (user_data, dxil) = lower_with_user_zero(false);
++        assert!(user_data.iter().all(|u| u.root != zero), "{user_data:?}");
++        assert_eq!(dxil, emit_image_load_cs_with(image_load_2d(5, 1, 16, 1), &[vop1(0x006, 0, 256 + 5)]));
++    }
++
++    /// A pixel program that reads its four root constants (user data 0 to 3, `s0..s3`) and
++    /// writes them to its target, lowered on a host that is NVIDIA's (`nvidia`) or not: the
++    /// stage and vendor go through [`super::user_zero_wanted`] as on a real host.
++    fn lower_user_data_ps(nvidia: bool) -> super::Lowered {
++        // v_mov_b32 v4..v7, s0..s3; exp mrt0 v4, v5, v6, v7 done vm
++        let mut words: Vec<u32> = (0..4u8).map(|i| vop1(0x001, 4 + i, i as u16)).collect();
++        words.extend_from_slice(&[0xF800_180F, 0x0706_0504, S_ENDPGM]);
++        let native = NativeProgram {
++            stage: HwStage::Ps,
++            wave64: false,
++            vgprs: 8,
++            layout: vec![RootParam {
++                root: RootType::Constants,
++                table_offset_dwords: 0,
++                sgprs: 4,
++                base_register: 0,
++                user_data: 0,
++                slot: 0,
++            }],
++            used: Vec::new(),
++            io: StageIo::Ps {
++                inputs: Vec::new(),
++                input_addr: 0,
++                db_shader_control: 0,
++                patches: Vec::new(),
++            },
++            code: words.iter().flat_map(|w| w.to_le_bytes()).collect(),
++        };
++        let p = ir::build(&native.code, native.wave64, native.vgprs).expect("ir::build");
++        let st = structure::structure(&p).expect("structure");
++        let res = resource::track(&p, &native.layout, native.stage, Some(&st))
++            .expect("resource::track");
++        let stage_io = io::raise(&p, &native).expect("io::raise");
++        let target = super::SigElement {
++            name: "SV_Target".into(),
++            index: 0,
++            kind: 16,
++            comp: 9,
++            interp: 0,
++            row: Some(0),
++            col: 0,
++            cols: 4,
++            usage: 15,
++            half: false,
++        };
++        super::TEST_HOST_NVIDIA.set(Some(nvidia));
++        let lowered = super::lower(&super::Parts {
++            native: &native,
++            p: &p,
++            st: &st,
++            io: &stage_io,
++            res: &res,
++            inputs: Vec::new(),
++            outputs: vec![target],
++            prims: Vec::new(),
++            mesh_stride: 0,
++        });
++        super::TEST_HOST_NVIDIA.set(None);
++        lowered.expect("lower")
++    }
++
++    /// The user-data reads of `l` (its loads but the zero's own), as (row, whether the row is
++    /// `row + USER_ZERO`), checking that every added value is the same one (the zero, loaded
++    /// once, at a constant row).
++    fn user_reads(l: &super::Lowered) -> Vec<(i64, bool)> {
++        let added: std::collections::BTreeSet<_> = l.user_rows.iter().filter_map(|&(_, z)| z).collect();
++        assert!(added.len() <= 1, "one zero, added to each row: {:?}", l.user_rows);
++        let zero_loads = l.user_rows.iter().filter(|&&(_, z)| z.is_none()).count();
++        let mut reads: Vec<_> = l.user_rows.iter().map(|&(row, z)| (row, z.is_some())).collect();
++        if !added.is_empty() {
++            assert!(zero_loads >= 1, "{:?}", l.user_rows);
++            // The zero's own load is the one at a constant row (and only that one).
++            assert_eq!(zero_loads, 1, "a read left at its constant row: {:?}", l.user_rows);
++            reads.retain(|&(_, adds)| adds);
++        }
++        reads
++    }
++
++    #[test]
++    fn each_user_data_row_adds_the_host_zero() {
++        // The rows themselves, not only the zero dword being asked for: with the zero wanted,
++        // every user-data read of the lowered IR loads at `row + USER_ZERO`, and none does
++        // without it. Without the `add` the reads would stay at the constant rows the driver
++        // can see (#433). (The IR is checked before its clean-up, which folds `0 + zero` and
++        // merges equal loads, so the emitted DXIL no longer shows one `add` per read.)
++        let load = |wanted| {
++            super::TEST_USER_ZERO.set(Some(wanted));
++            let lowered = lower_image_load_cs_with(image_load_2d(5, 1, 16, 1), &[vop1(0x006, 0, 256 + 5)]);
++            super::TEST_USER_ZERO.set(None);
++            lowered
++        };
++        let (on, off) = (load(true), load(false));
++        let (on, off) = (user_reads(&on), user_reads(&off));
++        let rows = |r: &[(i64, bool)]| r.iter().map(|&(row, _)| row).collect::<Vec<_>>();
++        assert!(rows(&on).iter().collect::<std::collections::BTreeSet<_>>().len() >= 2, "reads on more than one row: {on:?}");
++        assert!(on.iter().all(|&(_, adds)| adds), "{on:?}");
++        assert_eq!(rows(&on), rows(&off));
++        assert!(off.iter().all(|&(_, adds)| !adds), "{off:?}");
++    }
++
++    #[test]
++    fn an_nvidia_pixel_program_adds_the_host_zero_to_each_row() {
++        // A graphics stage through the real predicate: on an NVIDIA host the pixel program
++        // asks for the zero once and loads each of its four root constants at `row + zero`;
++        // on another host it is translated as before, with no zero and no `add`.
++        let zero = RootType::Other(crate::emit::USER_ZERO);
++        let (nv, other) = (lower_user_data_ps(true), lower_user_data_ps(false));
++        assert_eq!(nv.user_data.iter().filter(|u| u.root == zero).count(), 1, "{:?}", nv.user_data);
++        assert_eq!(user_reads(&nv), [(0, true); 4], "{:?}", nv.user_rows);
++        assert!(other.user_data.iter().all(|u| u.root != zero), "{:?}", other.user_data);
++        assert_eq!(user_reads(&other), [(0, false); 4], "{:?}", other.user_rows);
++        // The vendor alone does not turn it on for compute: the same NVIDIA predicate leaves
++        // a compute program as it was.
++        super::TEST_HOST_NVIDIA.set(Some(true));
++        let cs = lower_image_load_cs_with(image_load_2d(5, 1, 16, 1), &[vop1(0x006, 0, 256 + 5)]);
++        super::TEST_HOST_NVIDIA.set(None);
++        assert!(cs.user_data.iter().all(|u| u.root != zero), "{:?}", cs.user_data);
++        assert!(cs.user_rows.iter().all(|&(_, z)| z.is_none()), "{:?}", cs.user_rows);
++    }
++
++    #[test]
++    fn user_zero_is_for_nvidia_graphics_stages_only() {
++        for (nvidia, stage, wanted) in [
++            (true, HwStage::Ps, true),
++            (true, HwStage::Ms, true),
++            (true, HwStage::Vs, true),
++            (true, HwStage::Cs, false),
++            (false, HwStage::Ps, false),
++            (false, HwStage::Ms, false),
++            (false, HwStage::Cs, false),
++        ] {
++            assert_eq!(super::user_zero_for(nvidia, stage), wanted, "nvidia {nvidia}, {stage:?}");
++        }
+     }
+ 
+     fn emit_image_load_cs(body: &[u32]) -> Vec<u8> {
+diff --git a/crates/larp-shader/src/emit/lower/perm.rs b/crates/larp-shader/src/emit/lower/perm.rs
+index 7eeac455..23541974 100644
+--- a/crates/larp-shader/src/emit/lower/perm.rs
++++ b/crates/larp-shader/src/emit/lower/perm.rs
+@@ -608,6 +608,7 @@ mod tests {
+                         ud[u.index as usize] = match (u.root, u.slot) {
+                             (RootType::Constants, 0) => case[u.dword as usize],
+                             (RootType::Table, _) => 0,
++                            (RootType::Other(crate::emit::USER_ZERO), 0) => 0,
+                             other => return Err(format!("unexpected user data {other:?}")),
+                         };
+                     }
+diff --git a/crates/larp-shader/src/emit/mod.rs b/crates/larp-shader/src/emit/mod.rs
+index 819215e1..e2ce9996 100644
+--- a/crates/larp-shader/src/emit/mod.rs
++++ b/crates/larp-shader/src/emit/mod.rs
+@@ -123,11 +123,11 @@ use crate::native::{HwStage, NativeProgram, RootType};
+ use crate::{ShaderError, io, ir, resource, structure};
+ 
+ pub use sampler::StaticSampler;
+-pub use lower::{host_uses_wave32, set_host_max_wave};
++pub use lower::{host_nvidia, host_uses_wave32, set_host_max_wave, set_host_nvidia};
+ pub use rect::rect_list_gs;
+ pub use shader::{
+     BYTES_IN_HEAP, CONSTANTS_IN_HEAP, CONSTANTS_REACH, MEMORY_FAULTS, MEMORY_PAGES, ROOT_CBV_SPACE, SAMPLER_SPACE, SLOT_FAULTS, SLOT_MEMORY, SHIFT_STRUCTURE, SLOT_SHIFTS, SLOT_STRIDES,
+-    SLOT_STRIDES_COUNT, SLOT_TABLES, USER_DATA_SPACE, USER_GROUP_BASE, USER_MEMORY_BASE, USER_QUAD_MASK,
++    SLOT_STRIDES_COUNT, SLOT_TABLES, USER_DATA_SPACE, USER_GROUP_BASE, USER_MEMORY_BASE, USER_QUAD_MASK, USER_ZERO,
+     USER_VIEW_ADDRESS, USER_VIEW_BIAS, VIEW_INTEGER, VIEW_SIGNED, VIEW_STRIDE_BITS, heap_view_slot, set_view_heap_limit, set_view_title_limit, view_heap_limit, view_title_limit,
+ };
+ pub use shader::{LOOP_REPORT_ENTRIES, loop_report_read, loop_report_slot};
+diff --git a/crates/larp-shader/src/emit/shader.rs b/crates/larp-shader/src/emit/shader.rs
+index a3375b01..fc5b2dd2 100644
+--- a/crates/larp-shader/src/emit/shader.rs
++++ b/crates/larp-shader/src/emit/shader.rs
+@@ -211,6 +211,15 @@ pub const USER_GROUP_BASE: u32 = 0x104;
+ /// without one gets in its variant (`super::quad_mask_ps`).
+ /// (`sites::USER_RTAS` takes 0x105 to 0x108.)
+ pub const USER_QUAD_MASK: u32 = 0x109;
++/// `RootType::Other` code of a user-data dword the host sets to 0. On NVIDIA,
++/// every other user-data read of a graphics stage adds it to its row
++/// (`lower.rs` `user_at`, `user_zero_wanted`), so the
++/// row is one the driver cannot know when it compiles the program: NVIDIA
++/// drivers (seen on generations 20 to 50, drivers 566 to 621) return stale
++/// values for some reads of root constants at a row the code names, in pixel
++/// programs of mesh-shader pipelines (objects drawn black or flashing). The
++/// same rows read at an unknown row are always right.
++pub const USER_ZERO: u32 = 0x10a;
+ 
+ /// `ShaderFlags` bits (metadata) and their `SFI0` feature bits.
+ pub(crate) mod flags {
+diff --git a/crates/larp-shader/tests/page_boundaries/dispatch.rs b/crates/larp-shader/tests/page_boundaries/dispatch.rs
+index a69f5ead..04ffdde4 100644
+--- a/crates/larp-shader/tests/page_boundaries/dispatch.rs
++++ b/crates/larp-shader/tests/page_boundaries/dispatch.rs
+@@ -288,6 +288,7 @@ impl<'a> Stand<'a> {
+             values[data.index as usize] = match data.root {
+                 RootType::Constants if data.slot == 0 => args[data.dword as usize],
+                 RootType::Other(USER_MEMORY_BASE) => 0,
++                RootType::Other(larp_shader::emit::USER_ZERO) => 0,
+                 _ => panic!("unexpected user data {data:?}"),
+             };
+         }

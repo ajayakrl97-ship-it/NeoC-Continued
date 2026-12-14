@@ -1,0 +1,256 @@
+Upstream larp #4219 (merged 2026-12-10 for v1.3.1), carried onto Neo's release base
+
+Purpose: Upstream larp #4219 (merged 2026-12-10 for v1.3.1): skip the redundant State::clear of a recycled command list nothing touched (less CPU per list).
+Roadmap: none (the Neo RR project: updates from larp v1.3.1-rc.4, the user's incoming/ zip, 2026-12-11).
+Switch: none (upstream's default).
+Quality: none.
+Cache: none (no translator change).
+Measured: upstream's PR; here: built and run in the Neo RR test loop.
+Upstream: larpcity/larp 44bb96f, in v1.3.1-rc.4 (68ab8ca4).
+Applies-to: release 06c7b857 after Neo's series.release and rr/0301-0321, in this order.
+
+diff --git a/crates/larp-gpu/src/draw.rs b/crates/larp-gpu/src/draw.rs
+index 1a61915..81ec394 100644
+--- a/crates/larp-gpu/src/draw.rs
++++ b/crates/larp-gpu/src/draw.rs
+@@ -503,6 +503,9 @@ pub(crate) struct State {
+     /// the copy, the address and bytes asked): a draw that records nothing
+     /// again still notes its use of each ([`crate::shadow::Shadow::used_by`]).
+     input_copies: Vec<(bool, std::sync::Arc<crate::shadow::Shadow>, u64, u64)>,
++    /// True only right after [`State::clear_for_recycle`], so [`State::reset`]
++    /// on an untouched spare state can skip a redundant [`State::clear`].
++    recycled_clean: bool,
+ }
+ 
+ /// What a recording of the vertex buffers or the index buffer on a host list
+@@ -830,6 +833,7 @@ impl State {
+     /// shortcut: a list the title runs a second time without a reset then
+     /// reads slots others may have taken (logged once).
+     pub(crate) fn tables_done(&mut self) {
++        self.mark_used();
+         self.memo.clear();
+         self.input_vertex = None;
+         self.input_index = None;
+@@ -2447,10 +2451,26 @@ impl State {
+     }
+ 
+     pub(crate) fn reset(&mut self, pipeline: This) {
+-        self.clear();
++        if !std::mem::take(&mut self.recycled_clean) {
++            self.clear();
++        }
+         self.pipeline = pipeline as usize;
+     }
+ 
++    /// Marks this draw state dirty so the next [`Self::reset`] runs a full
++    /// [`Self::clear`] instead of skipping it.
++    #[inline]
++    pub(crate) fn mark_used(&mut self) {
++        self.recycled_clean = false;
++    }
++
++    /// Clears this state for `SPARE_STATES` reuse and marks it clean so an
++    /// untouched [`Self::reset`] avoids a duplicate [`Self::clear`].
++    pub(crate) fn clear_for_recycle(&mut self) {
++        self.clear();
++        self.recycled_clean = true;
++    }
++
+     /// What dropping it and taking `State::default()` did, keeping the
+     /// containers' capacity (`crate::host::Reuse`): the dynamic slots given
+     /// back first, as [`Drop`] does, then each field in the order of its
+@@ -2516,6 +2536,7 @@ impl State {
+             input_vertex,
+             input_index,
+             input_copies,
++            recycled_clean,
+         } = self;
+         for &(heap, first, n) in dynamic.iter() {
+             crate::descriptor::release_dynamic(heap, first, n);
+@@ -2586,6 +2607,7 @@ impl State {
+         *input_vertex = None;
+         *input_index = None;
+         input_copies.reuse();
++        *recycled_clean = false;
+     }
+ 
+     /// The list handed `[at, at + len)` out to the title (`list.rs`,
+@@ -3045,6 +3067,7 @@ impl State {
+     /// them stay: the parts before the cut have not run yet, and they are
+     /// given back when the title's list has run or is reset.
+     pub(crate) fn replay(&mut self, list: &HostList) {
++        self.mark_used();
+         crate::cardzones::own(list, crate::cardzones::START);
+         self.part += 1;
+         for block in &mut self.upload_blocks {
+@@ -8165,6 +8188,93 @@ mod tests {
+         drop(guard);
+         forget_heap_at(kept);
+     }
++
++    #[test]
++    fn recycled_clean_skips_redundant_clear_only_when_untouched() {
++        use super::State;
++
++        let mut state = Box::<State>::default();
++        state.set_pipeline(0x1234 as crate::object::This);
++        state.upload_block(0x1000, 64);
++        state.clear_for_recycle();
++        assert!(state.recycled_clean);
++        assert!(state.upload_blocks.is_empty());
++
++        // Inject a test-only probe into `upload_blocks` without calling `mark_used`
++        // to prove an untouched `reset()` genuinely skips the duplicate `clear()`.
++        state.upload_block(0x2000, 128);
++        state.reset(0x5678 as crate::object::This);
++        assert!(!state.recycled_clean);
++        assert_eq!(state.pipeline, 0x5678);
++        assert_eq!(state.upload_blocks.len(), 1);
++
++        // `mark_used()` must force a full `clear()` on the following `reset()`.
++        state.clear_for_recycle();
++        state.upload_block(0x3000, 64);
++        state.mark_used();
++        assert!(!state.recycled_clean);
++        state.reset(std::ptr::null());
++        assert!(!state.recycled_clean);
++        assert!(state.upload_blocks.is_empty());
++
++        // `tables_done()` must also clear `recycled_clean` so `tables_gone` is reset.
++        state.clear_for_recycle();
++        state.tables_done();
++        assert!(!state.recycled_clean);
++        assert!(state.tables_gone);
++        state.reset(std::ptr::null());
++        assert!(!state.tables_gone);
++    }
++
++    #[test]
++    #[ignore = "microbenchmark: compares State::clear + reset vs clear_for_recycle + reset in release"]
++    fn bench_recycled_clean_reset() {
++        use std::hint::black_box;
++        use std::time::Instant;
++        use super::{Built, State};
++
++        const ITERS: usize = 50_000;
++        let pipe = 0x1234_usize as crate::object::This;
++
++        let make_warm_state = || {
++            let mut s = Box::<State>::default();
++            for slot in 0..8u32 {
++                s.set_table(true, slot, 0x1000 + u64::from(slot) * 0x100);
++                s.set_constants(true, slot, &[slot, slot + 1, slot + 2, slot + 3], 0);
++            }
++            for _ in 0..4 {
++                s.built_pool.push(Box::new(Built::default()));
++            }
++            s.clear();
++            s
++        };
++
++        let mut s_base = make_warm_state();
++        let t0 = Instant::now();
++        for _ in 0..ITERS {
++            s_base.clear();
++            s_base.reset(pipe);
++        }
++        let base_dt = t0.elapsed();
++        black_box(&s_base);
++
++        let mut s_opt = make_warm_state();
++        let t1 = Instant::now();
++        for _ in 0..ITERS {
++            s_opt.clear_for_recycle();
++            s_opt.reset(pipe);
++        }
++        let opt_dt = t1.elapsed();
++        black_box(&s_opt);
++
++        eprintln!(
++            "recycled_clean benchmark ({ITERS} cycles): baseline (2x clear)={:.2} us ({:.1} ns/cycle) | recycled_clean (1x clear)={:.2} us ({:.1} ns/cycle)",
++            base_dt.as_secs_f64() * 1e6,
++            base_dt.as_secs_f64() * 1e9 / ITERS as f64,
++            opt_dt.as_secs_f64() * 1e6,
++            opt_dt.as_secs_f64() * 1e9 / ITERS as f64,
++        );
++    }
+ }
+ 
+ fn map_hud_scissors_into(
+diff --git a/crates/larp-gpu/src/list.rs b/crates/larp-gpu/src/list.rs
+index 9a021f8..58a0009 100644
+--- a/crates/larp-gpu/src/list.rs
++++ b/crates/larp-gpu/src/list.rs
+@@ -167,18 +167,34 @@ const _: () = assert!(offset_of!(List, put) == 0x18);
+ const _: () = assert!(offset_of!(List, pipeline_shadow) + 32 == 0x560);
+ 
+ /// Runs `f` with the host list and draw state of a title list, if there
+-/// is a host GPU.
+-pub(crate) fn with_state(this: This, f: impl FnOnce(&crate::host::HostList, &mut crate::draw::State)) {
++/// is a host GPU, marking the draw state dirty unless `reset` is skipping
++/// a redundant clear on a recycled spare.
++#[inline]
++fn with_state_raw(
++    this: This,
++    mark_used: bool,
++    f: impl FnOnce(&crate::host::HostList, &mut crate::draw::State),
++) {
+     let Some(list) = host_list(this) else { return };
+     #[cfg(feature = "diagnostics")]
+     let started = std::time::Instant::now();
+     // SAFETY: the title passes one of our lists.
+     let state = unsafe { &(*this.cast::<List>()).state };
+-    f(list, &mut state.lock().unwrap_or_else(|e| e.into_inner()));
++    let mut guard = state.lock().unwrap_or_else(|e| e.into_inner());
++    if mark_used {
++        guard.mark_used();
++    }
++    f(list, &mut guard);
+     #[cfg(feature = "diagnostics")]
+     crate::copystat::recorded(started);
+ }
+ 
++/// Runs `f` with the host list and draw state of a title list, if there
++/// is a host GPU.
++pub(crate) fn with_state(this: This, f: impl FnOnce(&crate::host::HostList, &mut crate::draw::State)) {
++    with_state_raw(this, true, f);
++}
++
+ /// The submission of `lists` has run: each gives its descriptor tables'
+ /// slots back ([`crate::draw::State::tables_done`]). A list cut at waits
+ /// keeps them: its state goes with its last part.
+@@ -254,6 +270,7 @@ pub(crate) fn with_recording<R>(
+     let list = unsafe { &*this.cast::<List>() };
+     let host = list.host.as_ref()?;
+     let mut state = list.state.lock().unwrap_or_else(|e| e.into_inner());
++    state.mark_used();
+     Some(f(host, &mut state))
+ }
+ 
+@@ -367,7 +384,7 @@ pub(crate) fn recycle(lists: Vec<Detached>, ran: &[usize]) {
+         let mut projected = idle_len;
+         for (i, Detached { host, _uploads, _state }) in lists.into_iter().enumerate() {
+             if let Some(mut state) = _state {
+-                state.clear();
++                state.clear_for_recycle();
+                 states.push(state);
+             }
+             drop(_uploads);
+@@ -414,7 +431,7 @@ pub(crate) fn recycle(lists: Vec<Detached>, ran: &[usize]) {
+         // The descriptor slots and the upload memory its commands named
+         // (the state cleared as dropping it did, and kept for another).
+         if let Some(mut state) = _state {
+-            state.clear();
++            state.clear_for_recycle();
+             let mut spare = SPARE_STATES.lock().unwrap_or_else(|e| e.into_inner());
+             if spare.len() < IDLE_MOST.0 {
+                 spare.push(state);
+@@ -993,7 +1010,7 @@ extern "system" fn reset(this: This, allocator: This, pipeline: This) -> HRESULT
+             .unwrap_or_else(|e| e.into_inner())
+             .clear();
+     }
+-    with_state(this, |host, state| {
++    with_state_raw(this, false, |host, state| {
+         crate::descriptor::host::clear_list_memo(std::ptr::from_ref(host) as usize);
+         host.reset();
+         crate::cardzones::own(host, crate::cardzones::START);

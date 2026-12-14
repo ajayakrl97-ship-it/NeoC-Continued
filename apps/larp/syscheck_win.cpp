@@ -1,0 +1,383 @@
+// The system check's questions to Windows and its run (syscheck.h). Every probe is a few calls with no
+// device made and no network; one that fails leaves its field unknown.
+#include <windows.h>
+
+#include <dxgi1_6.h>
+#include <winioctl.h>
+#include <psapi.h>
+#include <powerbase.h>
+#if __has_include(<d3dkmthk.h>)
+#include <winternl.h>
+#include <d3dkmthk.h>
+#endif
+
+#include <algorithm>
+#include <bit>
+#include <cstdio>
+#include <cstdlib>
+#include <format>
+#include <fstream>
+#include <memory>
+#include <new>
+#include <system_error>
+
+#include "larp/core/log.h"
+#include "larp/hle/settings.h"
+#include "start.h"
+#include "syscheck.h"
+
+#pragma comment(lib, "dxgi.lib")
+#pragma comment(lib, "advapi32.lib")
+#pragma comment(lib, "user32.lib")
+#pragma comment(lib, "powrprof.lib")
+
+extern "C" __declspec(dllimport) LONG __stdcall RtlGetVersion(OSVERSIONINFOW* info);
+#pragma comment(lib, "ntdll.lib")
+
+namespace larp::app::syscheck {
+
+namespace {
+
+std::string utf8(std::wstring_view w) {
+  if (w.empty()) return {};
+  const int n = WideCharToMultiByte(CP_UTF8, 0, w.data(), static_cast<int>(w.size()), nullptr, 0, nullptr, nullptr);
+  if (n <= 0) return {};
+  std::string out(static_cast<usize>(n), '\0');
+  WideCharToMultiByte(CP_UTF8, 0, w.data(), static_cast<int>(w.size()), out.data(), n, nullptr, nullptr);
+  return out;
+}
+
+std::string trimmed(std::string v) {
+  while (!v.empty() && (v.back() == ' ' || v.back() == '\0')) v.pop_back();
+  usize from = 0;
+  while (from < v.size() && v[from] == ' ') ++from;
+  return v.substr(from);
+}
+
+std::optional<u32> reg_dword(HKEY root, const wchar_t* key, const wchar_t* value) {
+  DWORD data = 0;
+  DWORD size = sizeof data;
+  if (RegGetValueW(root, key, value, RRF_RT_REG_DWORD, nullptr, &data, &size) != ERROR_SUCCESS) return std::nullopt;
+  return static_cast<u32>(data);
+}
+
+// A text value, or the first text of a list of them.
+std::wstring reg_text(HKEY root, const wchar_t* key, const wchar_t* value) {
+  wchar_t data[512] = {};
+  DWORD size = sizeof data - sizeof(wchar_t);
+  if (RegGetValueW(root, key, value, RRF_RT_REG_SZ | RRF_RT_REG_MULTI_SZ, nullptr, data, &size) != ERROR_SUCCESS)
+    return {};
+  return std::wstring(data, wcsnlen(data, std::size(data)));
+}
+
+// Adapted from jfm1894's Neo #295 and #291. Ask WDDM about the exact preferred adapter.
+// A driver may lack either query. Leave that answer unknown. No device or settings change here.
+void probe_wddm(Profile& pc, u64 luid) {
+#if __has_include(<d3dkmthk.h>) && defined(DXGKDDI_INTERFACE_VERSION_WDDM2_0) && \
+    DXGKDDI_INTERFACE_VERSION >= DXGKDDI_INTERFACE_VERSION_WDDM2_0
+  if (luid == 0) return;
+  const HMODULE gdi = LoadLibraryExW(L"gdi32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+  if (gdi == nullptr) return;
+  const auto symbol = [gdi](const char* name) { return reinterpret_cast<void*>(GetProcAddress(gdi, name)); };
+  const auto open = reinterpret_cast<PFND3DKMT_OPENADAPTERFROMLUID>(symbol("D3DKMTOpenAdapterFromLuid"));
+  const auto query = reinterpret_cast<PFND3DKMT_QUERYADAPTERINFO>(symbol("D3DKMTQueryAdapterInfo"));
+  const auto close = reinterpret_cast<PFND3DKMT_CLOSEADAPTER>(symbol("D3DKMTCloseAdapter"));
+  D3DKMT_OPENADAPTERFROMLUID opened{};
+  opened.AdapterLuid = std::bit_cast<LUID>(luid);
+  if (open && query && close && open(&opened) == 0 && opened.hAdapter != 0) {
+    const auto ask = [&](KMTQUERYADAPTERINFOTYPE type, auto& data) {
+      D3DKMT_QUERYADAPTERINFO info{};
+      info.hAdapter = opened.hAdapter;
+      info.Type = type;
+      info.pPrivateDriverData = &data;
+      info.PrivateDriverDataSize = static_cast<UINT>(sizeof(data));
+      return query(&info) == 0;
+    };
+    // A linked adapter can represent several physical GPUs. Never infer its vendor from node zero alone.
+    D3DKMT_PHYSICAL_ADAPTER_COUNT count{};
+    D3DKMT_QUERY_DEVICE_IDS ids{};
+    if (ask(KMTQAITYPE_PHYSICALADAPTERCOUNT, count) && count.Count == 1 &&
+        ask(KMTQAITYPE_PHYSICALADAPTERDEVICEIDS, ids))
+      pc.kernel_vendor = vendor_of(ids.DeviceIds.VendorID);
+#if defined(DXGKDDI_INTERFACE_VERSION_WDDM2_7) && DXGKDDI_INTERFACE_VERSION >= DXGKDDI_INTERFACE_VERSION_WDDM2_7
+    D3DKMT_WDDM_2_7_CAPS caps{};
+    if (ask(KMTQAITYPE_WDDM_2_7_CAPS, caps)) pc.set_scheduling(caps.HwSchSupported != 0, caps.HwSchEnabled != 0);
+#endif
+    const D3DKMT_CLOSEADAPTER closing{opened.hAdapter};
+    (void)close(&closing);
+  }
+  FreeLibrary(gdi);
+#else
+  (void)pc;
+  (void)luid;
+#endif
+}
+
+// The card, as the start reads it for the residency rule, and beside it the count of hardware adapters
+// and the driver's version.
+void probe_card(Profile& pc) {
+  const auto card = start::first_card();
+  if (card) {
+    pc.card = card->name;
+    pc.vendor = vendor_of(card->vendor);
+    probe_wddm(pc, card->luid);
+    if (card->dedicated_bytes != 0) pc.vram_mb = card->dedicated_bytes >> 20;
+    if (card->budget_bytes != 0) pc.budget_mb = card->budget_bytes >> 20;
+  }
+  IDXGIFactory1* factory = nullptr;
+  if (FAILED(CreateDXGIFactory1(__uuidof(IDXGIFactory1), reinterpret_cast<void**>(&factory))) || factory == nullptr)
+    return;
+  bool described = true, matched = false;
+  for (UINT i = 0;; ++i) {
+    IDXGIAdapter1* adapter = nullptr;
+    const HRESULT result = factory->EnumAdapters1(i, &adapter);
+    if (result == DXGI_ERROR_NOT_FOUND) {
+      pc.preferred_confirmed = described && matched;
+      break;
+    }
+    if (FAILED(result) || adapter == nullptr) break;
+    DXGI_ADAPTER_DESC1 desc{};
+    if (FAILED(adapter->GetDesc1(&desc))) {
+      described = false;
+    } else if ((desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE) == 0) {
+      ++pc.cards;
+      const bool preferred = card && card->matches_luid(std::bit_cast<u64>(desc.AdapterLuid));
+      if (preferred) matched = true;
+      LARGE_INTEGER version{};
+      if (preferred && pc.driver.empty() &&
+          SUCCEEDED(adapter->CheckInterfaceSupport(__uuidof(IDXGIDevice), &version))) {
+        const u64 v = static_cast<u64>(version.QuadPart);
+        pc.driver = std::format("{}.{}.{}.{}", (v >> 48) & 0xFFFF, (v >> 32) & 0xFFFF, (v >> 16) & 0xFFFF, v & 0xFFFF);
+      }
+    }
+    adapter->Release();
+  }
+  factory->Release();
+}
+
+// Each logical processor's maximum MHz as the power manager states it
+// (PROCESSOR_POWER_INFORMATION, not in the SDK's headers); the highest, or 0.
+u32 rated_mhz() {
+  struct PowerInformation {
+    ULONG number, max_mhz, current_mhz, mhz_limit, max_idle_state, current_idle_state;
+  };
+  static_assert(sizeof(PowerInformation) == 6 * sizeof(ULONG));
+  SYSTEM_INFO info{};
+  GetSystemInfo(&info);
+  const usize count = info.dwNumberOfProcessors;
+  if (count == 0 || count > 4096) return 0;
+  const std::unique_ptr<PowerInformation[]> rows(new (std::nothrow) PowerInformation[count]{});
+  if (!rows) return 0;
+  const ULONG bytes = static_cast<ULONG>(count * sizeof(PowerInformation));
+  if (CallNtPowerInformation(ProcessorInformation, nullptr, 0, rows.get(), bytes) != 0) return 0;
+  u32 best = 0;
+  for (usize i = 0; i < count; ++i) best = std::max<u32>(best, rows[i].max_mhz);
+  return best;
+}
+
+void probe_processor(Profile& pc) {
+  const wchar_t* const key = L"HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0";
+  pc.cpu = trimmed(utf8(reg_text(HKEY_LOCAL_MACHINE, key, L"ProcessorNameString")));
+  pc.mhz = reg_dword(HKEY_LOCAL_MACHINE, key, L"~MHz");
+  pc.set_rated_mhz(rated_mhz());
+  DWORD size = 0;
+  GetLogicalProcessorInformationEx(RelationAll, nullptr, &size);
+  if (size == 0 || size > (1u << 22)) return;
+  const std::unique_ptr<u8[]> buffer(new (std::nothrow) u8[size]);
+  if (!buffer) return;
+  if (GetLogicalProcessorInformationEx(
+          RelationAll, reinterpret_cast<SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX*>(buffer.get()), &size) == 0)
+    return;
+  u32 cores = 0;
+  u32 threads = 0;
+  u32 dies = 0;
+  u64 largest = 0;
+  int low_class = 256;
+  int high_class = -1;
+  for (DWORD at = 0; at < size;) {
+    const auto* const info = reinterpret_cast<const SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX*>(buffer.get() + at);
+    if (info->Size == 0) break;
+    if (info->Relationship == RelationProcessorCore) {
+      ++cores;
+      for (WORD g = 0; g < info->Processor.GroupCount; ++g)
+        threads += static_cast<u32>(std::popcount(static_cast<u64>(info->Processor.GroupMask[g].Mask)));
+      const int c = info->Processor.EfficiencyClass;
+      if (c < low_class) low_class = c;
+      if (c > high_class) high_class = c;
+    } else if (info->Relationship == RelationCache && info->Cache.Level == 3) {
+      if (info->Cache.CacheSize > largest) {
+        largest = info->Cache.CacheSize;
+        dies = 1;
+      } else if (info->Cache.CacheSize == largest) {
+        ++dies;
+      }
+    }
+    at += info->Size;
+  }
+  if (cores != 0) {
+    pc.cores = cores;
+    pc.threads = threads;
+    pc.hybrid = high_class > low_class;
+  }
+  if (dies != 0) pc.dies = dies;
+}
+
+void probe_memory(Profile& pc) {
+  // GlobalMemoryStatusEx can report a smaller, process-specific limit.
+  PERFORMANCE_INFORMATION info{};
+  if (K32GetPerformanceInfo(&info, sizeof info) != 0)
+    pc.set_commit(info.CommitTotal, info.CommitLimit, info.PageSize);
+  MEMORYSTATUSEX mem{};
+  mem.dwLength = sizeof mem;
+  if (GlobalMemoryStatusEx(&mem) == 0) return;
+  pc.ram_mb = mem.ullTotalPhys >> 20;
+  pc.ram_free_mb = mem.ullAvailPhys >> 20;
+  // The commit limit is the memory and the page files together.
+  pc.pagefile_mb = mem.ullTotalPageFile > mem.ullTotalPhys ? (mem.ullTotalPageFile - mem.ullTotalPhys) >> 20 : 0;
+  // `\??\C:\pagefile.sys`: the first of the files in use.
+  std::wstring at = reg_text(HKEY_LOCAL_MACHINE,
+                             L"SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management",
+                             L"ExistingPageFiles");
+  if (at.starts_with(L"\\??\\")) at.erase(0, 4);
+  pc.pagefile_at = utf8(at);
+}
+
+// Whether the drive of `folder` seeks: asked of its volume, no access taken.
+std::optional<bool> drive_seeks(const Path& folder) {
+  wchar_t root[MAX_PATH] = {};
+  if (GetVolumePathNameW(folder.c_str(), root, static_cast<DWORD>(std::size(root))) == 0) return std::nullopt;
+  wchar_t name[MAX_PATH] = {};
+  if (GetVolumeNameForVolumeMountPointW(root, name, static_cast<DWORD>(std::size(name))) == 0) return std::nullopt;
+  std::wstring volume(name);
+  while (!volume.empty() && volume.back() == L'\\') volume.pop_back();
+  const HANDLE handle =
+      CreateFileW(volume.c_str(), 0, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
+  if (handle == INVALID_HANDLE_VALUE) return std::nullopt;
+  STORAGE_PROPERTY_QUERY query{};
+  query.PropertyId = StorageDeviceSeekPenaltyProperty;
+  query.QueryType = PropertyStandardQuery;
+  DEVICE_SEEK_PENALTY_DESCRIPTOR answer{};
+  DWORD size = 0;
+  const BOOL ok = DeviceIoControl(handle, IOCTL_STORAGE_QUERY_PROPERTY, &query, sizeof query, &answer, sizeof answer,
+                                  &size, nullptr);
+  CloseHandle(handle);
+  if (ok == 0 || size < sizeof answer) return std::nullopt;
+  return answer.IncursSeekPenalty != FALSE;
+}
+
+void probe_display(Profile& pc) {
+  DEVMODEW mode{};
+  mode.dmSize = sizeof mode;
+  if (EnumDisplaySettingsW(nullptr, ENUM_CURRENT_SETTINGS, &mode) == 0) return;
+  pc.display_w = mode.dmPelsWidth;
+  pc.display_h = mode.dmPelsHeight;
+  if (mode.dmDisplayFrequency > 1) pc.display_hz = mode.dmDisplayFrequency;
+}
+
+void probe_windows(Profile& pc) {
+  OSVERSIONINFOW version{};
+  version.dwOSVersionInfoSize = sizeof version;
+  if (RtlGetVersion(&version) == 0) pc.windows_build = version.dwBuildNumber;
+  // Absent: on, Windows' default.
+  const std::optional<u32> game_mode =
+      reg_dword(HKEY_CURRENT_USER, L"Software\\Microsoft\\GameBar", L"AutoGameModeEnabled");
+  pc.game_mode = game_mode.value_or(1) != 0;
+  SYSTEM_POWER_STATUS power{};
+  if (GetSystemPowerStatus(&power) != 0 && power.ACLineStatus <= 1) pc.on_battery = power.ACLineStatus == 0;
+}
+
+std::optional<std::string> env_text(const wchar_t* var) {
+  const wchar_t* const value = _wgetenv(var);
+  if (value == nullptr) return std::nullopt;
+  return utf8(value);
+}
+
+// The folder options.ini is in: the one above the program's (the package's layout), if it has the file.
+std::optional<Path> options_folder() {
+  wchar_t exe[1024];
+  const DWORD n = GetModuleFileNameW(nullptr, exe, static_cast<DWORD>(std::size(exe)));
+  if (n == 0 || n >= std::size(exe)) return std::nullopt;
+  const Path folder = Path(std::wstring(exe, n)).parent_path().parent_path();
+  std::error_code ec;
+  if (!std::filesystem::is_regular_file(folder / "options.ini", ec)) return std::nullopt;
+  return folder;
+}
+
+}  // namespace
+
+Profile probe(const Path& game_dir) {
+  Profile pc;
+  probe_card(pc);
+  probe_processor(pc);
+  probe_memory(pc);
+  pc.game_on_hdd = drive_seeks(game_dir);
+  probe_display(pc);
+  probe_windows(pc);
+  return pc;
+}
+
+Current current_run(bool series_s) {
+  Current now;
+  now.mode = gfxmode::current();
+  now.mode_chosen = gfxmode::chosen_by_player();
+#if defined(LARP_FLAVOR_AMD) || defined(LARP_CPP_AMD)
+  now.amd_flavor = true;
+#endif
+  now.series_s = series_s;
+  if (const auto off = env_text(L"LARP_NO_ADVISOR")) now.advisor_off = trimmed(*off) == "1";
+  now.preload_threads = env_text(L"LARP_PRELOAD_THREADS");
+  for (const std::string_view key : {"resolution", "frame_rate", "upscaler", "upscaler_mode", "frame_generation",
+                                     "texture_detail", "rt_dynamic_shadows", "bvh_quality"}) {
+    if (std::optional<std::string> value = hle::settings::running_text(key))
+      now.settings.emplace(std::string(key), std::move(*value));
+  }
+  return now;
+}
+
+Report check(const Path& game_dir, const Current& now) {
+  Report report;
+  LARGE_INTEGER frequency{};
+  LARGE_INTEGER began{};
+  LARGE_INTEGER ended{};
+  QueryPerformanceFrequency(&frequency);
+  QueryPerformanceCounter(&began);
+  report.pc = probe(game_dir);
+  QueryPerformanceCounter(&ended);
+  const double ticks = static_cast<double>(ended.QuadPart - began.QuadPart);
+  report.probe_ms = frequency.QuadPart > 0 ? ticks * 1000.0 / static_cast<double>(frequency.QuadPart) : 0.0;
+  report.now = now;
+  report.advice = recommend(report.pc, now);
+  return report;
+}
+
+Vendor run(const Path& title_exe, bool series_s) {
+  const Report report =
+      check(title_exe.has_parent_path() ? title_exe.parent_path() : Path("."), current_run(series_s));
+  const Profile& pc = report.pc;
+  const Current& now = report.now;
+  const Advice& advice = report.advice;
+  const double ms = report.probe_ms;
+  for (const std::string& line : block(pc, now, advice)) std::printf("%s\n", line.c_str());
+  std::fflush(stdout);
+  for (const std::string& line : advisor_lines(pc, now, advice)) std::fprintf(stderr, "%s\n", line.c_str());
+  std::fflush(stderr);
+
+  std::string written = "not written (no options.ini above the program's folder)";
+  if (const std::optional<Path> folder = options_folder()) {
+    const Path file = *folder / "recommended-settings.txt";
+    const std::string text = file_text(pc, now, advice);
+    std::ofstream out(file, std::ios::binary | std::ios::trunc);
+    out.write(text.data(), static_cast<std::streamsize>(text.size()));
+    out.flush();
+    written = out ? "written" : "could not be written";
+  }
+  log_text(Level::Info, "larp::run",
+           std::format("system check: {:.1f} ms; recommended graphics_mode {} ({}), {} thing(s) to change, {} note(s); "
+                       "recommended-settings.txt {}",
+                       ms, gfxmode::name(advice.mode),
+                       advice.mode_why.empty() ? "nothing asks for another" : advice.mode_why, advice.items.size(),
+                       advice.notes.size(), written));
+  return pc.confirmed_vendor();
+}
+
+}  // namespace larp::app::syscheck

@@ -1,0 +1,9 @@
+# Applied after series.release, only with -DLARP_NEO_OPEN_EXTRA=ON (cmake/RustPatches.cmake). Never in a
+# release build.
+# Open (not merged) upstream changes that run upstream's reshaped code on the default path even with their
+# switch off: the pager's wake bookkeeping (0202), the rewritten worker loop (0203), the reshaped submit
+# call (0205). The default path of a Neo build is the release's, or a fix merged upstream, until a change
+# is measured here. These three wait in this series for their gate (gate G of the performance plan).
+upstream-open/0202-pager-park-3746.patch
+upstream-open/0203-workers-in-play-cap-3740.patch
+upstream-open/0205-split-late-submissions-3326.patch

@@ -1,0 +1,11 @@
+/build/
+/out/
+/target/
+*.log
+*.pdb
+*.obj
+*.lib
+*.exe
+*.dll
+*.zip
+*.bak

@@ -1,0 +1,1291 @@
+Neo RR: LarpCity 12-14 stability, D3D12 guards, sampler sanitize, staged view retire, streaming & load-pipeline fixes
+
+Purpose: ports LarpCity main fixes after rr/0367 (27febd2..3e8f1ec):
+- #6555 (fad4e5d2, mips.rs): accelerate unsent mip reads from upload memory.
+- #6533 (f9b22d54, list.rs): guard D3D12 self-copies (CopyResource + overlapping CopyTextureRegion on same subresource), zero-flag ClearDepthStencilView, ResolveQueryData 8-byte alignment & overflow bounds, ExecuteIndirect stride/alignment/buffer bounds.
+- #6531 (300595df, descriptor/host.rs + sampler.rs): sanitize sampler descriptors (address modes, comparison func, finite/clamped LODs, border colors) and query D3D12_OPTIONS19 AnisoFilterWithPointMipSupported, preserving rr/0357 secondary bias & LARP_ANISOTROPY floor.
+- #6491 (3384f9f0, descriptor.rs + descriptor/stage.rs + resource.rs): retire staged views on resource release outside VIEWS lock (supersedes Clancy 4434c3f).
+- #6458 (41ad4993, pipeline/make.rs): keep the world's load pipelines by default (scaled 256/512/1024 by commit headroom; LARP_KEEP_WORLD_LOAD=0 to disable).
+- #6584 (252bb4ff, pager.rs): account for uncommitted map blocks in small-page budget checks.
+- #4404 (4321006b, host.rs): lazy HashMap indexing (>=96 textures) and wave-batched ResourceBarriers in MipBatch::record (including GpuUpload).
+Not carried (already superseded in this tree): #6436 (3bc997b1, our VODKA lower.rs already reads raw-view shifts from t253, never packed t252 bits 28..29) and #6457 (3bb6c427, our tree already carries #5698 MipBatch background recorder + make_texture_ahead in rr/0366).
+Roadmap: none (upstream stability and streaming sync, rr-project/PROGRESS.md 2026-12-14).
+Switch: LARP_KEEP_WORLD_LOAD=0 (optional off switch for #6458); others always on.
+Quality: none (stability & streaming smoothness).
+Cache: none (larp-shader untouched).
+Measured: pending (build + test run).
+Source: github.com/larpcity/larp fad4e5d2, f9b22d54, 300595df, 3384f9f0, 41ad4993, 252bb4ff, 4321006b.
+Applies-to: release 06c7b857 after Neo's series.release and rr/0301-0369, in this order.
+diff --git a/crates/larp-gpu/src/descriptor.rs b/crates/larp-gpu/src/descriptor.rs
+index ee8ad83..488c2f6 100644
+--- a/crates/larp-gpu/src/descriptor.rs
++++ b/crates/larp-gpu/src/descriptor.rs
+@@ -1529,6 +1529,7 @@ pub(crate) fn forget(resource: usize) {
+     // Under the views' lock, after the generation is changed: a record read
+     // after a count names no view this release ended at or before it.
+     let mut ended = ENDED.lock().unwrap_or_else(|e| e.into_inner());
++    let mut staged = Vec::new();
+     for i in entries {
+         let (view, generation) = views.list[i as usize].clone();
+         // Entries freed through a view's other resource may hold another
+@@ -1546,8 +1547,15 @@ pub(crate) fn forget(resource: usize) {
+         log_ended(&mut ended, (ENDED_COUNT.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1, i));
+         // Under the lock: a staged view made of the entry after this asks
+         // for its generation and finds the new one.
+-        stage::forgot(i, generation);
++        if stage::forgot(i, generation) {
++            staged.push((i, generation));
++        }
+     }
++    // `take_kept` may hold `e.kept` while locking `VIEWS` in `view_at`, so
++    // entry retirement must happen after dropping `VIEWS`.
++    drop(ended);
++    drop(views);
++    stage::retire_released(&staged);
+ }
+ 
+ /// The view the record words `i` and `generation` name: the one they hold
+diff --git a/crates/larp-gpu/src/descriptor/host.rs b/crates/larp-gpu/src/descriptor/host.rs
+index 3f3b0e8..c83c40d 100644
+--- a/crates/larp-gpu/src/descriptor/host.rs
++++ b/crates/larp-gpu/src/descriptor/host.rs
+@@ -3721,7 +3721,7 @@ pub(super) fn make(view: &View, at: D3D12_CPU_DESCRIPTOR_HANDLE) -> Option<(Kept
+             Some((None, 0))
+         }
+         View::ConsoleSampler(words) => {
+-            let desc = crate::sampler::console(words);
++            let desc = crate::sampler::console(words, crate::sampler::aniso_point_mip(device));
+             // SAFETY: a slot of our sampler heap.
+             unsafe { device.CreateSampler(&desc, at) };
+             Some((None, 0))
+diff --git a/crates/larp-gpu/src/descriptor/stage.rs b/crates/larp-gpu/src/descriptor/stage.rs
+index fd6bc64..50c4765 100644
+--- a/crates/larp-gpu/src/descriptor/stage.rs
++++ b/crates/larp-gpu/src/descriptor/stage.rs
+@@ -2125,17 +2125,69 @@ impl Mine {
+     }
+ }
+ 
++/// Clears entry `e`'s published key if it still answers `generation`.
++fn clear_released_key(e: &Entry, generation: u32) {
++    let key = e.key.load(Acquire);
++    if answers(key, generation) && e.key.compare_exchange(key, 0, AcqRel, Relaxed).is_ok() {
++        moved_now();
++        count(N::Cleared);
++    }
++}
++
+ /// The title released a resource whose views were table entries
+ /// (`super::forget`): entry `i`'s view of `generation` answers no more.
+-/// Called with the view table locked.
+-pub(crate) fn forgot(i: u32, generation: u32) {
++/// Called with the view table locked; returns whether entry `i`'s page
++/// exists so the caller can retire any kept view after dropping `VIEWS`.
++pub(crate) fn forgot(i: u32, generation: u32) -> bool {
+     count(N::Releases);
+-    if let Some(e) = entry_made(i) {
+-        let key = e.key.load(Acquire);
+-        if answers(key, generation) && e.key.compare_exchange(key, 0, AcqRel, Relaxed).is_ok() {
+-            moved_now();
+-            count(N::Cleared);
+-        }
++    let Some(e) = entry_made(i) else {
++        return false;
++    };
++    clear_released_key(e, generation);
++    true
++}
++
++/// Retires table entry `i`'s kept view for `generation` after `VIEWS` has
++/// been dropped. Rechecks `held`'s generation under `e.kept` so a reused
++/// slot of a newer generation is preserved, and clears any key published
++/// between `VIEWS` unlock and `e.kept` acquisition before clearing `e.view`.
++fn forgot_in(
++    table: &Table,
++    ranged: &Mutex<Option<Ranged<u32, u32>>>,
++    i: u32,
++    generation: u32,
++) -> Option<Ended> {
++    let e = table.made(i)?;
++    let mut held = e.kept.lock().unwrap_or_else(|e| e.into_inner());
++    if (held.as_ref()?.key >> 32) as u32 != generation {
++        return None;
++    }
++    clear_released_key(e, generation);
++    e.used.store(0, Relaxed);
++    // Its key cleared, then its place: it answers no more, and ends.
++    e.view.store(std::ptr::null_mut(), Release);
++    let kept = held.take()?;
++    if kept.range.is_some()
++        && let Some(ranged) = ranged.lock().unwrap_or_else(|e| e.into_inner()).as_mut()
++    {
++        ranged.remove(i);
++    }
++    Some(Ended::Kept(kept))
++}
++
++/// Retires any kept views for `(entry, generation)` pairs collected while
++/// `VIEWS` was held, batching them through [`retire_all`] once `VIEWS` has
++/// been dropped.
++pub(crate) fn retire_released(entries: &[(u32, u32)]) {
++    if entries.is_empty() {
++        return;
++    }
++    let retired: Vec<Ended> = entries
++        .iter()
++        .filter_map(|&(i, generation)| forgot_in(&TABLE, &RANGED, i, generation))
++        .collect();
++    if !retired.is_empty() {
++        retire_all(retired);
+     }
+ }
+ 
+diff --git a/crates/larp-gpu/src/host.rs b/crates/larp-gpu/src/host.rs
+index 04eb283..eb86b13 100644
+--- a/crates/larp-gpu/src/host.rs
++++ b/crates/larp-gpu/src/host.rs
+@@ -684,6 +684,7 @@ struct MipBatch {
+     /// thread (`crate::cardzones` keeps a thread's own lists' marks).
+     marked: bool,
+     seen: Vec<MipSeen>,
++    seen_idx: Option<std::collections::HashMap<usize, usize>>,
+     shows: Vec<(u64, std::sync::Arc<crate::texevents::Hosted>)>,
+     buffers: Vec<ID3D12Resource>,
+     /// The ops recorded: what their commands name lives as long as they.
+@@ -723,6 +724,7 @@ impl MipBatch {
+             in_list: 0,
+             marked,
+             seen: Vec::new(),
++            seen_idx: None,
+             shows: Vec::new(),
+             buffers: Vec::new(),
+             ops: Vec::new(),
+@@ -752,16 +754,33 @@ impl MipBatch {
+ 
+     /// The index of `hosted` in the batch's textures, named now if it was
+     /// not. `None`: a texture the host had no memory for (no copy, no
+-    /// state).
++    /// state). Uses a linear scan on small batches (< 96 unique textures) and
++    /// promotes lazily to a HashMap on large streaming bursts (#4404).
+     fn find(&mut self, hosted: &std::sync::Arc<crate::texevents::Hosted>) -> Option<usize> {
+-        if let Some(i) = self.seen.iter().position(|s| std::sync::Arc::ptr_eq(&s.hosted, hosted)) {
++        const SEEN_MAP_THRESHOLD: usize = 96;
++        let key = std::sync::Arc::as_ptr(hosted) as usize;
++        if let Some(map) = self.seen_idx.as_ref() {
++            if let Some(&i) = map.get(&key) {
++                return Some(i);
++            }
++        } else if let Some(i) = self.seen.iter().position(|s| std::sync::Arc::ptr_eq(&s.hosted, hosted)) {
+             return Some(i);
+         }
+         let texture = hosted.texture(crate::texevents::Maker::Drain)?.clone();
+         let found_ready = hosted.ready();
+         let state = if found_ready { hosted.rest() } else { D3D12_RESOURCE_STATE_COPY_DEST };
++        let i = self.seen.len();
+         self.seen.push(MipSeen { hosted: hosted.clone(), texture, state, found_ready });
+-        Some(self.seen.len() - 1)
++        if let Some(map) = self.seen_idx.as_mut() {
++            map.insert(key, i);
++        } else if self.seen.len() >= SEEN_MAP_THRESHOLD {
++            let mut map = std::collections::HashMap::with_capacity(self.seen.len() * 2);
++            for (idx, s) in self.seen.iter().enumerate() {
++                map.insert(std::sync::Arc::as_ptr(&s.hosted) as usize, idx);
++            }
++            self.seen_idx = Some(map);
++        }
++        Some(i)
+     }
+ 
+     fn move_to(&mut self, i: usize, state: D3D12_RESOURCE_STATES, barriers: &mut Vec<D3D12_RESOURCE_BARRIER>) {
+@@ -772,102 +791,40 @@ impl MipBatch {
+         }
+     }
+ 
+-    /// Records `ops` into the list, after what it holds.
++    /// Records `ops` into the list, after what it holds, grouping independent
++    /// transitions into barrier waves (#4404).
+     fn record(&mut self, ops: Vec<crate::mips::Op>) {
+         use crate::mips::Op;
+         let list = self.list.1.clone();
+-        let mut barriers = Vec::new();
+-        let flush = |list: &ID3D12GraphicsCommandList, barriers: &mut Vec<D3D12_RESOURCE_BARRIER>| {
+-            if !barriers.is_empty() {
+-                // SAFETY: the batch's open list, recorded under its lock;
+-                // live textures.
+-                unsafe { list.ResourceBarrier(&std::mem::take(barriers)) };
+-            }
+-        };
+-        for op in &ops {
++        let mut steps: Vec<MipsStep> = Vec::new();
++        let mut step_ops: Vec<usize> = Vec::new();
++        for (op_idx, op) in ops.iter().enumerate() {
+             match op {
+-                Op::Upload { into, buffer, copies } => {
++                Op::Upload { into, buffer, .. } => {
+                     self.buffers.push(buffer.clone());
+                     let Some(i) = self.find(into) else { continue };
+-                    self.move_to(i, D3D12_RESOURCE_STATE_COPY_DEST, &mut barriers);
+-                    flush(&list, &mut barriers);
+-                    for &(subresource, footprint) in copies {
+-                        // SAFETY: as above; the texture and the upload
+-                        // buffer live as long as the batch (`seen`,
+-                        // `buffers`); the footprint lies in the buffer.
+-                        unsafe {
+-                            let to = D3D12_TEXTURE_COPY_LOCATION {
+-                                pResource: std::mem::transmute_copy(&self.seen[i].texture),
+-                                Type: D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX,
+-                                Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 { SubresourceIndex: subresource },
+-                            };
+-                            let from = D3D12_TEXTURE_COPY_LOCATION {
+-                                pResource: std::mem::transmute_copy(buffer),
+-                                Type: D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT,
+-                                Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 { PlacedFootprint: footprint },
+-                            };
+-                            list.CopyTextureRegion(&to, 0, 0, 0, &from, None);
+-                        }
+-                    }
+-                    self.copies += copies.len();
+-                    self.in_list += copies.len();
++                    steps.push(MipsStep::Upload(i));
++                    step_ops.push(op_idx);
+                 }
+-                Op::Copy { from, into, subresources } => {
++                Op::Copy { from, into, .. } => {
+                     let (Some(f), Some(i)) = (self.find(from), self.find(into)) else { continue };
+-                    self.move_to(f, D3D12_RESOURCE_STATE_COPY_SOURCE, &mut barriers);
+-                    self.move_to(i, D3D12_RESOURCE_STATE_COPY_DEST, &mut barriers);
+-                    flush(&list, &mut barriers);
+-                    for &(source, destination) in subresources {
+-                        // SAFETY: as above.
+-                        unsafe {
+-                            let to = D3D12_TEXTURE_COPY_LOCATION {
+-                                pResource: std::mem::transmute_copy(&self.seen[i].texture),
+-                                Type: D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX,
+-                                Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 { SubresourceIndex: destination },
+-                            };
+-                            let from = D3D12_TEXTURE_COPY_LOCATION {
+-                                pResource: std::mem::transmute_copy(&self.seen[f].texture),
+-                                Type: D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX,
+-                                Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 { SubresourceIndex: source },
+-                            };
+-                            list.CopyTextureRegion(&to, 0, 0, 0, &from, None);
++                    if f == i {
++                        static SAID_SELF_COPY: std::sync::atomic::AtomicBool =
++                            std::sync::atomic::AtomicBool::new(false);
++                        if !SAID_SELF_COPY.swap(true, Ordering::Relaxed) {
++                            tracing::error!("MipBatch::record: skipping invalid same-resource Op::Copy (said once)");
+                         }
++                        continue;
+                     }
+-                    self.copies += subresources.len();
+-                    self.in_list += subresources.len();
+-                    crate::submitzones::MIPS_CARD_COPIES.fetch_add(subresources.len() as u64, Ordering::Relaxed);
++                    steps.push(MipsStep::Copy { from: f, into: i });
++                    step_ops.push(op_idx);
+                 }
+-                Op::GpuUpload { into, subresource, prepared } => {
+-                    // Neo RR (VODKA 0.6.0 / LarpCity #5479): detiled by compute into scratch, then
+-                    // copied into the texture; raw upload and scratch held to the finish.
++                Op::GpuUpload { into, prepared, .. } => {
+                     self.buffers.push(prepared.raw.clone());
+                     self.gpu_holds.push((prepared.output.clone(), Box::new(prepared.scratch_hold())));
+                     let Some(i) = self.find(into) else { continue };
+-                    self.move_to(i, D3D12_RESOURCE_STATE_COPY_DEST, &mut barriers);
+-                    flush(&list, &mut barriers);
+-                    // SAFETY: as above; the scratch output and the texture live as long as the batch.
+-                    unsafe {
+-                        crate::detile_gpu::record(&list, prepared);
+-                        let to = D3D12_TEXTURE_COPY_LOCATION {
+-                            pResource: std::mem::transmute_copy(&self.seen[i].texture),
+-                            Type: D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX,
+-                            Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 { SubresourceIndex: *subresource },
+-                        };
+-                        let from = D3D12_TEXTURE_COPY_LOCATION {
+-                            pResource: std::mem::transmute_copy(&prepared.output),
+-                            Type: D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT,
+-                            Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 { PlacedFootprint: prepared.footprint },
+-                        };
+-                        list.CopyTextureRegion(&to, 0, 0, 0, &from, None);
+-                        // The scratch arena can hold another mip later: back to common.
+-                        crate::barriers::legacy(&list, &[transition(
+-                            &prepared.output,
+-                            D3D12_RESOURCE_STATE_COPY_SOURCE,
+-                            D3D12_RESOURCE_STATE_COMMON,
+-                        )]);
+-                    }
+-                    self.copies += 1;
+-                    self.in_list += 1;
++                    steps.push(MipsStep::Upload(i));
++                    step_ops.push(op_idx);
+                 }
+                 Op::Shows { handle, hosted } => {
+                     let _ = self.find(hosted);
+@@ -875,6 +832,97 @@ impl MipBatch {
+                 }
+             }
+         }
++        if !steps.is_empty() {
++            let mut d3d_barriers: Vec<D3D12_RESOURCE_BARRIER> = Vec::new();
++            let mut states: Vec<D3D12_RESOURCE_STATES> = self.seen.iter().map(|s| s.state).collect();
++            let mut copies_added = 0usize;
++            let mut card_copies_added = 0u64;
++            emit_mips_waves(&mut states, &steps, |wave_barriers, wave_step_indices| {
++                if !wave_barriers.is_empty() {
++                    d3d_barriers.clear();
++                    d3d_barriers.extend(
++                        wave_barriers.iter().map(|&(idx, from, to)| transition(&self.seen[idx].texture, from, to)),
++                    );
++                    // SAFETY: the batch's open list, recorded under its lock; live textures.
++                    unsafe { list.ResourceBarrier(&d3d_barriers) };
++                }
++                for &step_i in wave_step_indices {
++                    match (&steps[step_i], &ops[step_ops[step_i]]) {
++                        (&MipsStep::Upload(i), Op::Upload { buffer, copies, .. }) => {
++                            for &(subresource, footprint) in copies {
++                                // SAFETY: as above; the texture and upload buffer live as long as the batch.
++                                unsafe {
++                                    let to = D3D12_TEXTURE_COPY_LOCATION {
++                                        pResource: std::mem::transmute_copy(&self.seen[i].texture),
++                                        Type: D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX,
++                                        Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 { SubresourceIndex: subresource },
++                                    };
++                                    let from = D3D12_TEXTURE_COPY_LOCATION {
++                                        pResource: std::mem::transmute_copy(buffer),
++                                        Type: D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT,
++                                        Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 { PlacedFootprint: footprint },
++                                    };
++                                    list.CopyTextureRegion(&to, 0, 0, 0, &from, None);
++                                }
++                            }
++                            copies_added += copies.len();
++                        }
++                        (&MipsStep::Copy { from: f, into: i }, Op::Copy { subresources, .. }) => {
++                            for &(source, destination) in subresources {
++                                // SAFETY: as above.
++                                unsafe {
++                                    let to = D3D12_TEXTURE_COPY_LOCATION {
++                                        pResource: std::mem::transmute_copy(&self.seen[i].texture),
++                                        Type: D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX,
++                                        Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 { SubresourceIndex: destination },
++                                    };
++                                    let from = D3D12_TEXTURE_COPY_LOCATION {
++                                        pResource: std::mem::transmute_copy(&self.seen[f].texture),
++                                        Type: D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX,
++                                        Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 { SubresourceIndex: source },
++                                    };
++                                    list.CopyTextureRegion(&to, 0, 0, 0, &from, None);
++                                }
++                            }
++                            copies_added += subresources.len();
++                            card_copies_added += subresources.len() as u64;
++                        }
++                        (&MipsStep::Upload(i), Op::GpuUpload { subresource, prepared, .. }) => {
++                            // SAFETY: as above; the scratch output and texture live as long as the batch.
++                            unsafe {
++                                crate::detile_gpu::record(&list, prepared);
++                                let to = D3D12_TEXTURE_COPY_LOCATION {
++                                    pResource: std::mem::transmute_copy(&self.seen[i].texture),
++                                    Type: D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX,
++                                    Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 { SubresourceIndex: *subresource },
++                                };
++                                let from = D3D12_TEXTURE_COPY_LOCATION {
++                                    pResource: std::mem::transmute_copy(&prepared.output),
++                                    Type: D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT,
++                                    Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 { PlacedFootprint: prepared.footprint },
++                                };
++                                list.CopyTextureRegion(&to, 0, 0, 0, &from, None);
++                                crate::barriers::legacy(&list, &[transition(
++                                    &prepared.output,
++                                    D3D12_RESOURCE_STATE_COPY_SOURCE,
++                                    D3D12_RESOURCE_STATE_COMMON,
++                                )]);
++                            }
++                            copies_added += 1;
++                        }
++                        _ => unreachable!(),
++                    }
++                }
++            });
++            for (s, state) in self.seen.iter_mut().zip(states) {
++                s.state = state;
++            }
++            self.copies += copies_added;
++            self.in_list += copies_added;
++            if card_copies_added > 0 {
++                crate::submitzones::MIPS_CARD_COPIES.fetch_add(card_copies_added, Ordering::Relaxed);
++            }
++        }
+         self.ops.extend(ops);
+     }
+ 
+@@ -904,6 +952,101 @@ impl MipBatch {
+     }
+ }
+ 
++/// Copy/upload operation index resolved to indices in [`MipBatch`]'s `seen` table (#4404).
++#[derive(Clone, Copy, PartialEq, Eq, Debug)]
++enum MipsStep {
++    Upload(usize),
++    Copy { from: usize, into: usize },
++}
++
++/// Per-texture wave usage tracker for [`emit_mips_waves`].
++#[derive(Clone, Copy)]
++struct MipsWaveSlot {
++    wave: u32,
++    state: D3D12_RESOURCE_STATES,
++}
++
++impl MipsWaveSlot {
++    fn new(state: D3D12_RESOURCE_STATES) -> Self {
++        Self { wave: 0, state }
++    }
++
++    #[inline]
++    fn conflicts(&self, wave_gen: u32, needed: D3D12_RESOURCE_STATES) -> bool {
++        self.wave == wave_gen && self.state != needed
++    }
++
++    #[inline]
++    fn mark(&mut self, wave_gen: u32, state: D3D12_RESOURCE_STATES) {
++        self.wave = wave_gen;
++        self.state = state;
++    }
++}
++
++/// Wave-batching scheduler for [`MipBatch::record`]: batches disjoint upload/copy
++/// transitions into a single `ResourceBarrier` wave, splitting whenever a texture
++/// changes role (`COPY_DEST <-> COPY_SOURCE`).
++fn emit_mips_waves(
++    states: &mut [D3D12_RESOURCE_STATES],
++    steps: &[MipsStep],
++    mut on_wave: impl FnMut(&[(usize, D3D12_RESOURCE_STATES, D3D12_RESOURCE_STATES)], &[usize]),
++) {
++    if steps.is_empty() {
++        return;
++    }
++    let mut slots: Vec<MipsWaveSlot> = states.iter().copied().map(MipsWaveSlot::new).collect();
++    let mut barriers: Vec<(usize, D3D12_RESOURCE_STATES, D3D12_RESOURCE_STATES)> = Vec::new();
++    let mut wave_steps: Vec<usize> = Vec::new();
++    let mut wave_gen: u32 = 1;
++
++    let move_to = |states: &mut [D3D12_RESOURCE_STATES],
++                   barriers: &mut Vec<(usize, D3D12_RESOURCE_STATES, D3D12_RESOURCE_STATES)>,
++                   i: usize,
++                   to: D3D12_RESOURCE_STATES| {
++        if states[i] != to {
++            barriers.push((i, states[i], to));
++            states[i] = to;
++        }
++    };
++
++    for (step_idx, &step) in steps.iter().enumerate() {
++        match step {
++            MipsStep::Upload(i) => {
++                if slots[i].conflicts(wave_gen, D3D12_RESOURCE_STATE_COPY_DEST) {
++                    on_wave(&barriers, &wave_steps);
++                    barriers.clear();
++                    wave_steps.clear();
++                    wave_gen += 1;
++                }
++                move_to(states, &mut barriers, i, D3D12_RESOURCE_STATE_COPY_DEST);
++                slots[i].mark(wave_gen, D3D12_RESOURCE_STATE_COPY_DEST);
++                wave_steps.push(step_idx);
++            }
++            MipsStep::Copy { from, into } => {
++                if from == into {
++                    continue;
++                }
++                if slots[from].conflicts(wave_gen, D3D12_RESOURCE_STATE_COPY_SOURCE)
++                    || slots[into].conflicts(wave_gen, D3D12_RESOURCE_STATE_COPY_DEST)
++                {
++                    on_wave(&barriers, &wave_steps);
++                    barriers.clear();
++                    wave_steps.clear();
++                    wave_gen += 1;
++                }
++                move_to(states, &mut barriers, from, D3D12_RESOURCE_STATE_COPY_SOURCE);
++                move_to(states, &mut barriers, into, D3D12_RESOURCE_STATE_COPY_DEST);
++                slots[from].mark(wave_gen, D3D12_RESOURCE_STATE_COPY_SOURCE);
++                slots[into].mark(wave_gen, D3D12_RESOURCE_STATE_COPY_DEST);
++                wave_steps.push(step_idx);
++            }
++        }
++    }
++    if !barriers.is_empty() || !wave_steps.is_empty() {
++        on_wave(&barriers, &wave_steps);
++    }
++}
++
+ /// Whether the recorder closes a batch's list holding `in_list` copies: not
+ /// one the submission's thread opened (`marked`: its card times' marks end
+ /// in it).
+diff --git a/crates/larp-gpu/src/list.rs b/crates/larp-gpu/src/list.rs
+index 0d6dada..30b5295 100644
+--- a/crates/larp-gpu/src/list.rs
++++ b/crates/larp-gpu/src/list.rs
+@@ -1419,6 +1419,7 @@ fn unlike(dst: This, src: This) -> bool {
+ 
+ extern "system" fn copy_resource(this: This, dst: This, src: This) {
+     let _zone = larp_tracy::zone_fine!("list: copy resource");
++    use windows::core::Interface;
+     let Some(list) = host_list(this) else {
+         return;
+     };
+@@ -1426,7 +1427,7 @@ extern "system" fn copy_resource(this: This, dst: This, src: This) {
+         crate::resource::host_resource(dst),
+         crate::resource::host_resource(src),
+     ) {
+-        if unlike(dst, src) {
++        if to.as_raw() == from.as_raw() || unlike(dst, src) {
+             return;
+         }
+         // A source the title fills holds what its statements put there
+@@ -1465,6 +1466,43 @@ pub(crate) struct CopyLocation {
+     footprint: crate::resource::PlacedFootprint,
+ }
+ 
++/// Subresource index encoded in `CopyLocation` when `kind == 0`
++/// (`D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX`).
++fn copy_location_subresource(location: &CopyLocation) -> Option<u32> {
++    (location.kind == 0).then_some(location.footprint.offset as u32)
++}
++
++/// Whether copying from `src_subresource` (`source_box`) to `dst_subresource`
++/// at `(x, y, z)` on the same texture must be skipped: full-subresource copies
++/// (`None`), degenerate/empty boxes (`min >= max`), or overlapping regions on
++/// the same subresource.
++fn same_subresource_copy_conflicts(
++    dst_subresource: u32,
++    src_subresource: u32,
++    x: u32,
++    y: u32,
++    z: u32,
++    source_box: Option<[u32; 6]>,
++) -> bool {
++    if dst_subresource != src_subresource {
++        return false;
++    }
++    let Some([left, top, front, right, bottom, back]) = source_box else {
++        return true;
++    };
++    if left >= right || top >= bottom || front >= back {
++        return true;
++    }
++    let overlaps_1d = |src_min: u32, src_max: u32, dst_min: u32| -> bool {
++        let extent = u64::from(src_max - src_min);
++        let dst_max = u64::from(dst_min) + extent;
++        u64::from(src_min) < dst_max && u64::from(dst_min) < u64::from(src_max)
++    };
++    overlaps_1d(left, right, x)
++        && overlaps_1d(top, bottom, y)
++        && overlaps_1d(front, back, z)
++}
++
+ /// Texture to texture on the GPU; buffer to texture through an upload
+ /// buffer filled at submission. Texture to buffer (read back) is not done
+ /// yet.
+@@ -1561,6 +1599,17 @@ extern "system" fn copy_texture_region(
+         let Some(texture) = crate::resource::host_resource(src.resource) else {
+             return;
+         };
++        if to.as_raw() == texture.as_raw()
++            && let (Some(dst_sub), Some(src_sub)) =
++                (copy_location_subresource(&dst), copy_location_subresource(&src))
++        {
++            // SAFETY: `source_box`, when non-null, points to a readable title
++            // `D3D12_BOX` (`[u32; 6]`), as required by `CopyTextureRegion`.
++            let src_box = unsafe { source_box.as_ref() }.copied();
++            if same_subresource_copy_conflicts(dst_sub, src_sub, x, y, z, src_box) {
++                return;
++            }
++        }
+         #[cfg(feature = "diagnostics")]
+         if crate::texture::title_written(texture) {
+             crate::texture::used(src.resource);
+@@ -1595,7 +1644,16 @@ extern "system" fn copy_texture_region(
+             None => list.note_op(text),
+         }
+     }
+-    const _: () = assert!(size_of::<CopyLocation>() == size_of::<D3D12_TEXTURE_COPY_LOCATION>());
++    const _: () = {
++        assert!(size_of::<CopyLocation>() == size_of::<D3D12_TEXTURE_COPY_LOCATION>());
++        assert!(
++            std::mem::offset_of!(CopyLocation, footprint)
++                == std::mem::offset_of!(D3D12_TEXTURE_COPY_LOCATION, Anonymous)
++        );
++        assert!(std::mem::offset_of!(crate::resource::PlacedFootprint, offset) == 0);
++        assert!(size_of::<[u32; 6]>() == size_of::<D3D12_BOX>());
++        assert!(align_of::<[u32; 6]>() == align_of::<D3D12_BOX>());
++    };
+     // SAFETY: an open list; both locations in the host's layout, naming
+     // live resources; the box is the title's (same layout).
+     unsafe {
+@@ -1934,6 +1992,13 @@ extern "system" fn clear_rtv(
+     }
+ }
+ 
++/// Depth (1) and stencil (2) bits accepted by `ClearDepthStencilView`.
++/// Zero means neither plane is cleared and the call is a D3D12-invalid no-op.
++fn dsv_clear_flags(flags: u32) -> Option<i32> {
++    let clear = (flags & 3) as i32;
++    (clear != 0).then_some(clear)
++}
++
+ /// `ClearDepthStencilView(handle, flags, depth, stencil, count, rects)`;
+ /// flags: 1 depth, 2 stencil.
+ extern "system" fn clear_dsv(
+@@ -1947,6 +2012,9 @@ extern "system" fn clear_dsv(
+ ) {
+     let _zone = larp_tracy::zone_fine!("list: clear");
+     use windows::Win32::Graphics::Direct3D12::D3D12_CLEAR_FLAGS;
++    let Some(clear_flags) = dsv_clear_flags(flags) else {
++        return;
++    };
+     let (Some(list), Some(record)) = (host_list(this), crate::descriptor::dsv_record(handle))
+     else {
+         return;
+@@ -1983,7 +2051,7 @@ extern "system" fn clear_dsv(
+     // SAFETY: an open list, a fresh view of a live texture.
+     unsafe {
+         list.list
+-            .ClearDepthStencilView(dsv, D3D12_CLEAR_FLAGS(flags as i32 & 3), depth, stencil, rects)
++            .ClearDepthStencilView(dsv, D3D12_CLEAR_FLAGS(clear_flags), depth, stencil, rects)
+     };
+ }
+ 
+@@ -2093,6 +2161,19 @@ extern "system" fn end_query(this: This, heap: This, kind: u32, index: u32) {
+ /// run on the host GPU; their results are plausible values, not measured
+ /// ones (time spans come out as the submission's length). The title
+ /// resolves none of them.
++/// Checked alignment and bounds test for `ResolveQueryData`:
++/// `AlignedDestinationBufferOffset` must be 8-byte aligned and
++/// `offset + count * elem_bytes <= size`.
++fn resolve_range_fits(offset: u64, count: u64, elem_bytes: u64, size: u64) -> bool {
++    if !offset.is_multiple_of(8) {
++        return false;
++    }
++    count
++        .checked_mul(elem_bytes)
++        .and_then(|total| offset.checked_add(total))
++        .is_some_and(|end| end <= size)
++}
++
+ extern "system" fn resolve_queries(
+     this: This,
+     heap: This,
+@@ -2108,7 +2189,7 @@ extern "system" fn resolve_queries(
+         return;
+     };
+     if let Some((answers, at)) = crate::query::resolved(heap, kind, first, count) {
+-        if offset + at.len() as u64 * 8 > size {
++        if !resolve_range_fits(offset, at.len() as u64, 8, size) {
+             return;
+         }
+         if let Some(list) = host_list(this) {
+@@ -2128,7 +2209,7 @@ extern "system" fn resolve_queries(
+         PIPELINE_STATISTICS => (Written::Value(0), 88),
+         _ => (Written::Value(0), 16),
+     };
+-    if offset + u64::from(count) * bytes > size {
++    if !resolve_range_fits(offset, u64::from(count), bytes, size) {
+         return;
+     }
+     for i in 0..u64::from(count) {
+@@ -2527,6 +2608,34 @@ fn count_draw() {
+ /// through the host's indirect execution (`State::execute_indirect`).
+ /// shortcut: signatures that change root arguments are dropped (logged
+ /// once per signature).
++/// The byte range read by the supported single-argument host signatures.
++/// Padded records are allowed, but each record must contain its argument and
++/// stay 4-byte aligned.
++fn indirect_record_bytes(args: &[[u32; 4]], stride: u32, max: u32) -> Option<u64> {
++    let [[kind, ..]] = args else {
++        return None;
++    };
++    let minimum = match *kind {
++        0 => 16,             // draw
++        1 => 20,             // indexed draw
++        2 | 10 | 105 => 12,  // dispatch, mesh, single-pass dispatch
++        _ => return None,
++    };
++    (max != 0 && stride >= minimum && stride.is_multiple_of(4))
++        .then(|| u64::from(stride) * u64::from(max))
++}
++
++/// Validates an indirect arguments or count buffer offset and byte extent
++/// against the buffer's own size without integer overflow.
++fn indirect_buffer_address(base: u64, width: u64, offset: u64, bytes: u64) -> Option<u64> {
++    if bytes == 0 || !offset.is_multiple_of(4) || offset.checked_add(bytes)? > width {
++        return None;
++    }
++    let address = base.checked_add(offset)?;
++    address.checked_add(bytes)?;
++    Some(address)
++}
++
+ extern "system" fn execute_indirect(
+     this: This,
+     signature: This,
+@@ -2537,12 +2646,19 @@ extern "system" fn execute_indirect(
+     count_offset: u64,
+ ) {
+     let _zone = larp_tracy::zone_fine!("list: ExecuteIndirect");
++    if max == 0 {
++        return;
++    }
+     count_draw();
+     let Some((stride, args)) = crate::signature::layout(signature) else {
+         return;
+     };
+-    let address = crate::resource::buffer_bytes(arguments).map(|(p, _)| p as u64 + offset);
+-    let counter = crate::resource::buffer_bytes(count).map(|(p, _)| p as u64 + count_offset);
++    let address = indirect_record_bytes(args, stride, max).and_then(|bytes| {
++        crate::resource::buffer_bytes(arguments)
++            .and_then(|(p, width)| indirect_buffer_address(p as u64, width, offset, bytes))
++    });
++    let counter = crate::resource::buffer_bytes(count)
++        .and_then(|(p, width)| indirect_buffer_address(p as u64, width, count_offset, 4));
+     let mut ran = false;
+     if let ([[kind, ..]], Some(address)) = (args, address)
+         && (count.is_null() || counter.is_some())
+diff --git a/crates/larp-gpu/src/mips.rs b/crates/larp-gpu/src/mips.rs
+index 3836516..95244de 100644
+--- a/crates/larp-gpu/src/mips.rs
++++ b/crates/larp-gpu/src/mips.rs
+@@ -2969,7 +2969,7 @@ pub fn level_image(handle: u64, level: u32) -> Option<CpuImage> {
+             // SAFETY: the cloned resource keeps the mapping alive even if
+             // the handle is sent or released. The footprints name an
+             // immutable upload cut; the drain can read it concurrently.
+-            let bytes = unsafe { tight(base, &plan.parts, plan.rows, plan.row_bytes) };
++            let bytes = unsafe { tight_upload(base, &plan.parts, plan.rows, plan.row_bytes) };
+             drop(buffer);
+             add(IMAGES_UPLOAD, 1);
+             return Some(plan.image(bytes));
+@@ -3124,6 +3124,76 @@ fn upload_footprints(
+     Ok(())
+ }
+ 
++/// Packs unsent rows directly from the write-combined upload mapping.
++///
++/// # Safety
++/// `base` holds every footprint in `parts`, the rows are immutable for the
++/// duration of the read, and the upload producer's writes are ordered before
++/// this call.
++unsafe fn tight_upload(
++    base: *const u8,
++    parts: &[(u32, D3D12_PLACED_SUBRESOURCE_FOOTPRINT)],
++    rows: u32,
++    row_bytes: u32,
++) -> Vec<u8> {
++    #[cfg(target_arch = "x86_64")]
++    if row_bytes >= 32
++        && std::arch::is_x86_feature_detected!("avx2")
++        && parts.iter().all(|(_, f)| {
++            base.wrapping_add(f.Offset as usize).addr().is_multiple_of(32)
++                && f.Footprint.RowPitch.is_multiple_of(32)
++        })
++    {
++        // SAFETY: AVX2 is available and every row starts on a 32-byte boundary.
++        return unsafe { tight_upload_avx2(base, parts, rows, row_bytes) };
++    }
++    // SAFETY: the caller guarantees every footprint is mapped and immutable.
++    unsafe { tight(base, parts, rows, row_bytes) }
++}
++
++#[cfg(target_arch = "x86_64")]
++#[target_feature(enable = "avx2")]
++unsafe fn tight_upload_avx2(
++    base: *const u8,
++    parts: &[(u32, D3D12_PLACED_SUBRESOURCE_FOOTPRINT)],
++    rows: u32,
++    row_bytes: u32,
++) -> Vec<u8> {
++    use std::arch::x86_64::{_mm_mfence, _mm256_storeu_si256, _mm256_stream_load_si256};
++
++    let (rows, row_bytes) = (rows as usize, row_bytes as usize);
++    let capacity = parts
++        .iter()
++        .map(|(_, f)| f.Footprint.Depth as usize * rows * row_bytes)
++        .sum();
++    let mut out = Vec::with_capacity(capacity);
++
++    // SAFETY: the MIPS lock hand-off orders the producer's writes; MFENCE
++    // drains pending write-combined stores before MOVNTDQA reads them.
++    // Each aligned vector stays within its row; the scalar tail completes it.
++    unsafe {
++        _mm_mfence();
++        for (_, f) in parts {
++            let pitch = f.Footprint.RowPitch as usize;
++            for row in 0..f.Footprint.Depth as usize * rows {
++                let src = base.add(f.Offset as usize + row * pitch);
++                let end = row_bytes - row_bytes % 32;
++                let dst = out.spare_capacity_mut().as_mut_ptr().cast::<u8>();
++                for at in (0..end).step_by(32) {
++                    _mm256_storeu_si256(
++                        dst.add(at).cast(),
++                        _mm256_stream_load_si256(src.add(at).cast()),
++                    );
++                }
++                std::ptr::copy_nonoverlapping(src.add(end), dst.add(end), row_bytes - end);
++                out.set_len(out.len() + row_bytes);
++            }
++        }
++        _mm_mfence();
++    }
++    out
++}
++
+ /// The pieces `parts` (footprints from `base`) as one plain image: per
+ /// piece, per depth slice, `rows` rows of `row_bytes`.
+ ///
+@@ -3143,6 +3213,62 @@ unsafe fn tight(base: *const u8, parts: &[(u32, D3D12_PLACED_SUBRESOURCE_FOOTPRI
+     out
+ }
+ 
++#[cfg(test)]
++mod upload_row_tests {
++    use super::*;
++
++    #[test]
++    fn upload_rows_keep_slice_order_and_exclude_padding() {
++        #[repr(align(32))]
++        struct Mapped([u8; 512]);
++        let mapped = Mapped(std::array::from_fn(|i| (i ^ (i >> 4)) as u8));
++        for (offset, pitch) in [(32, 96), (33, 96), (32, 97)] {
++            let footprint = |at| D3D12_PLACED_SUBRESOURCE_FOOTPRINT {
++                Offset: at as u64,
++                Footprint: D3D12_SUBRESOURCE_FOOTPRINT {
++                    RowPitch: pitch as u32,
++                    Depth: 2,
++                    ..Default::default()
++                },
++                ..Default::default()
++            };
++            let parts = [(5, footprint(256 + offset)), (1, footprint(offset))];
++            for width in [31, 32, 49, 64, 81] {
++                // SAFETY: both footprints hold two rows wholly inside the mapping.
++                let got = unsafe { tight_upload(mapped.0.as_ptr(), &parts, 1, width) };
++                let expected: Vec<_> = [
++                    256 + offset,
++                    256 + offset + pitch,
++                    offset,
++                    offset + pitch,
++                ]
++                .into_iter()
++                .flat_map(|at| {
++                    let at = at as usize;
++                    mapped.0[at..at + width as usize].iter().copied()
++                })
++                .collect();
++                assert_eq!(
++                    got,
++                    expected,
++                    "offset={offset}, pitch={pitch}, width={width}"
++                );
++
++                #[cfg(target_arch = "x86_64")]
++                if offset == 32
++                    && pitch == 96
++                    && width == 81
++                    && std::arch::is_x86_feature_detected!("avx2")
++                {
++                    // SAFETY: the CPU supports AVX2 and the mapped rows are 32-byte aligned.
++                    let avx2 = unsafe { tight_upload_avx2(mapped.0.as_ptr(), &parts, 1, width) };
++                    assert_eq!(avx2, expected);
++                }
++            }
++        }
++    }
++}
++
+ #[cfg(test)]
+ mod upload_image_tests {
+     use super::*;
+diff --git a/crates/larp-gpu/src/pager.rs b/crates/larp-gpu/src/pager.rs
+index 95faf86..87e4941 100644
+--- a/crates/larp-gpu/src/pager.rs
++++ b/crates/larp-gpu/src/pager.rs
+@@ -797,8 +797,9 @@ impl State {
+ 
+     /// `n` slots (1 to 16) in a small page of the class, from an existing
+     /// page if one has them; a new page adds 64 KiB to the title's count,
+-    /// unless it stands at the budget.
+-    fn slots(&mut self, t: &Locked, n: u32, gpu: bool) -> Option<usize> {
++    /// unless it (alongside the map's still-uncommitted `blocks`) stands at
++    /// the budget (#6584).
++    fn slots(&mut self, t: &Locked, n: u32, gpu: bool, blocks: u64) -> Option<usize> {
+         if n <= 15 {
+             let found = (n as usize..=16)
+                 .filter_map(|run| self.runs[usize::from(gpu)][run].first().copied())
+@@ -812,7 +813,10 @@ impl State {
+             }
+         }
+         let asked = u64::from(n) * SLOT as u64;
+-        if !allows_handout(t.used(), asked, PAGE as u64, t.budget(), NATIVE_BUDGET.load(Relaxed)) {
++        let fits = blocks.checked_add(PAGE as u64).is_some_and(|charge| {
++            allows_handout(t.used(), asked, charge, t.budget(), NATIVE_BUDGET.load(Relaxed))
++        });
++        if !fits {
+             refuse(REFUSED_BUDGET, asked);
+             return None;
+         }
+@@ -1218,7 +1222,7 @@ pub unsafe fn alloc_map(map: *mut u8) -> bool {
+         let s = size(i);
+         let gpu = i >= virtuals;
+         let at = if s < BIG {
+-            st.slots(&t, slots_for(s), gpu)
++            st.slots(&t, slots_for(s), gpu, blocks)
+         } else {
+             st.block(round64k(s), if gpu { Kind::Gpu } else { Kind::Cpu })
+         };
+@@ -1939,7 +1943,7 @@ mod tests {
+                 st.unslot(&t, at, 1, "test");
+             }
+             assert_eq!(st.small[&0].used & 1, 1, "the sibling slot stays live");
+-            assert_eq!(st.slots(&t, 1, false), Some(at));
++            assert_eq!(st.slots(&t, 1, false, 0), Some(at));
+             assert_eq!(piece.with_source(at, 48, || Some(())), None);
+             assert_eq!(st.counted, PAGE as u64);
+         }
+diff --git a/crates/larp-gpu/src/pipeline/make.rs b/crates/larp-gpu/src/pipeline/make.rs
+index 6e2e46b..6c0467f 100644
+--- a/crates/larp-gpu/src/pipeline/make.rs
++++ b/crates/larp-gpu/src/pipeline/make.rs
+@@ -1808,40 +1808,75 @@ pub(crate) fn created(p: Pending) -> Arc<Pending> {
+ /// world's load ([`Pending::world`]).
+ static WORLD_LOAD_KEPT: AtomicU64 = AtomicU64::new(0);
+ 
+-/// The most creations the world's load marks to keep: the world's first
+-/// second made 139 at their draws in one run, so this covers the entry burst
+-/// while bounding what an 8-12 GB card or a 16-32 GB PC holds extra.
+-const WORLD_LOAD_MAX: u64 = 256;
++/// The fewest creations the world's load marks to keep, and the most when
++/// the Windows commit headroom is under every one of [`WORLD_LOAD_TIERS`] or
++/// unknown: the world's first second made 139 at their draws in one run, so
++/// this covers the entry burst while bounding what an 8-12 GB card or a
++/// 16-32 GB PC holds extra.
++const WORLD_LOAD_FLOOR: usize = 256;
++
++/// The larger caps, the highest first: from this much Windows commit
++/// headroom (bytes), at most this many creations.
++const WORLD_LOAD_TIERS: [(u64, usize); 2] = [(16 << 30, 1024), (8 << 30, 512)];
++
++/// The most creations the world's load marks to keep, for the Windows commit
++/// headroom when the menu's hold ended: the cap of the first of
++/// [`WORLD_LOAD_TIERS`] it reaches, else (or unread) [`WORLD_LOAD_FLOOR`].
++fn world_load_cap(headroom_bytes: Option<u64>) -> usize {
++    headroom_bytes
++        .and_then(|headroom| WORLD_LOAD_TIERS.iter().find(|(from, _)| headroom >= *from))
++        .map_or(WORLD_LOAD_FLOOR, |(_, cap)| *cap)
++}
++
++/// [`world_load_cap`] as read when the hold ended ([`note_hold_ended`]); the
++/// floor until then, so a creation that sees the window open before it sees
++/// this store is bounded by the floor.
++static WORLD_LOAD_CAP: AtomicUsize = AtomicUsize::new(WORLD_LOAD_FLOOR);
+ 
+ /// Creations the world's load has marked ([`world_load_admits`]).
+ static WORLD_LOAD_MARKED: AtomicU64 = AtomicU64::new(0);
+ 
+ /// Whether one more creation in the world's load may be marked to keep: not
+-/// past [`WORLD_LOAD_MAX`], and not once Windows commit headroom is low (the
++/// past [`WORLD_LOAD_CAP`], and not once Windows commit headroom is low (the
+ /// same 4 GiB floor that pauses drawn-pipeline retention).
+ fn world_load_admits(p: &Pending) -> bool {
+     if p.world.load(Ordering::Relaxed) {
+         return true;
+     }
++    let cap = WORLD_LOAD_CAP.load(Ordering::Relaxed);
+     let marked = WORLD_LOAD_MARKED.load(Ordering::Relaxed);
+     if marked.is_multiple_of(DRAWN_COMMIT_CHECK_STRIDE) {
+         refresh_drawn_commit_guard();
+     }
+-    if !world_load_may_mark(marked, DRAWN_COMMIT_LOW.load(Ordering::Relaxed)) {
++    if !world_load_may_mark(marked, cap, DRAWN_COMMIT_LOW.load(Ordering::Relaxed)) {
+         return false;
+     }
+-    WORLD_LOAD_MARKED.fetch_add(1, Ordering::Relaxed) < WORLD_LOAD_MAX
++    take_world_load_place(&WORLD_LOAD_MARKED, cap)
++}
++
++/// Counts one more creation in `marked` if that leaves it within `cap`,
++/// and says whether it did.
++fn take_world_load_place(marked: &AtomicU64, cap: usize) -> bool {
++    marked
++        .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| under_world_load_cap(n, cap).then_some(n + 1))
++        .is_ok()
+ }
+ 
+-/// [`world_load_admits`] for `marked` creations so far and the commit guard.
+-fn world_load_may_mark(marked: u64, commit_low: bool) -> bool {
+-    kept_under_commit_guard(marked < WORLD_LOAD_MAX, commit_low)
++/// [`world_load_admits`] for `marked` creations so far, the cap and the
++/// commit guard.
++fn world_load_may_mark(marked: u64, cap: usize, commit_low: bool) -> bool {
++    kept_under_commit_guard(under_world_load_cap(marked, cap), commit_low)
++}
++
++/// Whether `marked` creations so far leave room for one more under `cap`.
++fn under_world_load_cap(marked: u64, cap: usize) -> bool {
++    usize::try_from(marked).is_ok_and(|marked| marked < cap)
+ }
+ 
+ /// Whether `LARP_KEEP_WORLD_LOAD` keeps the pipelines made for the world's
+-/// load: opt-in, only when it is `1`.
++/// load: on unless explicitly set to an off word (`0`, `off`, `false`, `no`).
+ fn parse_keep_world_load(value: Option<&str>) -> bool {
+-    value.is_some_and(|v| v.trim() == "1")
++    !value.is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "0" | "off" | "false" | "no"))
+ }
+ 
+ fn keep_world_load() -> bool {
+@@ -1866,6 +1901,8 @@ const WORLD_LOAD_WINDOW_MS: u64 = 600_000;
+ fn note_hold_ended() {
+     ahead::hold_ended();
+     if keep_world_load() {
++        let cap = world_load_cap(SystemCommit::sample().map(|c| c.headroom()));
++        WORLD_LOAD_CAP.store(cap, Ordering::Relaxed);
+         HOLD_ENDED_MS.store(crate::host::now_ms().max(1), Ordering::Relaxed);
+     }
+ }
+@@ -2050,7 +2087,8 @@ pub fn wait_until_all_made() {
+         tracing::info!(
+             world_load_kept = WORLD_LOAD_KEPT.load(Ordering::Relaxed),
+             world_load_marked = WORLD_LOAD_MARKED.load(Ordering::Relaxed),
+-            "pipelines (LARP_KEEP_WORLD_LOAD): the world's load is over"
++            world_load_cap = WORLD_LOAD_CAP.load(Ordering::Relaxed),
++            "pipelines: the world's load is over, no more of its pipelines are marked to keep (LARP_KEEP_WORLD_LOAD=0 to disable)"
+         );
+     }
+ }
+@@ -3079,10 +3117,13 @@ mod tests {
+ 
+     #[test]
+     fn the_world_load_marks_at_most_its_cap_and_none_when_commit_is_low() {
+-        assert!(world_load_may_mark(0, false));
+-        assert!(world_load_may_mark(WORLD_LOAD_MAX - 1, false));
+-        assert!(!world_load_may_mark(WORLD_LOAD_MAX, false));
+-        assert!(!world_load_may_mark(0, true));
++        for cap in [256usize, 512, 1024] {
++            let last = u64::try_from(cap).unwrap() - 1;
++            assert!(world_load_may_mark(0, cap, false));
++            assert!(world_load_may_mark(last, cap, false));
++            assert!(!world_load_may_mark(last + 1, cap, false));
++            assert!(!world_load_may_mark(0, cap, true));
++        }
+     }
+ 
+     #[test]
+@@ -3111,14 +3152,13 @@ mod tests {
+     }
+ 
+     #[test]
+-    fn keep_world_load_is_off_unless_one() {
+-        assert!(!parse_keep_world_load(None));
++    fn keep_world_load_is_on_unless_zero() {
++        assert!(parse_keep_world_load(None));
+         assert!(parse_keep_world_load(Some("1")));
+-        assert!(parse_keep_world_load(Some(" 1 ")));
+-        assert!(!parse_keep_world_load(Some("")));
+-        assert!(!parse_keep_world_load(Some("junk")));
++        assert!(parse_keep_world_load(Some("")));
+         assert!(!parse_keep_world_load(Some("0")));
+-        assert!(!parse_keep_world_load(Some(" 0 ")));
++        assert!(!parse_keep_world_load(Some("off")));
++        assert!(!parse_keep_world_load(Some("false")));
+     }
+ 
+     #[test]
+diff --git a/crates/larp-gpu/src/resource.rs b/crates/larp-gpu/src/resource.rs
+index 759d0fd..7fb1071 100644
+--- a/crates/larp-gpu/src/resource.rs
++++ b/crates/larp-gpu/src/resource.rs
+@@ -2767,6 +2767,9 @@ impl Drop for Resource {
+                 }
+             }
+         }
++        // Retire staged views before taking the host copy: kept views hold a
++        // host resource clone that must drop first.
++        crate::descriptor::forget(std::ptr::from_ref::<Resource>(self) as usize);
+         let made = self
+             .host
+             .made
+@@ -2788,8 +2791,7 @@ impl Drop for Resource {
+                 tracing::debug!(
+                     n,
+                     desc = ?self.desc,
+-                    "a title texture was released while a list not yet reset, or a staged view not yet let go, \
+-                     holds its host copy"
++                    "a title texture was released while a list not yet reset holds its host copy"
+                 );
+             }
+         }
+@@ -2805,7 +2807,6 @@ impl Drop for Resource {
+             crate::poolheap::gone(std::ptr::from_ref::<Resource>(self) as usize, at as usize);
+         }
+         crate::texture::forget(std::ptr::from_ref::<Resource>(self) as usize);
+-        crate::descriptor::forget(std::ptr::from_ref::<Resource>(self) as usize);
+         crate::copyback::buffers::forget(std::ptr::from_ref::<Resource>(self) as usize);
+         if self.desc.dimension == BUFFER {
+             crate::shadow::unregister(
+diff --git a/crates/larp-gpu/src/sampler.rs b/crates/larp-gpu/src/sampler.rs
+index d14b287..7dc3550 100644
+--- a/crates/larp-gpu/src/sampler.rs
++++ b/crates/larp-gpu/src/sampler.rs
+@@ -29,7 +29,11 @@ struct Fields {
+ }
+ 
+ impl Fields {
+-    fn host(&self) -> D3D12_SAMPLER_DESC {
++    /// Converts console sampler fields into a sanitized D3D12 descriptor.
++    ///
++    /// `aniso_point_mip`: whether the host supports anisotropic filtering
++    /// with point mips ([`aniso_point_mip`]).
++    fn host(&self, aniso_point_mip: bool) -> D3D12_SAMPLER_DESC {
+         let linear = |f: u32| u32::from(f == 1 || f == 3);
+         let aniso = self.mag >= 2 || self.min >= 2;
+         // The console compares when the instruction says so, with the
+@@ -45,39 +49,120 @@ impl Fields {
+             _ => u32::from(compares),
+         };
+         let filter = if aniso {
+-            0x55
++            // Anisotropic with point mips where the host supports it
++            // (`D3D12_OPTIONS19::AnisoFilterWithPointMipSupported`); else
++            // with linear mips (`0x55`), the nearest legal filter.
++            0x54 | u32::from(self.mip == 2 || !aniso_point_mip)
+         } else {
+             linear(self.min) << 4 | linear(self.mag) << 2 | u32::from(self.mip == 2)
+         };
++        let min_lod = finite_lod(self.min_lod, 0.0);
++        // Without a mip filter the console clamps sampling to `min_lod`.
++        let max_lod = if self.mip == 0 {
++            min_lod
++        } else {
++            finite_lod(self.max_lod, min_lod).max(min_lod)
++        };
+         D3D12_SAMPLER_DESC {
+             Filter: D3D12_FILTER((reduction << 7 | filter) as i32),
+-            AddressU: D3D12_TEXTURE_ADDRESS_MODE(self.address[0] as i32),
+-            AddressV: D3D12_TEXTURE_ADDRESS_MODE(self.address[1] as i32),
+-            AddressW: D3D12_TEXTURE_ADDRESS_MODE(self.address[2] as i32),
+-            MipLODBias: self.bias,
++            AddressU: address_mode(self.address[0]),
++            AddressV: address_mode(self.address[1]),
++            AddressW: address_mode(self.address[2]),
++            MipLODBias: if self.bias.is_nan() {
++                0.0
++            } else {
++                self.bias
++                    .clamp(D3D12_MIP_LOD_BIAS_MIN, D3D12_MIP_LOD_BIAS_MAX)
++            },
+             MaxAnisotropy: if aniso {
+                 raised(self.anisotropy, true, anisotropy_floor()).clamp(1, 16)
+             } else {
+                 1
+             },
+-            ComparisonFunc: D3D12_COMPARISON_FUNC(self.compare.max(1) as i32),
+-            BorderColor: self.border,
+-            MinLOD: self.min_lod,
+-            // Without a mip filter the console samples mip 0 only.
+-            MaxLOD: if self.mip == 0 {
+-                self.min_lod
++            ComparisonFunc: if reduction == 1 {
++                comparison_func(self.compare)
+             } else {
+-                self.max_lod
++                D3D12_COMPARISON_FUNC_NEVER
+             },
++            BorderColor: self.border.map(border_component),
++            MinLOD: min_lod,
++            MaxLOD: max_lod,
+         }
+     }
+ }
+ 
++/// Queries `device` directly for `D3D12_OPTIONS19::AnisoFilterWithPointMipSupported`.
++/// Older runtimes may reject `D3D12_FEATURE_D3D12_OPTIONS19`, which means no.
++fn query_aniso_point_mip(device: &ID3D12Device) -> bool {
++    let mut options = D3D12_FEATURE_DATA_D3D12_OPTIONS19::default();
++    // SAFETY: `device` is a live shared `ID3D12Device` COM reference upheld by
++    // the caller, `options` is an initialized stack-local
++    // `D3D12_FEATURE_DATA_D3D12_OPTIONS19` exclusively owned here, and the
++    // `D3D12_FEATURE_D3D12_OPTIONS19` query matches its exact type and byte
++    // size. Older runtimes may fail the query, which maps to unsupported.
++    unsafe {
++        device.CheckFeatureSupport(
++            D3D12_FEATURE_D3D12_OPTIONS19,
++            (&raw mut options).cast(),
++            size_of_val(&options) as u32,
++        )
++    }
++    .is_ok()
++        && options.AnisoFilterWithPointMipSupported.as_bool()
++}
++
++/// Whether `device` filters anisotropically with point mips
++/// (`D3D12_OPTIONS19`, optional): queried once for the host device. Older
++/// runtimes do not know the query, which means no.
++pub(crate) fn aniso_point_mip(device: &ID3D12Device) -> bool {
++    static SUPPORTED: OnceLock<bool> = OnceLock::new();
++    *SUPPORTED.get_or_init(|| query_aniso_point_mip(device))
++}
++
++/// Maps a console address mode (`1..=5`) to host D3D12, falling back to `CLAMP`.
++fn address_mode(mode: u32) -> D3D12_TEXTURE_ADDRESS_MODE {
++    match mode {
++        1..=5 => D3D12_TEXTURE_ADDRESS_MODE(mode as i32),
++        _ => D3D12_TEXTURE_ADDRESS_MODE_CLAMP,
++    }
++}
++
++/// Maps a console comparison function (`1..=8`) to host D3D12, falling back to `NEVER`.
++fn comparison_func(func: u32) -> D3D12_COMPARISON_FUNC {
++    match func {
++        1..=8 => D3D12_COMPARISON_FUNC(func as i32),
++        _ => D3D12_COMPARISON_FUNC_NEVER,
++    }
++}
++
++/// Sanitizes an LOD bound for D3D12, substituting `fallback` for `NaN` and clamping infinities.
++fn finite_lod(value: f32, fallback: f32) -> f32 {
++    if value.is_nan() {
++        fallback
++    } else {
++        value.clamp(-D3D12_FLOAT32_MAX, D3D12_FLOAT32_MAX)
++    }
++}
++
++/// Sanitizes a border color component for D3D12, replacing `NaN` with `0.0` and clamping to `[0.0, 1.0]`.
++fn border_component(value: f32) -> f32 {
++    if value.is_nan() {
++        0.0
++    } else {
++        value.clamp(
++            D3D12_MIN_BORDER_COLOR_COMPONENT,
++            D3D12_MAX_BORDER_COLOR_COMPONENT,
++        )
++    }
++}
++
+ /// The console's sampler description (27 words): flags, magnification,
+ /// minification, mip and depth filters, filter mode, three address modes,
+ /// minimum and maximum LOD, LOD bias, secondary bias, anisotropy, its bias
+ /// and threshold, comparison, border color, then tuning words.
+-pub(crate) fn console(words: &[u32; 27]) -> D3D12_SAMPLER_DESC {
++///
++/// `aniso_point_mip`: as [`aniso_point_mip`] reports.
++pub(crate) fn console(words: &[u32; 27], aniso_point_mip: bool) -> D3D12_SAMPLER_DESC {
+     let f = |i: usize| f32::from_bits(words[i]);
+     Fields {
+         mag: words[1],
+@@ -92,7 +177,7 @@ pub(crate) fn console(words: &[u32; 27]) -> D3D12_SAMPLER_DESC {
+         compare: words[16],
+         border: [f(17), f(18), f(19), f(20)],
+     }
+-    .host()
++    .host(aniso_point_mip)
+ }
+ 
+ /// The Neo RR project (rr/0357, from larp-amd amd-4.7 `sampler.rs`): the title's level bias as the host takes

@@ -1,0 +1,921 @@
+Neo RR: the new overlay, stage 1: compact line, warning chip, toasts, upscaler badge
+
+Purpose: The overlay of the design "Neo RR overlay and menu" (claude.ai design canvas, rr-project/PROGRESS.md 2026-12-12), first stage. F9's small size becomes the compact line: a dark rounded box (painted, translucent) with the frame rate (and the rate shown under frame generation), a trend line of the last 60 frames' times, the frame time and the 1 % low, and a badge for what upscales ("DLSS RR · F" in teal, "DLSS · M") with its quality ("Balanced"); under it a chip only while the card's memory is 85 % of its budget or more. New: toasts in the bottom right corner (overlay Place::Toast), painted by a thread of their own only when they change: Ray Reconstruction switched in the F10 menu, Ray Reconstruction falling back to Super Resolution and coming back (rr/0320), and "Preparing shaders" with a bar while 50 or more pipelines stay queued for 2 s. dlss.rs tells overlay::upscaling what it evaluated (Ray Reconstruction, preset, perf-quality) for the badge. The canvas gains rounded boxes, outlines, smoothed lines, measuring and Segoe UI at every weight.
+Roadmap: none (the Neo RR project, larp-neo-rr/rr-project/PROGRESS.md).
+Switch: F9 as before (small = the compact line); LARP_NEO_TOASTS=0 turns the toasts off.
+Quality: unchanged (overlay only).
+Cache: none (no shader change).
+Measured: pending (layout checked from pictures drawn with a stand-in font).
+Applies-to: release 06c7b857 after Neo's series.release and rr/0301-0342, in this order.
+
+diff --git a/crates/larp-gpu/src/dlss.rs b/crates/larp-gpu/src/dlss.rs
+index 4b9c994..ab6476b 100755
+--- a/crates/larp-gpu/src/dlss.rs
++++ b/crates/larp-gpu/src/dlss.rs
+@@ -1109,6 +1109,9 @@ struct Feature {
+     auto_exposure: bool,
+     /// Ray Reconstruction (the Neo RR project), not Super Resolution.
+     rr: bool,
++    /// Its preset (1 = A) and NGX's perf-quality, for the overlay's badge (patches/rust/rr/0343).
++    preset: u32,
++    quality: i32,
+ }
+ 
+ /// Only the dispatch following a successful evaluation can reproject from
+@@ -1566,6 +1569,8 @@ fn make_feature(
+         output,
+         auto_exposure,
+         rr,
++        preset,
++        quality,
+     })
+ }
+ 
+@@ -1818,6 +1823,7 @@ pub extern "system" fn dispatch(context: *mut *mut c_void, desc: *const u8) -> u
+                 }
+             }
+             let reset = feature.history.needs_reset(dispatch, reset);
++            crate::overlay::upscaling::evaluated(feature.rr, feature.preset, feature.quality);
+             // The Neo RR project: Ray Reconstruction's guides and camera (larp-rr's inputs). The matrices
+             // live on this stack through the evaluation below, which reads them.
+             let matrices = guides.map(|g| (g.world_to_view, g.view_to_clip));
+diff --git a/crates/larp-gpu/src/overlay.rs b/crates/larp-gpu/src/overlay.rs
+index 98a15af..825d3d1 100755
+--- a/crates/larp-gpu/src/overlay.rs
++++ b/crates/larp-gpu/src/overlay.rs
+@@ -18,6 +18,8 @@ mod font;
+ pub mod perf;
+ mod painted;
+ pub mod panels;
++pub(crate) mod upscaling;
++pub(crate) use painted::toasts;
+ 
+ use std::sync::Mutex;
+ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+@@ -150,9 +152,11 @@ enum Place {
+     Middle = 0,
+     Corner = 1,
+     Top = 2,
++    /// The Neo overlay's toasts, in the bottom right corner (patches/rust/rr/0343).
++    Toast = 3,
+ }
+ 
+-const PLACES: [Place; 3] = [Place::Middle, Place::Corner, Place::Top];
++const PLACES: [Place; 4] = [Place::Middle, Place::Corner, Place::Top, Place::Toast];
+ 
+ /// A place's panel: whether it shows, and the panel with its number (one
+ /// more at each show, over all places).
+@@ -173,7 +177,7 @@ enum Content {
+     Painted(Painter),
+ }
+ 
+-static SLOTS: [Slot; 3] = [const { Slot { shown: AtomicBool::new(false), panel: Mutex::new(None) } }; 3];
++static SLOTS: [Slot; 4] = [const { Slot { shown: AtomicBool::new(false), panel: Mutex::new(None) } }; 4];
+ /// Whether any panel shows: the one thing the present reads while none does.
+ static SHOWN: AtomicBool = AtomicBool::new(false);
+ /// Held while a place's flag and [`SHOWN`] change together, so that one
+@@ -233,6 +237,17 @@ pub(crate) fn hide_corner() {
+     take_away(Place::Corner);
+ }
+ 
++/// Shows the toasts' picture (`painter`) in the bottom right corner from the next present on
++/// (patches/rust/rr/0343).
++pub(crate) fn show_toasts(painter: Painter) {
++    put_content(Place::Toast, Content::Painted(painter));
++}
++
++/// Shows no toasts from the next present on.
++pub(crate) fn hide_toasts() {
++    take_away(Place::Toast);
++}
++
+ /// Shows `panel` in the middle of the top from the next present on, in
+ /// place of the one shown there.
+ pub(crate) fn show_at_top(panel: Panel) {
+@@ -945,7 +960,7 @@ mod copy {
+         ((dpi as f32 / 96.0 * AT_96_DPI * stretch * 8.0).round() / 8.0).clamp(0.5, 4.0)
+     }
+ 
+-    static DRAWN: [Mutex<Option<Drawn>>; 3] = [const { Mutex::new(None) }; 3];
++    static DRAWN: [Mutex<Option<Drawn>>; 4] = [const { Mutex::new(None) }; 4];
+ 
+     fn texel(format: DXGI_FORMAT) -> Option<Texel> {
+         Some(match format {
+@@ -1006,7 +1021,7 @@ mod copy {
+                     (s > 0).then_some(())?;
+                     (raster(panel, Look::menu(s)), 0)
+                 }
+-                Place::Corner | Place::Top => {
++                Place::Corner | Place::Top | Place::Toast => {
+                     let look = Look::corner(corner_scale(height));
+                     let (w, h) = size(panel, &look);
+                     (look.px(w + 2 * CORNER_INSET) <= width && look.px(h + 2 * CORNER_INSET) <= height).then_some(())?;
+@@ -1071,6 +1086,7 @@ mod copy {
+             Place::Middle => ((width - f.Width) / 2, (height - f.Height) / 2),
+             Place::Corner => super::panels::place((f.Width, f.Height), (width, height), inset),
+             Place::Top => ((width - f.Width) / 2, inset),
++            Place::Toast => toast_at((f.Width, f.Height), (width, height)),
+         };
+         let from = D3D12_TEXTURE_COPY_LOCATION {
+             // SAFETY: a borrowed pointer the location never releases.
+@@ -1092,6 +1108,14 @@ mod copy {
+     }
+ 
+     /// The painted picture in `d`, blended over the middle of the output.
++    /// Where the toasts' picture `(w, h)` goes in an output `(width, height)`: the bottom right
++    /// corner, a little above the bottom (the title's own prompts sit at the very bottom).
++    fn toast_at((w, h): (u32, u32), (width, height): (u32, u32)) -> (u32, u32) {
++        let side = (14 * height).div_ceil(941);
++        let bottom = (36 * height).div_ceil(941);
++        (width.saturating_sub(w + side), height.saturating_sub(h + bottom))
++    }
++
+     fn blended(
+         host: &crate::host::Host,
+         list: &ID3D12GraphicsCommandList,
+@@ -1109,6 +1133,7 @@ mod copy {
+         }
+         let at = match place {
+             Place::Corner => super::panels::place((f.Width, f.Height), (width, height), (14 * height).div_ceil(941)),
++            Place::Toast => toast_at((f.Width, f.Height), (width, height)),
+             _ => ((width - f.Width) / 2, (height - f.Height) / 2),
+         };
+         super::blend::draw(host, list, back, format, (width, height), buffer, f.RowPitch, at, (f.Width, f.Height))
+diff --git a/crates/larp-gpu/src/overlay/painted.rs b/crates/larp-gpu/src/overlay/painted.rs
+index 8f92816..31750b2 100755
+--- a/crates/larp-gpu/src/overlay/painted.rs
++++ b/crates/larp-gpu/src/overlay/painted.rs
+@@ -6,6 +6,7 @@
+ mod canvas;
+ mod paint;
+ mod small;
++pub(crate) mod toasts;
+ 
+ use std::collections::VecDeque;
+ use std::sync::atomic::{AtomicU64, Ordering};
+@@ -120,6 +121,12 @@ impl Recorder {
+                 title
+             },
+             counted: lows.is_some(),
++            spark: {
++                let n = self.minute.len();
++                self.minute.iter().skip(n.saturating_sub(60)).map(|f| f.1).collect()
++            },
++            badge: super::upscaling::badge(),
++            vram: crate::host::host().and_then(|h| h.video_memory_groups()).map(|g| (g[0][1], g[0][0])),
+ 
+             height,
+         }
+@@ -154,8 +161,8 @@ fn paint_loop(from: Receiver<Snapshot>) {
+         if RECORDER.lock().unwrap_or_else(|e| e.into_inner()).is_none() {
+             continue;
+         }
+-        let mut canvas = small::paint(&s, s.height);
+-        shade(&mut canvas.px, canvas.w, |_| 0.9 * super::panels::opacity());
++        // (The Neo overlay draws its own rounded box: no shade behind it, patches/rust/rr/0343.)
++        let canvas = small::paint(&s, s.height);
+         let strip = Arc::new((canvas.w, canvas.h, straight(&canvas.px)));
+         // Under the record's lock, which a change of size takes: a picture made as the panel is
+         // hidden is not shown after.
+@@ -168,6 +175,7 @@ fn paint_loop(from: Receiver<Snapshot>) {
+ 
+ /// The background's colour gradient under a premultiplied picture `w` wide, `strength(row)` (0 to
+ /// 1) at each row.
++#[allow(dead_code)]
+ fn shade(px: &mut [u8], w: u32, strength: impl Fn(usize) -> f32) {
+     // The colour chosen in the menu, at the picture's corners (top left, top right, bottom left,
+     // bottom right).
+@@ -271,11 +279,11 @@ mod tests {
+                 screen_fps: 120.0,
+                 counted: true,
+                 height: h,
++                spark: (0..60).map(|i| 16.0 + (i % 7) as f32).collect(),
++                badge: Some(("DLSS RR \u{b7} F".into(), "Balanced".into(), true)),
++                vram: Some((9_600_000_000, 10_900_000_000)),
+             };
+-            let mut canvas = small::paint(&s, h);
+-            shade(&mut canvas.px, canvas.w, |_| {
+-                0.9 * super::super::panels::opacity()
+-            });
++            let canvas = small::paint(&s, h);
+             let shown = straight(&canvas.px);
+             let mut px = vec![[70u8, 80, 90]; (w * h) as usize];
+             let (x0, y0) =
+diff --git a/crates/larp-gpu/src/overlay/painted/canvas.rs b/crates/larp-gpu/src/overlay/painted/canvas.rs
+index f7be8a1..ee813ab 100755
+--- a/crates/larp-gpu/src/overlay/painted/canvas.rs
++++ b/crates/larp-gpu/src/overlay/painted/canvas.rs
+@@ -27,6 +27,8 @@ pub(crate) enum Face {
+     #[default]
+     Plain,
+     Names,
++    /// Segoe UI at every weight (the Neo overlay's labels, patches/rust/rr/0343).
++    Ui,
+ }
+ 
+ impl Face {
+@@ -35,6 +37,7 @@ impl Face {
+         match self {
+             Face::Plain => "Verdana",
+             Face::Names => "Bahnschrift SemiBold Condensed",
++            Face::Ui => "Segoe UI",
+         }
+     }
+ }
+@@ -86,7 +89,7 @@ impl Canvas {
+         text: &str,
+     ) -> f32 {
+         // (Bahnschrift's condensed figures look smaller than Verdana's labels at one size.)
+-        let size = if weight >= 600 && size <= 18.0 * self.k {
++        let size = if weight >= 600 && self.face != Face::Ui && size <= 18.0 * self.k {
+             size * FIGURES
+         } else {
+             size
+@@ -95,7 +98,7 @@ impl Canvas {
+             let mut g = g.borrow_mut();
+             let g = g.get_or_insert_with(Gdi::new);
+             // (As the settings menu: figures and headings in Bahnschrift, the rest in Verdana.)
+-            g.choose(if weight >= 600 {
++            g.choose(if weight >= 600 && self.face != Face::Ui {
+                 Face::Names
+             } else {
+                 self.face
+@@ -110,7 +113,7 @@ impl Canvas {
+         }
+         .round() as i32;
+         // (Bahnschrift's letters sit higher in their cell: the same middle as Segoe UI's.)
+-        let lower = if narrow_here(if weight >= 600 {
++        let lower = if narrow_here(if weight >= 600 && self.face != Face::Ui {
+             Face::Names
+         } else {
+             self.face
+@@ -147,11 +150,117 @@ impl Canvas {
+         }
+         w as f32
+     }
++
++    /// The width [`Canvas::text`] gives `text` in the face it would choose (nothing is drawn).
++    pub fn measure(&mut self, size: f32, weight: i32, text: &str) -> f32 {
++        let size = if weight >= 600 && self.face != Face::Ui && size <= 18.0 * self.k {
++            size * FIGURES
++        } else {
++            size
++        };
++        let face = if weight >= 600 && self.face != Face::Ui { Face::Names } else { self.face };
++        GDI.with(|g| {
++            let mut g = g.borrow_mut();
++            let g = g.get_or_insert_with(Gdi::new);
++            g.choose(face);
++            g.cached(size, weight, text).map_or(0.0, |found| found.0 as f32)
++        })
++    }
++
++    /// The coverage of the pixel at (`px`, `py`) by a shape whose signed distance there is `d`.
++    fn cover(d: f32) -> f32 {
++        (0.5 - d).clamp(0.0, 1.0)
++    }
++
++    /// The signed distance from the point (`cx`, `cy`) to the rounded box at `x`, `y` of `w` x `h`
++    /// with corners of radius `r` (below 0 inside).
++    fn rounded_distance(cx: f32, cy: f32, x: f32, y: f32, w: f32, h: f32, r: f32) -> f32 {
++        let qx = (cx - (x + w / 2.0)).abs() - (w / 2.0 - r);
++        let qy = (cy - (y + h / 2.0)).abs() - (h / 2.0 - r);
++        (qx.max(0.0).powi(2) + qy.max(0.0).powi(2)).sqrt() + qx.max(qy).min(0.0) - r
++    }
++
++    /// A rounded rectangle filled with `color` at `alpha` (pixels), smoothed at its edge.
++    #[allow(clippy::too_many_arguments)]
++    pub fn round_rect(&mut self, x: f32, y: f32, w: f32, h: f32, r: f32, color: [u8; 3], alpha: f32) {
++        let r = r.min(w / 2.0).min(h / 2.0).max(0.0);
++        for py in y.floor() as i32..(y + h).ceil() as i32 {
++            for px in x.floor() as i32..(x + w).ceil() as i32 {
++                let d = Self::rounded_distance(px as f32 + 0.5, py as f32 + 0.5, x, y, w, h, r);
++                let c = Self::cover(d);
++                if c > 0.0 {
++                    self.put(px, py, color, alpha * c);
++                }
++            }
++        }
++    }
++
++    /// The outline of a rounded rectangle, `width` pixels wide, inside its bounds.
++    #[allow(clippy::too_many_arguments)]
++    pub fn round_rect_line(&mut self, x: f32, y: f32, w: f32, h: f32, r: f32, width: f32, color: [u8; 3], alpha: f32) {
++        let r = r.min(w / 2.0).min(h / 2.0).max(0.0);
++        for py in y.floor() as i32..(y + h).ceil() as i32 {
++            for px in x.floor() as i32..(x + w).ceil() as i32 {
++                let d = Self::rounded_distance(px as f32 + 0.5, py as f32 + 0.5, x, y, w, h, r);
++                let c = Self::cover((d + width / 2.0).abs() - width / 2.0);
++                if c > 0.0 {
++                    self.put(px, py, color, alpha * c);
++                }
++            }
++        }
++    }
++
++    /// A line through `points`, `width` pixels wide with round ends and joints, each pixel
++    /// covered once (where segments meet it is not drawn twice).
++    pub fn polyline(&mut self, points: &[(f32, f32)], width: f32, color: [u8; 3], alpha: f32) {
++        if points.len() < 2 {
++            return;
++        }
++        let half = width / 2.0;
++        let (mut x0, mut y0, mut x1, mut y1) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
++        for &(x, y) in points {
++            x0 = x0.min(x);
++            y0 = y0.min(y);
++            x1 = x1.max(x);
++            y1 = y1.max(y);
++        }
++        for py in (y0 - half - 1.0).floor() as i32..(y1 + half + 1.0).ceil() as i32 {
++            for px in (x0 - half - 1.0).floor() as i32..(x1 + half + 1.0).ceil() as i32 {
++                let (cx, cy) = (px as f32 + 0.5, py as f32 + 0.5);
++                let mut d = f32::MAX;
++                for pair in points.windows(2) {
++                    let ((ax, ay), (bx, by)) = (pair[0], pair[1]);
++                    let (dx, dy) = (bx - ax, by - ay);
++                    let len2 = dx * dx + dy * dy;
++                    let t = if len2 > 0.0 { (((cx - ax) * dx + (cy - ay) * dy) / len2).clamp(0.0, 1.0) } else { 0.0 };
++                    let (ex, ey) = (cx - (ax + t * dx), cy - (ay + t * dy));
++                    d = d.min((ex * ex + ey * ey).sqrt());
++                }
++                let c = Self::cover(d - half);
++                if c > 0.0 {
++                    self.put(px, py, color, alpha * c);
++                }
++            }
++        }
++    }
++
++    /// The part of the picture `w` x `h` from its left (`x`), as a new picture.
++    pub fn crop(&self, x: u32, w: u32, h: u32) -> Canvas {
++        let (w, h) = (w.min(self.w.saturating_sub(x)), h.min(self.h));
++        let mut out = Canvas::new(w.max(1), h.max(1));
++        out.k = self.k;
++        for row in 0..h {
++            let from = ((row * self.w + x) * 4) as usize;
++            let to = (row * out.w * 4) as usize;
++            out.px[to..to + (w * 4) as usize].copy_from_slice(&self.px[from..from + (w * 4) as usize]);
++        }
++        out
++    }
+ }
+ 
+ /// Whether this thread's GDI draws `face` in one of Bahnschrift's.
+ fn narrow_here(face: Face) -> bool {
+-    face != Face::Plain
++    face == Face::Names
+         && GDI.with(|g| {
+             g.borrow()
+                 .as_ref()
+diff --git a/crates/larp-gpu/src/overlay/painted/paint.rs b/crates/larp-gpu/src/overlay/painted/paint.rs
+index a57fa9b..d0b8a4c 100755
+--- a/crates/larp-gpu/src/overlay/painted/paint.rs
++++ b/crates/larp-gpu/src/overlay/painted/paint.rs
+@@ -15,9 +15,24 @@ pub(super) struct Snapshot {
+     /// Whether any frame counts yet (until then the figures show "--").
+     pub(super) counted: bool,
+     pub(super) height: u32,
++    /// The last frames' times (ms), oldest first, for the trend line (patches/rust/rr/0343).
++    pub(super) spark: Vec<f32>,
++    /// The upscaler's badge text, its quality's name and whether it is Ray Reconstruction
++    /// (`overlay::upscaling`), while it runs.
++    pub(super) badge: Option<(String, String, bool)>,
++    /// The card's own memory: in use and the budget, in bytes.
++    pub(super) vram: Option<(u64, u64)>,
+ }
+ 
+ // Palette (sRGB 0..255), the settings menu's.
+ pub(super) const O_WHITE: [u8; 3] = [255, 255, 255];
+ pub(super) const O_LABEL: [u8; 3] = [213, 162, 212];
+ pub(super) const O_CYAN: [u8; 3] = [253, 116, 175];
++
++// The Neo overlay's palette (patches/rust/rr/0343; rr-project design "Neo RR overlay and menu").
++pub(super) const N_PANEL: [u8; 3] = [12, 15, 20];
++pub(super) const N_TEXT: [u8; 3] = [231, 234, 240];
++pub(super) const N_LABEL: [u8; 3] = [154, 166, 180];
++pub(super) const N_SOFT: [u8; 3] = [201, 210, 220];
++pub(super) const N_TEAL: [u8; 3] = [61, 214, 198];
++pub(super) const N_AMBER: [u8; 3] = [245, 165, 36];
+diff --git a/crates/larp-gpu/src/overlay/painted/small.rs b/crates/larp-gpu/src/overlay/painted/small.rs
+index 0bae023..79fac11 100755
+--- a/crates/larp-gpu/src/overlay/painted/small.rs
++++ b/crates/larp-gpu/src/overlay/painted/small.rs
+@@ -1,9 +1,12 @@
+-//! The small performance panel: one line in the style of the others, the frame rate (and with frame
+-//! generation the rate shown), then unless hidden the frame time and the 1 % low.
++//! The small performance panel (F9's first size), the Neo overlay's compact line
++//! (patches/rust/rr/0343; the design "Neo RR overlay and menu"): a dark rounded box with the frame
++//! rate, a trend line of the last frames' times, the frame time and the 1 % low, and the
++//! upscaler's badge (what upscales and its quality); under it, only while something needs a
++//! look, a chip (the card's memory nearly full).
+ 
+-use super::super::panels::{self, Part};
+-use super::canvas::{Align, Canvas};
+-use super::paint::{O_CYAN, O_LABEL, O_WHITE, Snapshot};
++use super::super::panels;
++use super::canvas::{Canvas, Face};
++use super::paint::{N_AMBER, N_LABEL, N_PANEL, N_SOFT, N_TEAL, N_TEXT, Snapshot};
+ 
+ /// The reference's height: layouts are drawn for a screen of this many pixels and scaled to the
+ /// screen's own.
+@@ -14,78 +17,119 @@ pub(super) fn scale(height: u32) -> f32 {
+     (height as f32 / REF_H).max(0.5)
+ }
+ 
+-/// The small panel: one line in the medium panel's style, the frame rate (and with frame
+-/// generation the rate shown), then unless hidden the frame time and the 1 % low.
++/// The share of the card's memory budget in use from which the chip shows.
++const VRAM_CHIP: f64 = 0.85;
++
++/// A text's top for its middle at `mid` (the cell is about 1.24 of the size high).
++fn top(mid: f32, size: f32) -> f32 {
++    mid - size * 0.62
++}
++
++/// The compact line, and the chip under it while there is one.
+ pub(super) fn paint(s: &Snapshot, height: u32) -> Canvas {
+     let k = scale(height) * panels::scale();
+-    let mut parts: Vec<(String, i32, [u8; 3])> = vec![
+-        (format!("{:.0}", s.fps), 600, O_WHITE),
+-        ("FPS".into(), 400, O_LABEL),
+-    ];
+-    if s.generation.0 > 1 {
+-        parts.push(("FG".into(), 400, O_LABEL));
+-        parts.push((format!("{:.0}", s.screen_fps), 600, O_CYAN));
++    let (right, _) = panels::sides();
++    let mut c = Canvas::new((900.0 * k).ceil() as u32, (90.0 * k).ceil() as u32);
++    c.k = k;
++    let px = |v: f32| v * k;
++
++    // The parts, measured first (reference units).
++    let (pad_x, box_h) = (12.0, 42.0);
++    let mid = box_h / 2.0;
++    let fps = if s.fps > 0.0 { format!("{:.0}", s.fps) } else { "--".to_owned() };
++    let shown = (s.generation.0 > 1).then(|| format!("{:.0} shown", s.screen_fps));
++    let ms = if s.frame_ms > 0.0 { format!("{:.1} ms", s.frame_ms) } else { "-- ms".to_owned() };
++    let low = if s.counted { format!("1% low {:.0}", s.low1_fps) } else { "1% low --".to_owned() };
++    c.face = Face::Names;
++    let fps_w = c.measure(px(25.0), 700, &fps) / k;
++    let ms_w = c.measure(px(12.5), 600, &ms) / k;
++    c.face = Face::Ui;
++    let fps_label_w = c.measure(px(10.0), 600, "FPS") / k;
++    let shown_w = shown.as_ref().map_or(0.0, |t| c.measure(px(10.0), 600, t) / k);
++    let low_w = c.measure(px(10.0), 400, &low) / k;
++    let badge = s.badge.as_ref().filter(|b| !b.0.is_empty());
++    let badge_w = badge.map_or(0.0, |b| c.measure(px(9.5), 700, &b.0) / k + 12.0);
++    let mode_w = badge.filter(|b| !b.1.is_empty()).map_or(0.0, |b| c.measure(px(9.5), 600, &b.1) / k + 12.0);
++    let spark_w = if s.spark.len() >= 8 { 66.0 } else { 0.0 };
++
++    let mut w = pad_x + fps_w + 4.0 + fps_label_w.max(shown_w) + 12.0;
++    if spark_w > 0.0 {
++        w += spark_w + 12.0;
+     }
+-    if panels::shows(Part::SmallDetail) {
+-        parts.push((format!("{:.1}", s.frame_ms), 600, O_WHITE));
+-        parts.push(("ms".into(), 400, O_LABEL));
+-        if s.counted {
+-            parts.push(("1%".into(), 400, O_LABEL));
+-            parts.push((format!("{:.0}", s.low1_fps), 600, O_WHITE));
+-        }
++    w += ms_w.max(low_w);
++    if badge.is_some() {
++        w += 12.0 + 1.0 + 12.0 + badge_w.max(mode_w);
+     }
+-    let size = 18.0;
+-    let pad = 14.0;
+-    let gaps: Vec<f32> = parts
+-        .iter()
+-        .enumerate()
+-        .map(|(i, p)| {
+-            if i == 0 {
+-                0.0
+-            } else if p.1 == 600
+-                && parts[i - 1].1 == 400
+-                && parts[i - 1].0 != "FG"
+-                && parts[i - 1].0 != "1%"
+-            {
+-                14.0
+-            } else {
+-                6.0
+-            }
+-        })
+-        .collect();
+-    // Drawn on a wide picture first, then cut to what it took: the same room at both ends.
+-    let h = ((16.0 + 18.0) * k).ceil() as u32;
+-    let mut c = Canvas::new((1400.0 * k).ceil() as u32, h);
+-    c.k = k;
+-    let mut x = pad;
+-    for (i, (t, weight, colour)) in parts.iter().enumerate() {
+-        x += gaps[i];
+-        // (Each text's middle on the box's: the figures are drawn larger than the size asked,
+-        // `canvas::FIGURES`, and Bahnschrift sits a little lower in its cell.)
+-        let (drawn, lift) = if *weight >= 600 {
+-            (size * super::canvas::FIGURES, 1.5)
+-        } else {
+-            (size, 0.0)
+-        };
+-        let mid = (8.0 + 9.0) - lift;
+-        x += c.text(
+-            x * k,
+-            (mid - drawn * 0.62) * k,
+-            size * k,
+-            *weight,
+-            *colour,
+-            1.0,
+-            Align::Left,
+-            t,
+-        ) / k;
++    w += pad_x;
++
++    // The chip under the line, while the card's memory is nearly full.
++    let chip = s.vram.and_then(|(used, budget)| {
++        let share = used as f64 / budget.max(1) as f64;
++        (budget > 0 && share >= VRAM_CHIP).then(|| format!("VRAM {:.0}%", share * 100.0))
++    });
++    let chip_w = chip.as_ref().map_or(0.0, |t| c.measure(px(9.5), 700, t) / k + 16.0);
++    let total_w = w.max(chip_w);
++    let total_h = if chip.is_some() { box_h + 6.0 + 18.0 } else { box_h };
++    let x0 = if right { total_w - w } else { 0.0 };
++
++    // The box.
++    let alpha = 0.86 * panels::opacity().max(0.6);
++    c.round_rect(px(x0), 0.0, px(w), px(box_h), px(11.0), N_PANEL, alpha);
++    c.round_rect_line(px(x0), 0.0, px(w), px(box_h), px(11.0), px(1.0).max(1.0), [255, 255, 255], 0.08);
++
++    let mut x = x0 + pad_x;
++    c.face = Face::Names;
++    c.text(px(x), px(top(mid + 1.0, 25.0)), px(25.0), 700, [255, 255, 255], 1.0, super::canvas::Align::Left, &fps);
++    x += fps_w + 4.0;
++    c.face = Face::Ui;
++    if let Some(t) = &shown {
++        c.text(px(x), px(top(mid - 6.0, 10.0)), px(10.0), 600, N_LABEL, 1.0, super::canvas::Align::Left, "FPS");
++        c.text(px(x), px(top(mid + 7.0, 10.0)), px(10.0), 600, N_TEAL, 1.0, super::canvas::Align::Left, t);
++    } else {
++        c.text(px(x), px(top(mid + 3.0, 10.0)), px(10.0), 600, N_LABEL, 1.0, super::canvas::Align::Left, "FPS");
+     }
+-    let w = (((x + pad) * k).ceil() as u32).min(c.w);
+-    let mut out = Canvas::new(w, h);
+-    out.k = k;
+-    for row in 0..h {
+-        let from = (row * c.w * 4) as usize;
+-        let to = (row * w * 4) as usize;
+-        out.px[to..to + (w * 4) as usize].copy_from_slice(&c.px[from..from + (w * 4) as usize]);
++    x += fps_label_w.max(shown_w) + 12.0;
++
++    if spark_w > 0.0 {
++        let (lo, hi) = s.spark.iter().fold((f32::MAX, f32::MIN), |(lo, hi), &v| (lo.min(v), hi.max(v)));
++        let hi = hi.max(lo + 8.0);
++        let (sy, sh) = (mid - 10.0, 20.0);
++        let n = s.spark.len() as f32;
++        let points: Vec<(f32, f32)> = s
++            .spark
++            .iter()
++            .enumerate()
++            .map(|(i, &v)| (px(x + spark_w * i as f32 / (n - 1.0)), px(sy + sh - sh * (v - lo) / (hi - lo))))
++            .collect();
++        c.polyline(&points, px(1.6).max(1.2), N_TEAL, 0.95);
++        x += spark_w + 12.0;
+     }
+-    out
++
++    c.face = Face::Names;
++    c.text(px(x), px(top(mid - 6.0, 12.5)), px(12.5), 600, N_TEXT, 1.0, super::canvas::Align::Left, &ms);
++    c.face = Face::Ui;
++    c.text(px(x), px(top(mid + 8.0, 10.0)), px(10.0), 400, N_LABEL, 1.0, super::canvas::Align::Left, &low);
++    x += ms_w.max(low_w);
++
++    if let Some(b) = badge {
++        x += 12.0;
++        c.round_rect(px(x), px(mid - 13.0), px(1.0).max(1.0), px(26.0), 0.0, [255, 255, 255], 0.12);
++        x += 1.0 + 12.0;
++        let colour = if b.2 { N_TEAL } else { N_SOFT };
++        c.round_rect(px(x), px(mid - 16.0), px(badge_w), px(15.0), px(5.0), colour, 1.0);
++        c.text(px(x + 6.0), px(top(mid - 8.5, 9.5)), px(9.5), 700, N_PANEL, 1.0, super::canvas::Align::Left, &b.0);
++        if mode_w > 0.0 {
++            c.round_rect_line(px(x), px(mid + 1.0), px(mode_w), px(15.0), px(5.0), px(1.0).max(1.0), [255, 255, 255], 0.18);
++            c.text(px(x + 6.0), px(top(mid + 8.5, 9.5)), px(9.5), 600, N_SOFT, 1.0, super::canvas::Align::Left, &b.1);
++        }
++    }
++
++    if let Some(t) = &chip {
++        let cx = if right { total_w - chip_w } else { 0.0 };
++        let cy = box_h + 6.0;
++        c.round_rect(px(cx), px(cy), px(chip_w), px(18.0), px(9.0), N_AMBER, 1.0);
++        c.text(px(cx + 8.0), px(top(cy + 9.0, 9.5)), px(9.5), 700, N_PANEL, 1.0, super::canvas::Align::Left, t);
++    }
++
++    c.crop(0, px(total_w).ceil() as u32 + 1, px(total_h).ceil() as u32 + 1)
+ }
+diff --git a/crates/larp-gpu/src/overlay/painted/toasts.rs b/crates/larp-gpu/src/overlay/painted/toasts.rs
+new file mode 100644
+index 0000000..3ba40cd
+--- /dev/null
++++ b/crates/larp-gpu/src/overlay/painted/toasts.rs
+@@ -0,0 +1,188 @@
++//! The Neo overlay's toasts (patches/rust/rr/0343; the design "Neo RR overlay and menu"): short
++//! cards in the bottom right corner for a change (Ray Reconstruction on or off), a fallback
++//! (Ray Reconstruction lost its inputs for a moment) and the pipelines being made, each gone after
++//! a few seconds. A thread of its own repaints them only when they change; with none shown,
++//! nothing is drawn. `LARP_NEO_TOASTS=0` turns them off.
++
++use std::sync::{Mutex, OnceLock};
++use std::time::{Duration, Instant};
++
++use super::canvas::{Align, Canvas, Face};
++use super::paint::{N_AMBER, N_LABEL, N_PANEL, N_TEAL, N_TEXT};
++
++/// What a toast says: something done, or a warning.
++#[derive(Clone, Copy, PartialEq, Eq, Debug)]
++pub(crate) enum Kind {
++    Done,
++    Warning,
++}
++
++#[derive(Clone, PartialEq)]
++struct Toast {
++    /// A newer toast of the same key takes this one's place.
++    key: &'static str,
++    kind: Kind,
++    title: String,
++    body: String,
++    until: Instant,
++}
++
++static TOASTS: Mutex<Vec<Toast>> = Mutex::new(Vec::new());
++static STARTED: OnceLock<()> = OnceLock::new();
++const SHOWN_FOR: Duration = Duration::from_secs(4);
++const MOST: usize = 3;
++/// Pipelines queued from which the "preparing shaders" card shows, once that many stayed queued
++/// for [`PROGRESS_AFTER`].
++const PROGRESS_FROM: u64 = 50;
++const PROGRESS_AFTER: Duration = Duration::from_secs(2);
++
++fn on() -> bool {
++    static ON: OnceLock<bool> = OnceLock::new();
++    *ON.get_or_init(|| {
++        std::env::var("LARP_NEO_TOASTS").map_or(true, |v| !matches!(v.trim(), "0" | "off" | "false"))
++    })
++}
++
++/// Shows a toast (`key`: a newer one of the same key replaces it).
++pub(crate) fn toast(key: &'static str, kind: Kind, title: impl Into<String>, body: impl Into<String>) {
++    if !on() {
++        return;
++    }
++    {
++        let mut list = TOASTS.lock().unwrap_or_else(|e| e.into_inner());
++        list.retain(|t| t.key != key);
++        list.push(Toast { key, kind, title: title.into(), body: body.into(), until: Instant::now() + SHOWN_FOR });
++        while list.len() > MOST {
++            list.remove(0);
++        }
++    }
++    start();
++}
++
++/// The repainting thread, once: started by the first toast, or by the overlay at its first frame
++/// (for the pipelines' card).
++pub(crate) fn start() {
++    if !on() {
++        return;
++    }
++    STARTED.get_or_init(|| {
++        let _ = std::thread::Builder::new().name("larp-toasts".into()).spawn(run);
++    });
++}
++
++/// What the picture shows, to repaint only when it changes.
++#[derive(PartialEq, Clone)]
++struct Shown {
++    cards: Vec<(Kind, String, String)>,
++    progress: Option<(u64, u64)>,
++    output: (u32, u32),
++}
++
++fn run() {
++    let mut last: Option<Shown> = None;
++    let mut queued_since: Option<Instant> = None;
++    loop {
++        std::thread::sleep(Duration::from_millis(250));
++        let now = Instant::now();
++        let cards: Vec<(Kind, String, String)> = {
++            let mut list = TOASTS.lock().unwrap_or_else(|e| e.into_inner());
++            list.retain(|t| t.until > now);
++            list.iter().map(|t| (t.kind, t.title.clone(), t.body.clone())).collect()
++        };
++        let [made, loaded, _, waiting] = crate::pipeline::host_counts();
++        let progress = if waiting >= PROGRESS_FROM {
++            let since = *queued_since.get_or_insert(now);
++            // (Rounded to 25, so that the card is not painted again for every pipeline.)
++            (now.duration_since(since) >= PROGRESS_AFTER).then(|| ((made + loaded) / 25 * 25, (made + loaded + waiting) / 25 * 25))
++        } else {
++            queued_since = None;
++            None
++        };
++        let shown = Shown { cards, progress, output: super::output() };
++        if last.as_ref() == Some(&shown) {
++            continue;
++        }
++        last = Some(shown.clone());
++        if shown.cards.is_empty() && shown.progress.is_none() {
++            crate::overlay::hide_toasts();
++            continue;
++        }
++        let canvas = paint(&shown);
++        let strip = std::sync::Arc::new((canvas.w, canvas.h, super::straight(&canvas.px)));
++        crate::overlay::show_toasts(super::shows(strip));
++    }
++}
++
++/// `text` broken into lines of at most `width` pixels at `size` and `weight`.
++fn wrap(c: &mut Canvas, text: &str, size: f32, weight: i32, width: f32) -> Vec<String> {
++    let mut lines = Vec::new();
++    let mut line = String::new();
++    for word in text.split_whitespace() {
++        let tried = if line.is_empty() { word.to_owned() } else { format!("{line} {word}") };
++        if !line.is_empty() && c.measure(size, weight, &tried) > width {
++            lines.push(std::mem::take(&mut line));
++            line = word.to_owned();
++        } else {
++            line = tried;
++        }
++    }
++    if !line.is_empty() {
++        lines.push(line);
++    }
++    lines
++}
++
++fn paint(s: &Shown) -> Canvas {
++    let k = super::small::scale(s.output.1) * super::super::panels::scale();
++    let px = |v: f32| v * k;
++    let (w, text_x, gap) = (300.0, 40.0, 8.0);
++    let mut c = Canvas::new(px(w).ceil() as u32 + 2, px(420.0).ceil() as u32);
++    c.k = k;
++    c.face = Face::Ui;
++    let bodies: Vec<Vec<String>> =
++        s.cards.iter().map(|(_, _, body)| wrap(&mut c, body, px(10.0), 400, px(w - text_x - 14.0))).collect();
++    let heights: Vec<f32> = bodies.iter().map(|b| 12.0 + 15.0 + 4.0 + 14.0 * b.len() as f32 + 10.0).collect();
++    let progress_h = 12.0 + 15.0 + 7.0 + 5.0 + 7.0 + 14.0 + 10.0;
++    let mut y = 0.0;
++    for ((kind, title, _), (body, h)) in s.cards.iter().zip(bodies.iter().zip(&heights)) {
++        let warn = *kind == Kind::Warning;
++        c.round_rect(0.0, px(y), px(w), px(*h), px(11.0), N_PANEL, 0.9);
++        let (edge, edge_a) = if warn { (N_AMBER, 0.45) } else { ([255, 255, 255], 0.08) };
++        c.round_rect_line(0.0, px(y), px(w), px(*h), px(11.0), px(1.0).max(1.0), edge, edge_a);
++        let (ix, iy) = (13.0, y + 12.0);
++        if warn {
++            let tri = [(ix + 8.5, iy + 1.0), (ix + 17.0, iy + 16.0), (ix, iy + 16.0), (ix + 8.5, iy + 1.0)];
++            c.polyline(&tri.map(|(a, b)| (px(a), px(b))), px(1.7), N_AMBER, 1.0);
++            c.polyline(&[(px(ix + 8.5), px(iy + 6.5)), (px(ix + 8.5), px(iy + 10.5))], px(1.7), N_AMBER, 1.0);
++            c.polyline(&[(px(ix + 8.5), px(iy + 13.2)), (px(ix + 8.5), px(iy + 13.4))], px(1.9), N_AMBER, 1.0);
++        } else {
++            c.round_rect_line(px(ix), px(iy), px(17.0), px(17.0), px(8.5), px(1.7), N_TEAL, 1.0);
++            let tick = [(ix + 5.0, iy + 9.0), (ix + 7.5, iy + 11.5), (ix + 12.0, iy + 6.0)];
++            c.polyline(&tick.map(|(a, b)| (px(a), px(b))), px(1.7), N_TEAL, 1.0);
++        }
++        c.text(px(text_x), px(y + 10.0), px(12.0), 600, N_TEXT, 1.0, Align::Left, title);
++        for (i, line) in body.iter().enumerate() {
++            c.text(px(text_x), px(y + 29.0 + 14.0 * i as f32), px(10.0), 400, N_LABEL, 1.0, Align::Left, line);
++        }
++        y += h + gap;
++    }
++    if let Some((done, all)) = s.progress {
++        let h = progress_h;
++        c.round_rect(0.0, px(y), px(w), px(h), px(11.0), N_PANEL, 0.9);
++        c.round_rect_line(0.0, px(y), px(w), px(h), px(11.0), px(1.0).max(1.0), [255, 255, 255], 0.08);
++        c.text(px(14.0), px(y + 10.0), px(12.0), 600, N_TEXT, 1.0, Align::Left, "Preparing shaders");
++        let left = format!("{} left", all.saturating_sub(done));
++        let lw = c.measure(px(10.0), 400, &left) / k;
++        c.text(px(w - 14.0 - lw), px(y + 12.0), px(10.0), 400, N_LABEL, 1.0, Align::Left, &left);
++        let (bx, by, bw) = (14.0, y + 34.0, w - 28.0);
++        c.round_rect(px(bx), px(by), px(bw), px(5.0), px(2.5), [255, 255, 255], 0.1);
++        let share = if all > 0 { (done as f32 / all as f32).clamp(0.0, 1.0) } else { 0.0 };
++        if share > 0.0 {
++            c.round_rect(px(bx), px(by), px(bw * share).max(px(5.0)), px(5.0), px(2.5), N_TEAL, 1.0);
++        }
++        c.text(px(14.0), px(y + 45.0), px(10.0), 400, N_LABEL, 1.0, Align::Left, "Stutter is normal until this finishes.");
++        y += h + gap;
++    }
++    let total_h = (y - gap).max(1.0);
++    c.crop(0, px(w).ceil() as u32 + 1, px(total_h).ceil() as u32 + 1)
++}
+diff --git a/crates/larp-gpu/src/overlay/perf.rs b/crates/larp-gpu/src/overlay/perf.rs
+index fbecd2c..c7850bb 100755
+--- a/crates/larp-gpu/src/overlay/perf.rs
++++ b/crates/larp-gpu/src/overlay/perf.rs
+@@ -160,6 +160,8 @@ static PRESENTS: AtomicU64 = AtomicU64::new(0);
+ /// A swap chain present was made.
+ pub(crate) fn presented() {
+     PRESENTS.fetch_add(1, Ordering::Relaxed);
++    // The toasts' thread, once (patches/rust/rr/0343): it shows the pipelines being made.
++    crate::overlay::toasts::start();
+ }
+ 
+ /// The frame line's figures of its last second, as f32 bits (NaN before
+diff --git a/crates/larp-gpu/src/overlay/upscaling.rs b/crates/larp-gpu/src/overlay/upscaling.rs
+new file mode 100644
+index 0000000..c69bc3e
+--- /dev/null
++++ b/crates/larp-gpu/src/overlay/upscaling.rs
+@@ -0,0 +1,53 @@
++//! What the upscaler evaluated last, for the overlay's badge (patches/rust/rr/0343): Ray
++//! Reconstruction or Super Resolution, the preset and the quality mode, and when.
++
++use std::sync::OnceLock;
++use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
++use std::time::Instant;
++
++/// Ray Reconstruction (bit 16), the preset (bits 0-7) and NGX's perf-quality (bits 8-15, +1).
++static LAST: AtomicU64 = AtomicU64::new(0);
++/// When, in milliseconds since [`START`] (0: never).
++static AT: AtomicU64 = AtomicU64::new(0);
++static START: OnceLock<Instant> = OnceLock::new();
++
++fn now_ms() -> u64 {
++    START.get_or_init(Instant::now).elapsed().as_millis() as u64 + 1
++}
++
++/// DLSS evaluated a frame with `rr` (Ray Reconstruction), `preset` (1 = A) and `quality` (NGX's
++/// perf-quality: 0 performance, 1 balanced, 2 quality, 3 ultra performance, 4 ultra quality, 5 DLAA).
++pub(crate) fn evaluated(rr: bool, preset: u32, quality: i32) {
++    let q = u64::from((quality.clamp(-1, 254) + 1) as u8);
++    LAST.store(u64::from(rr) << 16 | q << 8 | u64::from(preset.min(255)), Relaxed);
++    AT.store(now_ms(), Relaxed);
++}
++
++/// The badge's text ("DLSS RR · F", "DLSS · M") and the quality's name, while DLSS evaluated in
++/// the last second; and whether it is Ray Reconstruction.
++pub(crate) fn badge() -> Option<(String, String, bool)> {
++    let at = AT.load(Relaxed);
++    if at == 0 || now_ms().saturating_sub(at) > 1000 {
++        return None;
++    }
++    let v = LAST.load(Relaxed);
++    let rr = v >> 16 & 1 == 1;
++    let preset = (v & 0xff) as u32;
++    let quality = ((v >> 8) & 0xff) as i32 - 1;
++    let letter = match preset {
++        1..=15 => char::from(b'A' + (preset - 1) as u8).to_string(),
++        _ => String::new(),
++    };
++    let what = if rr { "DLSS RR" } else { "DLSS" };
++    let text = if letter.is_empty() { what.to_owned() } else { format!("{what} \u{b7} {letter}") };
++    let mode = match quality {
++        0 => "Performance",
++        1 => "Balanced",
++        2 => "Quality",
++        3 => "Ultra perf.",
++        4 => "Ultra quality",
++        5 => "DLAA",
++        _ => "",
++    };
++    Some((text, mode.to_owned(), rr))
++}
+diff --git a/crates/larp-gpu/src/rrbridge.rs b/crates/larp-gpu/src/rrbridge.rs
+index 768c1bd..41cd095 100644
+--- a/crates/larp-gpu/src/rrbridge.rs
++++ b/crates/larp-gpu/src/rrbridge.rs
+@@ -304,6 +304,12 @@ pub(crate) fn guides_for_evaluation(rr: bool) -> Option<Guides> {
+         h.streak = 0;
+         tracing::info!("Neo RR: Ray Reconstruction back after {RESUME_AFTER} evaluations in a row with guides");
+         println!("rr-hold        Ray Reconstruction back: guides for {RESUME_AFTER} frames in a row");
++        crate::overlay::toasts::toast(
++            "rr-hold",
++            crate::overlay::toasts::Kind::Done,
++            "Ray Reconstruction back",
++            "The scene is steady again.",
++        );
+         return Some(g);
+     }
+     h.streak = 0;
+@@ -323,6 +329,12 @@ pub(crate) fn guides_for_evaluation(rr: bool) -> Option<Guides> {
+         let falls = h.falls;
+         tracing::info!("Neo RR: no guides for more than {KEEP_GUIDES_FOR} evaluations: Super Resolution until {RESUME_AFTER} in a row have them (fall {falls})");
+         println!("rr-hold        no guides for {KEEP_GUIDES_FOR}+ frames: Super Resolution until {RESUME_AFTER} frames in a row have them (fall {falls} of the run)");
++        crate::overlay::toasts::toast(
++            "rr-hold",
++            crate::overlay::toasts::Kind::Warning,
++            "Normal DLSS for a moment",
++            "Ray Reconstruction lost its inputs in this scene. Back when the scene is steady.",
++        );
+     }
+     kept
+ }
+@@ -348,6 +360,15 @@ pub fn ask_ray_reconstruction(has: bool, on: bool) {
+         let why = if has { "asked" } else { "the default" };
+         tracing::info!("Neo RR: Ray Reconstruction {} ({why}; the F10 menu's DLSS Ray Reconstruction)", if now { "on" } else { "off" });
+         println!("rr-switch      Ray Reconstruction {} ({why}, F10 menu)", if now { "on" } else { "off" });
++        // A change while the game runs (not the settings' first answer): a toast (patches/rust/rr/0343).
++        if was != 0 {
++            crate::overlay::toasts::toast(
++                "rr-switch",
++                crate::overlay::toasts::Kind::Done,
++                if now { "Ray Reconstruction on" } else { "Ray Reconstruction off" },
++                if now { "Cleaner reflections. Turn it off in F10 if you need the frames." } else { "Plain DLSS from the next frame." },
++            );
++        }
+     }
+ }
+ 

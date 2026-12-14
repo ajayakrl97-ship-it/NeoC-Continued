@@ -1,0 +1,6602 @@
+case
+folder D:\m\
+file noext
+file Ａ.asi
+file plain.dll
+file Host.dll
+file Extra.asi
+file Beta.DLL
+file menu.Asi
+file beta.dll
+file tool.dLL
+file asi
+file dll.
+file alpha.ASI
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file menu.Asi
+file tool.dLL
+file .
+folder mods
+end
+case
+fail ..
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file Alpha.asi
+file a.b.asi
+file Extra.asi
+file two words.asi
+file x.asi.dll
+folder D:\m\
+file asi
+file host.asi
+file two words.asi
+file beta.dll
+file ..
+file Zeta.asi
+file host.dll
+file Extra.asi
+file x.asi.dll
+file alpha.ASI
+file Host.dll
+file Ünï.asi
+folder C:\Larp\bin\mods
+file beta.dll
+folder C:\Larp\mods
+file beta.dll
+file .asi
+file x.asi.dll
+file HOST.DLL
+file Zeta.asi
+file Extra.asi
+file 日本.dll
+file ..
+end
+case
+fail dll.
+fail readme.txt
+folder C:\Larp\bin\mods
+file readme.txt
+file plain.dll
+file menu.Asi
+folder D:\m\
+file zeta.dll
+end
+case
+fail alpha.ASI
+folder C:\Larp\bin\mods
+file Ünï.asi
+file readme.txt
+file a.b.asi
+file Alpha.asi
+end
+case
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file host.dll
+file zeta.dll
+file HOST.DLL
+file dll.
+file host.asi
+file 😀.asi
+file alpha.ASI
+file Beta.DLL
+folder D:\m\
+file host.asi
+file beta.dll
+file �.dll
+end
+case
+fail HOST.DLL
+folder D:\m\
+file ..
+file readme.txt
+file Host.dll
+folder C:\Larp\bin\mods
+file zeta.dll
+file .
+file plain.dll
+file a.b.asi
+file ünï.asi
+file Ünï.asi
+file Beta.DLL
+file host.dll
+folder C:\Larp\mods
+file x.asi.dll
+file 😀.asi
+file .
+file host.asi
+file tool.dLL
+file dll.
+file noext
+file readme.txt
+file plain.dll
+file �.dll
+file a.b.asi
+file ..
+folder mods
+file two words.asi
+file Extra.asi
+file menu.Asi
+file ..
+file zeta.dll
+file plain.dll
+file host.dll
+file 日本.dll
+end
+case
+folder C:\Larp\mods
+file Extra.asi
+file Ünï.asi
+folder mods
+file menu.Asi
+file x.asi.dll
+file �.dll
+end
+case
+fail beta.dll
+folder mods
+file host.asi
+file a.b.asi
+file Host.dll
+file readme.txt
+file 日本.dll
+end
+case
+fail host.dll
+fail Ａ.asi
+fail host.asi
+fail ünï.asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file Ünï.asi
+file .asi
+file noext
+folder mods
+folder D:\m\
+file Ａ.asi
+file asi
+file �.dll
+file alpha.ASI
+file Beta.DLL
+folder C:\Larp\bin\mods
+file Zeta.asi
+file Extra.asi
+end
+case
+folder C:\Larp\mods
+file plain.dll
+file x.asi.dll
+file tool.dLL
+file Ａ.asi
+file Extra.asi
+file .asi
+file Ünï.asi
+file 日本.dll
+folder D:\m\
+file tool.dLL
+file 日本.dll
+file Alpha.asi
+file Host.dll.asi
+file menu.Asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file .
+file Zeta.asi
+file Extra.asi
+file host.asi
+file ..
+file two words.asi
+file Host.dll.asi
+file Host.dll.asi
+folder C:\Larp\bin\mods
+file a.b.asi
+file 😀.asi
+file plain.dll
+end
+case
+folder D:\m\
+file Ａ.asi
+file a.b.asi
+file asi
+end
+case
+folder C:\Larp\bin\mods
+file Ünï.asi
+file noext
+file Host.dll.asi
+file �.dll
+file .asi
+end
+case
+folder C:\Larp\mods
+file .asi
+folder mods
+file two words.asi
+file ünï.asi
+file Extra.asi
+file readme.txt
+file .asi
+file zeta.dll
+file dll.
+file Zeta.asi
+file 😀.asi
+file Host.dll
+file noext
+file plain.dll
+end
+case
+fail Ａ.asi
+folder mods
+file Zeta.asi
+file beta.dll
+file ..
+file host.dll
+file host.asi
+file 日本.dll
+file zeta.dll
+file noext
+file dll.
+file Ünï.asi
+file Extra.asi
+file HOST.DLL
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file ..
+file host.asi
+file ünï.asi
+file ..
+file Host.dll
+file zeta.dll
+file plain.dll
+file HOST.DLL
+folder D:\m\
+file ünï.asi
+file noext
+file a.b.asi
+file Alpha.asi
+file tool.dLL
+file .asi
+file readme.txt
+file .
+file alpha.ASI
+file x.asi.dll
+file beta.dll
+file Host.dll
+end
+case
+fail �.dll
+fail a.b.asi
+fail noext
+fail HOST.DLL
+folder D:\m\
+file host.dll
+file .
+file Host.dll
+file Host.dll.asi
+file dll.
+file HOST.DLL
+file �.dll
+file plain.dll
+folder C:\Larp\bin\mods
+folder mods
+file ..
+file Host.dll.asi
+file host.asi
+file Ünï.asi
+file 😀.asi
+file beta.dll
+file a.b.asi
+file .asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file plain.dll
+file Zeta.asi
+file Host.dll
+end
+case
+folder mods
+file zeta.dll
+file 日本.dll
+file beta.dll
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file plain.dll
+end
+case
+folder C:\Larp\mods
+file .asi
+file HOST.DLL
+file tool.dLL
+file a.b.asi
+file Zeta.asi
+file Ünï.asi
+file 😀.asi
+file zeta.dll
+folder mods
+file Ünï.asi
+file zeta.dll
+file plain.dll
+file Zeta.asi
+file �.dll
+folder D:\m\
+file beta.dll
+file �.dll
+file alpha.ASI
+folder C:\Larp\bin\mods
+file Ａ.asi
+file Host.dll
+file two words.asi
+file 😀.asi
+file Zeta.asi
+file menu.Asi
+end
+case
+folder C:\Users\me\AppData\Local\larp-neo\mods
+folder C:\Larp\mods
+file Host.dll.asi
+file alpha.ASI
+file Alpha.asi
+file beta.dll
+file x.asi.dll
+file Host.dll
+file a.b.asi
+file Zeta.asi
+end
+case
+fail asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file �.dll
+file zeta.dll
+file ..
+file Zeta.asi
+file Extra.asi
+end
+case
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file Extra.asi
+file Host.dll
+file Alpha.asi
+folder C:\Larp\mods
+file two words.asi
+file alpha.ASI
+file Zeta.asi
+file Host.dll.asi
+file plain.dll
+file .asi
+file ünï.asi
+file tool.dLL
+file host.asi
+file ..
+file Beta.DLL
+file menu.Asi
+folder mods
+file asi
+folder C:\Larp\bin\mods
+file host.dll
+file x.asi.dll
+file Ａ.asi
+file host.dll
+file Ａ.asi
+file alpha.ASI
+file Alpha.asi
+file Host.dll.asi
+end
+case
+folder C:\Larp\mods
+file 日本.dll
+file readme.txt
+file ünï.asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file plain.dll
+file HOST.DLL
+file Host.dll.asi
+file two words.asi
+file .
+file alpha.ASI
+file 😀.asi
+file ünï.asi
+end
+case
+fail Alpha.asi
+fail HOST.DLL
+fail host.dll
+fail noext
+folder C:\Users\me\AppData\Local\larp-neo\mods
+folder D:\m\
+file �.dll
+file ..
+file noext
+end
+case
+fail readme.txt
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file 日本.dll
+file beta.dll
+file �.dll
+file dll.
+file host.asi
+file host.dll
+file plain.dll
+file Ａ.asi
+file Host.dll.asi
+file Ünï.asi
+file ünï.asi
+file 😀.asi
+folder mods
+end
+case
+fail zeta.dll
+folder mods
+file 日本.dll
+file Ünï.asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file ünï.asi
+file dll.
+file asi
+file noext
+file host.asi
+file Zeta.asi
+file Ünï.asi
+file readme.txt
+folder C:\Larp\mods
+file a.b.asi
+file ..
+end
+case
+fail alpha.ASI
+folder D:\m\
+file x.asi.dll
+file Host.dll
+file asi
+file Extra.asi
+end
+case
+fail beta.dll
+folder mods
+file host.dll
+file asi
+file 日本.dll
+folder C:\Larp\bin\mods
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file zeta.dll
+file Beta.DLL
+file 😀.asi
+file plain.dll
+file noext
+folder D:\m\
+file 😀.asi
+file �.dll
+file two words.asi
+file menu.Asi
+file Zeta.asi
+file two words.asi
+end
+case
+folder mods
+file .asi
+file tool.dLL
+file noext
+file plain.dll
+file two words.asi
+file Zeta.asi
+file host.asi
+file a.b.asi
+file readme.txt
+file Host.dll.asi
+file .
+file 日本.dll
+end
+case
+fail Host.dll
+folder C:\Larp\bin\mods
+file host.dll
+file x.asi.dll
+file �.dll
+file a.b.asi
+file plain.dll
+file 日本.dll
+folder C:\Larp\mods
+file Host.dll.asi
+end
+case
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file Beta.DLL
+file host.asi
+file menu.Asi
+folder D:\m\
+folder C:\Larp\mods
+file a.b.asi
+file Beta.DLL
+file ..
+file Alpha.asi
+file asi
+file two words.asi
+file Host.dll.asi
+file noext
+file tool.dLL
+file x.asi.dll
+file Host.dll
+file host.asi
+end
+case
+fail tool.dLL
+fail plain.dll
+folder D:\m\
+file Extra.asi
+folder C:\Larp\mods
+file Ünï.asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file alpha.ASI
+file Alpha.asi
+file host.dll
+file readme.txt
+file a.b.asi
+folder mods
+file plain.dll
+file 😀.asi
+file host.asi
+file x.asi.dll
+file ..
+file 日本.dll
+file tool.dLL
+file Extra.asi
+file two words.asi
+file HOST.DLL
+file ünï.asi
+file Ünï.asi
+end
+case
+fail Ａ.asi
+fail asi
+folder mods
+file ..
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file tool.dLL
+file menu.Asi
+file ünï.asi
+file Host.dll
+file beta.dll
+file Ａ.asi
+end
+case
+fail zeta.dll
+fail ..
+fail alpha.ASI
+fail host.dll
+folder D:\m\
+file Ａ.asi
+file a.b.asi
+file Ünï.asi
+folder mods
+file ..
+file two words.asi
+file tool.dLL
+file Extra.asi
+file plain.dll
+file Alpha.asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+folder C:\Larp\mods
+file Ａ.asi
+file .asi
+file plain.dll
+end
+case
+folder D:\m\
+file beta.dll
+file x.asi.dll
+file zeta.dll
+file host.asi
+file two words.asi
+file Zeta.asi
+file Host.dll
+file HOST.DLL
+folder C:\Larp\bin\mods
+file beta.dll
+file x.asi.dll
+file .asi
+file �.dll
+file Host.dll
+file host.asi
+file 😀.asi
+file Extra.asi
+file Zeta.asi
+file plain.dll
+file menu.Asi
+file 日本.dll
+folder mods
+file HOST.DLL
+file ünï.asi
+folder C:\Larp\mods
+file menu.Asi
+file asi
+file readme.txt
+file noext
+file alpha.ASI
+end
+case
+fail Ünï.asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file zeta.dll
+file plain.dll
+file Ａ.asi
+file alpha.ASI
+file a.b.asi
+file menu.Asi
+folder C:\Larp\bin\mods
+file Beta.DLL
+file host.dll
+file 😀.asi
+file asi
+end
+case
+fail .
+fail tool.dLL
+fail Host.dll.asi
+fail Alpha.asi
+folder D:\m\
+file asi
+file zeta.dll
+file Host.dll
+file Zeta.asi
+file Beta.DLL
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file Alpha.asi
+file 😀.asi
+file two words.asi
+file noext
+folder C:\Larp\mods
+file zeta.dll
+file asi
+file Ａ.asi
+folder C:\Larp\bin\mods
+file .
+file readme.txt
+end
+case
+fail dll.
+fail Alpha.asi
+fail two words.asi
+fail ..
+folder C:\Larp\bin\mods
+file host.asi
+file Ａ.asi
+folder mods
+file Alpha.asi
+file host.asi
+file two words.asi
+folder C:\Larp\mods
+file two words.asi
+file readme.txt
+file host.dll
+file Ünï.asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file .
+file plain.dll
+end
+case
+fail alpha.ASI
+folder C:\Larp\bin\mods
+file Host.dll.asi
+file Zeta.asi
+file Beta.DLL
+folder mods
+folder D:\m\
+file Host.dll.asi
+file HOST.DLL
+file �.dll
+file ..
+file .
+file asi
+file menu.Asi
+file plain.dll
+file Ａ.asi
+file beta.dll
+file .asi
+file host.asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file .
+file menu.Asi
+file Alpha.asi
+file .asi
+end
+case
+fail Ａ.asi
+folder mods
+file ünï.asi
+file plain.dll
+folder C:\Larp\mods
+file host.asi
+file .asi
+file HOST.DLL
+file dll.
+file Extra.asi
+file �.dll
+file asi
+file 日本.dll
+file Host.dll.asi
+file readme.txt
+file Ünï.asi
+file Alpha.asi
+folder D:\m\
+file x.asi.dll
+file Alpha.asi
+file host.dll
+file Extra.asi
+file readme.txt
+file menu.Asi
+file Zeta.asi
+file 😀.asi
+end
+case
+fail plain.dll
+fail �.dll
+fail Host.dll
+fail host.dll
+folder C:\Larp\bin\mods
+file a.b.asi
+file dll.
+end
+case
+folder C:\Larp\mods
+file Host.dll.asi
+file noext
+file menu.Asi
+folder C:\Larp\bin\mods
+file plain.dll
+file Zeta.asi
+file host.asi
+file x.asi.dll
+file tool.dLL
+end
+case
+folder mods
+file noext
+file readme.txt
+end
+case
+folder C:\Larp\bin\mods
+file 😀.asi
+file ünï.asi
+end
+case
+fail .
+fail 日本.dll
+fail beta.dll
+fail menu.Asi
+folder C:\Larp\mods
+file 😀.asi
+file plain.dll
+end
+case
+folder mods
+file asi
+file a.b.asi
+file tool.dLL
+folder C:\Larp\mods
+file HOST.DLL
+file tool.dLL
+file Extra.asi
+file .asi
+file readme.txt
+folder D:\m\
+end
+case
+fail 😀.asi
+folder C:\Larp\bin\mods
+file Host.dll.asi
+file .
+file .asi
+file dll.
+file dll.
+file Host.dll
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file 😀.asi
+file two words.asi
+file host.dll
+end
+case
+fail ünï.asi
+fail .asi
+fail menu.Asi
+fail Host.dll.asi
+folder C:\Larp\bin\mods
+file ünï.asi
+file dll.
+file Host.dll
+end
+case
+fail noext
+fail zeta.dll
+folder D:\m\
+file Host.dll.asi
+file 日本.dll
+file two words.asi
+end
+case
+fail �.dll
+folder mods
+folder C:\Larp\mods
+file Beta.DLL
+file readme.txt
+file .
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file ..
+file tool.dLL
+file HOST.DLL
+folder D:\m\
+file �.dll
+file .
+end
+case
+fail readme.txt
+folder D:\m\
+file Extra.asi
+file host.asi
+file a.b.asi
+file ..
+folder C:\Users\me\AppData\Local\larp-neo\mods
+folder C:\Larp\bin\mods
+file menu.Asi
+file host.asi
+file Ａ.asi
+file Extra.asi
+end
+case
+folder D:\m\
+file Beta.DLL
+end
+case
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file ünï.asi
+file alpha.ASI
+file asi
+end
+case
+folder mods
+file two words.asi
+file Extra.asi
+file .asi
+file menu.Asi
+file plain.dll
+file Beta.DLL
+file Host.dll
+file 日本.dll
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file Alpha.asi
+file 日本.dll
+file Ａ.asi
+folder C:\Larp\bin\mods
+file ..
+file zeta.dll
+folder D:\m\
+file menu.Asi
+file .asi
+file 日本.dll
+file Beta.DLL
+end
+case
+fail a.b.asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file dll.
+folder mods
+file menu.Asi
+file Host.dll
+file Alpha.asi
+file Extra.asi
+file plain.dll
+file Ａ.asi
+file HOST.DLL
+file tool.dLL
+file Zeta.asi
+file x.asi.dll
+file asi
+file Host.dll.asi
+folder D:\m\
+file readme.txt
+file x.asi.dll
+file ünï.asi
+file menu.Asi
+file Alpha.asi
+folder C:\Larp\mods
+file Extra.asi
+file �.dll
+file menu.Asi
+file asi
+file Host.dll.asi
+file ünï.asi
+file readme.txt
+file Ａ.asi
+end
+case
+fail dll.
+folder mods
+file two words.asi
+file Ａ.asi
+file dll.
+file ..
+file a.b.asi
+file Ünï.asi
+file x.asi.dll
+file .
+end
+case
+folder D:\m\
+file two words.asi
+file Alpha.asi
+file Beta.DLL
+folder C:\Larp\mods
+file plain.dll
+file .
+file alpha.ASI
+file menu.Asi
+file beta.dll
+folder C:\Larp\bin\mods
+folder mods
+file ..
+file Ünï.asi
+file Zeta.asi
+file zeta.dll
+file x.asi.dll
+file a.b.asi
+end
+case
+fail dll.
+fail Beta.DLL
+fail readme.txt
+fail Ａ.asi
+folder C:\Larp\mods
+file 日本.dll
+file host.dll
+file .asi
+folder D:\m\
+file asi
+file alpha.ASI
+file Beta.DLL
+file .
+file �.dll
+file Zeta.asi
+folder mods
+file 日本.dll
+file zeta.dll
+file noext
+file x.asi.dll
+file Zeta.asi
+file Extra.asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file Ünï.asi
+file x.asi.dll
+file �.dll
+file two words.asi
+file plain.dll
+end
+case
+fail x.asi.dll
+fail Beta.DLL
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file 日本.dll
+file two words.asi
+file plain.dll
+end
+case
+fail menu.Asi
+fail .
+folder C:\Larp\bin\mods
+file Extra.asi
+file a.b.asi
+file ünï.asi
+end
+case
+folder D:\m\
+file Host.dll.asi
+file .asi
+file host.dll
+file asi
+file Ａ.asi
+file dll.
+file Ünï.asi
+file Host.dll
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file Ünï.asi
+file tool.dLL
+file ünï.asi
+end
+case
+folder C:\Larp\mods
+file zeta.dll
+file HOST.DLL
+file Alpha.asi
+file ünï.asi
+file Ａ.asi
+file Zeta.asi
+file .
+file ünï.asi
+file Beta.DLL
+file Ünï.asi
+file readme.txt
+file a.b.asi
+folder D:\m\
+file Alpha.asi
+file Alpha.asi
+file 😀.asi
+file Extra.asi
+file host.asi
+file Alpha.asi
+file 😀.asi
+file Host.dll
+file host.dll
+file .asi
+file 日本.dll
+file .asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file alpha.ASI
+file Ａ.asi
+folder mods
+end
+case
+fail Alpha.asi
+fail host.asi
+fail tool.dLL
+fail ..
+folder D:\m\
+file Ünï.asi
+file 日本.dll
+file host.dll
+file HOST.DLL
+file Host.dll
+file Host.dll.asi
+end
+case
+fail Host.dll
+fail tool.dLL
+fail zeta.dll
+fail dll.
+folder D:\m\
+folder mods
+file ünï.asi
+file Ａ.asi
+end
+case
+folder mods
+file Host.dll.asi
+file Host.dll
+file alpha.ASI
+file HOST.DLL
+file Extra.asi
+file x.asi.dll
+file ..
+file Alpha.asi
+file dll.
+file readme.txt
+file ünï.asi
+file beta.dll
+folder C:\Larp\mods
+file .asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file x.asi.dll
+file Host.dll.asi
+folder D:\m\
+file Host.dll.asi
+file beta.dll
+file a.b.asi
+file host.dll
+file plain.dll
+file Host.dll
+file ünï.asi
+file Ünï.asi
+file .
+file 日本.dll
+file ..
+file x.asi.dll
+end
+case
+folder C:\Larp\mods
+file Alpha.asi
+file HOST.DLL
+file alpha.ASI
+file a.b.asi
+file beta.dll
+end
+case
+fail Zeta.asi
+fail asi
+folder mods
+folder D:\m\
+file a.b.asi
+end
+case
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file host.dll
+file menu.Asi
+file Ａ.asi
+file beta.dll
+file 😀.asi
+folder C:\Larp\bin\mods
+file beta.dll
+end
+case
+fail Host.dll
+fail noext
+folder mods
+file tool.dLL
+file zeta.dll
+file 日本.dll
+file ünï.asi
+file Alpha.asi
+file host.asi
+folder C:\Larp\mods
+file x.asi.dll
+file zeta.dll
+file ünï.asi
+file tool.dLL
+folder D:\m\
+end
+case
+folder mods
+folder C:\Larp\mods
+file menu.Asi
+file Beta.DLL
+file HOST.DLL
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file tool.dLL
+file Beta.DLL
+end
+case
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file Ａ.asi
+file �.dll
+file menu.Asi
+file ünï.asi
+folder C:\Larp\mods
+file zeta.dll
+file ..
+file dll.
+file HOST.DLL
+file 😀.asi
+end
+case
+folder D:\m\
+file x.asi.dll
+file host.dll
+file Zeta.asi
+file �.dll
+folder mods
+file Zeta.asi
+file plain.dll
+file asi
+file zeta.dll
+file ..
+folder C:\Larp\bin\mods
+file Extra.asi
+file Host.dll
+file beta.dll
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file �.dll
+file tool.dLL
+file beta.dll
+file dll.
+file menu.Asi
+file asi
+file ünï.asi
+file alpha.ASI
+end
+case
+fail readme.txt
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file .
+file alpha.ASI
+file beta.dll
+folder C:\Larp\mods
+file ..
+file readme.txt
+file two words.asi
+file .asi
+file host.asi
+file Ａ.asi
+file alpha.ASI
+file HOST.DLL
+end
+case
+folder D:\m\
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file Ünï.asi
+file .asi
+file plain.dll
+file .
+file noext
+file ünï.asi
+file Zeta.asi
+file readme.txt
+folder mods
+file asi
+file readme.txt
+file Extra.asi
+file zeta.dll
+file menu.Asi
+file Beta.DLL
+file ..
+file ünï.asi
+file noext
+file tool.dLL
+file Alpha.asi
+file dll.
+folder C:\Larp\mods
+file readme.txt
+file dll.
+file a.b.asi
+end
+case
+fail a.b.asi
+folder D:\m\
+folder C:\Larp\mods
+file Ａ.asi
+file two words.asi
+file a.b.asi
+file 日本.dll
+file dll.
+file HOST.DLL
+file Extra.asi
+file asi
+file host.asi
+file �.dll
+file host.dll
+file Host.dll
+folder C:\Larp\bin\mods
+file host.dll
+file Ａ.asi
+file alpha.ASI
+file a.b.asi
+file Alpha.asi
+file Alpha.asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file menu.Asi
+file 😀.asi
+file Host.dll
+file HOST.DLL
+file Ünï.asi
+end
+case
+fail HOST.DLL
+folder mods
+file Alpha.asi
+file dll.
+file tool.dLL
+end
+case
+folder D:\m\
+file .asi
+end
+case
+folder C:\Larp\mods
+file readme.txt
+file �.dll
+file beta.dll
+file .
+file a.b.asi
+file host.dll
+file asi
+file zeta.dll
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file host.asi
+file 日本.dll
+file beta.dll
+folder C:\Larp\bin\mods
+file Zeta.asi
+file beta.dll
+file host.asi
+file ..
+file Host.dll
+file Extra.asi
+file .
+file host.dll
+file a.b.asi
+file two words.asi
+file 日本.dll
+file noext
+folder mods
+file asi
+file beta.dll
+file 😀.asi
+end
+case
+folder C:\Larp\bin\mods
+file ünï.asi
+file Ａ.asi
+folder mods
+file host.asi
+file 😀.asi
+file x.asi.dll
+folder C:\Users\me\AppData\Local\larp-neo\mods
+folder C:\Larp\mods
+file a.b.asi
+file .
+file plain.dll
+end
+case
+fail Host.dll
+fail host.asi
+fail host.dll
+fail Ａ.asi
+folder C:\Larp\mods
+file .asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file beta.dll
+file HOST.DLL
+file 日本.dll
+file noext
+file ..
+file .
+folder C:\Larp\bin\mods
+file a.b.asi
+file two words.asi
+file readme.txt
+file Ａ.asi
+file x.asi.dll
+file ..
+file Alpha.asi
+file host.asi
+file HOST.DLL
+file .
+file Ünï.asi
+file Host.dll.asi
+folder D:\m\
+file Beta.DLL
+file �.dll
+file noext
+file Host.dll.asi
+file HOST.DLL
+end
+case
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file �.dll
+file 日本.dll
+file Host.dll
+end
+case
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file .asi
+file plain.dll
+folder D:\m\
+file HOST.DLL
+file ünï.asi
+folder mods
+file beta.dll
+file host.dll
+file 日本.dll
+file ..
+file two words.asi
+file noext
+folder C:\Larp\bin\mods
+file asi
+file a.b.asi
+file menu.Asi
+end
+case
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file �.dll
+file Ünï.asi
+file tool.dLL
+folder C:\Larp\bin\mods
+file ..
+file readme.txt
+file .
+file Ünï.asi
+folder C:\Larp\mods
+file asi
+file Host.dll
+file x.asi.dll
+file .
+file Extra.asi
+file ..
+file Host.dll.asi
+file alpha.ASI
+folder D:\m\
+file ünï.asi
+file x.asi.dll
+file �.dll
+file noext
+end
+case
+fail noext
+folder C:\Larp\mods
+file asi
+file a.b.asi
+file Alpha.asi
+end
+case
+folder C:\Larp\bin\mods
+file Zeta.asi
+file Beta.DLL
+end
+case
+folder C:\Larp\bin\mods
+file host.dll
+file Extra.asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file x.asi.dll
+file 日本.dll
+file plain.dll
+folder mods
+file �.dll
+file readme.txt
+file readme.txt
+file plain.dll
+file two words.asi
+file two words.asi
+file �.dll
+file readme.txt
+file Beta.DLL
+file a.b.asi
+file Ａ.asi
+file HOST.DLL
+end
+case
+fail �.dll
+folder C:\Larp\bin\mods
+file Ünï.asi
+file plain.dll
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file Extra.asi
+file Extra.asi
+folder D:\m\
+folder mods
+file asi
+file plain.dll
+end
+case
+fail HOST.DLL
+folder mods
+file Host.dll
+file ünï.asi
+file dll.
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file menu.Asi
+file ünï.asi
+file 😀.asi
+file asi
+file Ünï.asi
+file host.asi
+file �.dll
+file tool.dLL
+folder C:\Larp\bin\mods
+file .
+file beta.dll
+file asi
+folder D:\m\
+file ..
+file tool.dLL
+file Host.dll
+end
+case
+fail Ａ.asi
+folder D:\m\
+file Zeta.asi
+file plain.dll
+file .
+file readme.txt
+file tool.dLL
+file ..
+file HOST.DLL
+file alpha.ASI
+folder C:\Larp\mods
+file Host.dll.asi
+file plain.dll
+end
+case
+folder C:\Larp\bin\mods
+file ..
+end
+case
+fail two words.asi
+folder C:\Larp\mods
+file a.b.asi
+file host.asi
+file Ａ.asi
+file �.dll
+file 日本.dll
+file x.asi.dll
+file host.dll
+file ünï.asi
+file beta.dll
+file Alpha.asi
+file Host.dll
+file noext
+end
+case
+fail Beta.DLL
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file two words.asi
+folder D:\m\
+file zeta.dll
+folder C:\Larp\bin\mods
+file Zeta.asi
+end
+case
+folder C:\Larp\mods
+file plain.dll
+file HOST.DLL
+file alpha.ASI
+file Extra.asi
+folder C:\Larp\bin\mods
+file plain.dll
+file HOST.DLL
+file beta.dll
+end
+case
+folder C:\Larp\bin\mods
+file Extra.asi
+file Alpha.asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file tool.dLL
+file host.asi
+file Host.dll
+end
+case
+fail zeta.dll
+folder C:\Larp\bin\mods
+folder D:\m\
+file menu.Asi
+file ünï.asi
+end
+case
+fail Extra.asi
+folder D:\m\
+file Alpha.asi
+file noext
+file .
+file Ünï.asi
+file Zeta.asi
+file a.b.asi
+file plain.dll
+file dll.
+folder C:\Larp\mods
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file Ünï.asi
+file dll.
+file Beta.DLL
+file dll.
+file Beta.DLL
+file tool.dLL
+file host.asi
+file asi
+end
+case
+fail readme.txt
+folder D:\m\
+file a.b.asi
+file asi
+file 😀.asi
+file beta.dll
+file plain.dll
+file Ａ.asi
+file x.asi.dll
+file menu.Asi
+file 日本.dll
+file .
+file HOST.DLL
+file host.asi
+folder C:\Larp\bin\mods
+file alpha.ASI
+file dll.
+file .asi
+file Alpha.asi
+file beta.dll
+file host.asi
+folder C:\Larp\mods
+file beta.dll
+file alpha.ASI
+end
+case
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file Beta.DLL
+file host.dll
+folder mods
+file host.dll
+file Alpha.asi
+file Host.dll
+folder C:\Larp\mods
+file beta.dll
+file ünï.asi
+file 日本.dll
+file Zeta.asi
+file dll.
+file readme.txt
+file x.asi.dll
+file Host.dll.asi
+end
+case
+fail x.asi.dll
+fail readme.txt
+fail ünï.asi
+fail asi
+folder C:\Larp\mods
+file readme.txt
+file asi
+file x.asi.dll
+file two words.asi
+file host.dll
+file .
+file dll.
+file noext
+file 日本.dll
+file beta.dll
+file Ünï.asi
+file zeta.dll
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file 😀.asi
+file asi
+folder mods
+file Ａ.asi
+file 日本.dll
+file x.asi.dll
+file .
+file Alpha.asi
+end
+case
+folder mods
+file HOST.DLL
+file Host.dll.asi
+file Host.dll
+folder C:\Larp\mods
+file two words.asi
+file x.asi.dll
+file tool.dLL
+file Ａ.asi
+folder D:\m\
+file beta.dll
+file zeta.dll
+file alpha.ASI
+file zeta.dll
+file .asi
+file menu.Asi
+file readme.txt
+file .
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file two words.asi
+file tool.dLL
+file noext
+end
+case
+fail host.asi
+folder C:\Larp\bin\mods
+file alpha.ASI
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file readme.txt
+file tool.dLL
+folder C:\Larp\mods
+end
+case
+folder C:\Larp\bin\mods
+file Ünï.asi
+file HOST.DLL
+file asi
+end
+case
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file Host.dll
+file 😀.asi
+file readme.txt
+file ..
+file �.dll
+file ünï.asi
+file HOST.DLL
+file host.dll
+file Alpha.asi
+file Extra.asi
+file plain.dll
+file asi
+folder mods
+file x.asi.dll
+folder D:\m\
+file zeta.dll
+file Ünï.asi
+file host.dll
+file .asi
+file Host.dll.asi
+file 日本.dll
+end
+case
+fail Ａ.asi
+folder C:\Larp\bin\mods
+file x.asi.dll
+file dll.
+file ..
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file menu.Asi
+file Ünï.asi
+file x.asi.dll
+folder C:\Larp\mods
+file Host.dll.asi
+file Alpha.asi
+end
+case
+folder mods
+file menu.Asi
+file zeta.dll
+end
+case
+fail two words.asi
+folder mods
+file host.asi
+file readme.txt
+file tool.dLL
+file asi
+file a.b.asi
+file Extra.asi
+file menu.Asi
+file HOST.DLL
+file Ａ.asi
+file ..
+file zeta.dll
+file beta.dll
+end
+case
+fail Beta.DLL
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file .
+file beta.dll
+file 😀.asi
+file Zeta.asi
+file tool.dLL
+file Beta.DLL
+file Ünï.asi
+file plain.dll
+folder C:\Larp\mods
+file Alpha.asi
+file host.asi
+file Host.dll.asi
+file noext
+file tool.dLL
+file Ünï.asi
+file Extra.asi
+file host.asi
+folder C:\Larp\bin\mods
+end
+case
+fail 日本.dll
+fail Ünï.asi
+fail two words.asi
+fail dll.
+folder D:\m\
+file Host.dll.asi
+file Ünï.asi
+file ..
+file Beta.DLL
+file 😀.asi
+file ünï.asi
+file x.asi.dll
+file dll.
+end
+case
+folder mods
+file Beta.DLL
+file Ünï.asi
+file 日本.dll
+file Ａ.asi
+file asi
+file readme.txt
+file a.b.asi
+file host.asi
+file alpha.ASI
+file beta.dll
+file HOST.DLL
+file .
+folder C:\Larp\mods
+file menu.Asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file Zeta.asi
+file Host.dll
+file Beta.DLL
+file beta.dll
+file a.b.asi
+folder D:\m\
+file host.dll
+file 日本.dll
+file .asi
+end
+case
+fail ..
+fail noext
+fail beta.dll
+fail Zeta.asi
+folder C:\Larp\mods
+file Ａ.asi
+file noext
+file dll.
+file 日本.dll
+file ünï.asi
+folder mods
+file tool.dLL
+file .
+file Extra.asi
+end
+case
+fail .asi
+folder C:\Larp\bin\mods
+file ünï.asi
+file .asi
+file ..
+file Beta.DLL
+file plain.dll
+file .
+file Host.dll
+file 😀.asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file host.dll
+file Host.dll.asi
+file Ünï.asi
+file .
+file x.asi.dll
+file noext
+folder mods
+file �.dll
+file 日本.dll
+file noext
+file host.dll
+file tool.dLL
+file dll.
+file Host.dll.asi
+file plain.dll
+file zeta.dll
+file host.asi
+file Ａ.asi
+file menu.Asi
+end
+case
+folder D:\m\
+file Ａ.asi
+file 日本.dll
+file Zeta.asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file Host.dll
+file plain.dll
+file asi
+folder C:\Larp\mods
+folder mods
+file Host.dll
+file 日本.dll
+file menu.Asi
+file Host.dll.asi
+file readme.txt
+file x.asi.dll
+file asi
+file a.b.asi
+end
+case
+folder D:\m\
+file �.dll
+file readme.txt
+file beta.dll
+folder mods
+file Beta.DLL
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file 😀.asi
+file Host.dll
+file �.dll
+end
+case
+fail Extra.asi
+folder C:\Larp\mods
+file 日本.dll
+file 😀.asi
+file asi
+folder D:\m\
+file Beta.DLL
+file Host.dll.asi
+file asi
+file alpha.ASI
+file menu.Asi
+file dll.
+end
+case
+fail .asi
+fail two words.asi
+folder C:\Larp\mods
+file Ünï.asi
+file Zeta.asi
+folder D:\m\
+file 日本.dll
+file zeta.dll
+file Ａ.asi
+file tool.dLL
+file asi
+folder mods
+file x.asi.dll
+file .asi
+file ..
+file Host.dll.asi
+end
+case
+folder D:\m\
+file beta.dll
+file tool.dLL
+file Host.dll
+folder C:\Larp\mods
+file .asi
+file HOST.DLL
+file Host.dll.asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file Ａ.asi
+file readme.txt
+file .asi
+end
+case
+folder C:\Larp\bin\mods
+file HOST.DLL
+file Extra.asi
+file 日本.dll
+file alpha.ASI
+file Beta.DLL
+file Alpha.asi
+folder mods
+file beta.dll
+file plain.dll
+file asi
+folder C:\Larp\mods
+file asi
+file alpha.ASI
+end
+case
+folder mods
+file Host.dll.asi
+file host.asi
+file plain.dll
+file ..
+folder D:\m\
+file 日本.dll
+file �.dll
+file asi
+end
+case
+fail menu.Asi
+folder C:\Larp\mods
+file �.dll
+file asi
+file Extra.asi
+folder C:\Larp\bin\mods
+file asi
+folder D:\m\
+file .
+file 😀.asi
+end
+case
+fail host.asi
+folder mods
+file .asi
+file dll.
+file alpha.ASI
+file Alpha.asi
+file .
+file two words.asi
+file Zeta.asi
+file ünï.asi
+file Ünï.asi
+file Ａ.asi
+file a.b.asi
+file noext
+folder D:\m\
+file Ａ.asi
+file readme.txt
+file 😀.asi
+file 日本.dll
+file .asi
+file two words.asi
+file noext
+file beta.dll
+file HOST.DLL
+file Beta.DLL
+file ..
+file menu.Asi
+folder C:\Larp\mods
+file alpha.ASI
+file zeta.dll
+file beta.dll
+file menu.Asi
+file �.dll
+file noext
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file beta.dll
+file asi
+file Host.dll
+file menu.Asi
+file zeta.dll
+file host.dll
+end
+case
+folder C:\Larp\mods
+file alpha.ASI
+file menu.Asi
+file Extra.asi
+file dll.
+file two words.asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file Ünï.asi
+file Alpha.asi
+file Host.dll.asi
+file Zeta.asi
+file dll.
+file x.asi.dll
+file host.dll
+file HOST.DLL
+file 😀.asi
+file Beta.DLL
+file 日本.dll
+file host.asi
+folder D:\m\
+file tool.dLL
+file beta.dll
+file Ünï.asi
+file Extra.asi
+file ..
+file two words.asi
+file dll.
+file Zeta.asi
+end
+case
+fail readme.txt
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file dll.
+file Host.dll
+file Ａ.asi
+file plain.dll
+file .
+folder C:\Larp\bin\mods
+file ..
+file a.b.asi
+file Host.dll.asi
+end
+case
+folder C:\Larp\mods
+file Host.dll
+file Host.dll.asi
+file ..
+file two words.asi
+file Ünï.asi
+file 日本.dll
+file noext
+file .
+file Zeta.asi
+file tool.dLL
+file 😀.asi
+file asi
+end
+case
+fail Host.dll
+folder D:\m\
+folder C:\Larp\bin\mods
+file host.asi
+file .asi
+file Host.dll.asi
+file alpha.ASI
+file ..
+file dll.
+file asi
+file Extra.asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file a.b.asi
+file host.dll
+file dll.
+file Beta.DLL
+file asi
+file Ünï.asi
+end
+case
+fail two words.asi
+folder C:\Larp\bin\mods
+file beta.dll
+file tool.dLL
+folder D:\m\
+file 😀.asi
+file .asi
+end
+case
+folder C:\Larp\mods
+file Host.dll.asi
+folder mods
+file host.asi
+file Zeta.asi
+file alpha.ASI
+file ..
+folder C:\Larp\bin\mods
+file ünï.asi
+file plain.dll
+file Alpha.asi
+file beta.dll
+folder D:\m\
+file beta.dll
+end
+case
+fail Host.dll.asi
+folder mods
+file zeta.dll
+folder D:\m\
+file HOST.DLL
+file Host.dll
+file ünï.asi
+file 日本.dll
+file HOST.DLL
+file Alpha.asi
+file asi
+file noext
+file Beta.DLL
+file ..
+file asi
+file a.b.asi
+folder C:\Larp\bin\mods
+file �.dll
+file noext
+folder C:\Larp\mods
+file menu.Asi
+file �.dll
+file ünï.asi
+file Host.dll
+file dll.
+file 日本.dll
+file Zeta.asi
+file ..
+file tool.dLL
+file Extra.asi
+file x.asi.dll
+file Ünï.asi
+end
+case
+fail a.b.asi
+fail host.asi
+folder C:\Larp\mods
+file Host.dll
+file Extra.asi
+file Beta.DLL
+file ünï.asi
+file Ａ.asi
+folder D:\m\
+file ünï.asi
+file ..
+file beta.dll
+file HOST.DLL
+file two words.asi
+file .
+file host.dll
+file �.dll
+file �.dll
+file host.asi
+file readme.txt
+file ..
+end
+case
+fail Zeta.asi
+fail two words.asi
+fail �.dll
+fail Ａ.asi
+folder mods
+end
+case
+fail menu.Asi
+folder D:\m\
+file plain.dll
+file alpha.ASI
+file HOST.DLL
+file ünï.asi
+file beta.dll
+folder C:\Larp\mods
+file alpha.ASI
+file ..
+file Ünï.asi
+file two words.asi
+folder mods
+file readme.txt
+file Host.dll.asi
+folder C:\Larp\bin\mods
+file a.b.asi
+file �.dll
+file .asi
+file two words.asi
+file ünï.asi
+file ..
+file Ａ.asi
+file tool.dLL
+file 😀.asi
+file .
+file Extra.asi
+file Zeta.asi
+end
+case
+fail Ünï.asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file beta.dll
+file Host.dll
+file alpha.ASI
+folder D:\m\
+file x.asi.dll
+file 😀.asi
+file a.b.asi
+folder C:\Larp\mods
+file .
+file x.asi.dll
+file Zeta.asi
+end
+case
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file ünï.asi
+file Ünï.asi
+file tool.dLL
+file HOST.DLL
+file Ａ.asi
+file beta.dll
+file plain.dll
+file host.asi
+file noext
+file a.b.asi
+file alpha.ASI
+file Extra.asi
+folder D:\m\
+file 日本.dll
+file alpha.ASI
+file .
+folder C:\Larp\bin\mods
+file zeta.dll
+file Ａ.asi
+file Host.dll
+file plain.dll
+folder C:\Larp\mods
+file alpha.ASI
+file ..
+file host.asi
+file host.dll
+file two words.asi
+file tool.dLL
+file readme.txt
+file Zeta.asi
+end
+case
+fail beta.dll
+fail 日本.dll
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file tool.dLL
+file menu.Asi
+file a.b.asi
+file asi
+folder C:\Larp\mods
+file Alpha.asi
+file 日本.dll
+file ünï.asi
+file host.asi
+file x.asi.dll
+file Ünï.asi
+file Beta.DLL
+file a.b.asi
+file dll.
+file ..
+file .asi
+file HOST.DLL
+end
+case
+fail Alpha.asi
+fail two words.asi
+fail Ａ.asi
+fail Beta.DLL
+folder D:\m\
+file beta.dll
+file Host.dll
+folder mods
+file host.asi
+file a.b.asi
+file �.dll
+file Ünï.asi
+file dll.
+file zeta.dll
+file plain.dll
+file readme.txt
+end
+case
+folder D:\m\
+file plain.dll
+file host.dll
+file Alpha.asi
+file 日本.dll
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file x.asi.dll
+file Ünï.asi
+file HOST.DLL
+file ünï.asi
+file zeta.dll
+file asi
+folder C:\Larp\bin\mods
+file ünï.asi
+file 😀.asi
+file two words.asi
+file menu.Asi
+folder C:\Larp\mods
+file Extra.asi
+file tool.dLL
+file Alpha.asi
+end
+case
+fail 😀.asi
+fail Alpha.asi
+fail host.asi
+fail tool.dLL
+folder C:\Users\me\AppData\Local\larp-neo\mods
+folder D:\m\
+file Zeta.asi
+file host.dll
+file HOST.DLL
+end
+case
+folder mods
+file a.b.asi
+file beta.dll
+file Host.dll
+file Host.dll.asi
+file 😀.asi
+file .asi
+file menu.Asi
+file alpha.ASI
+end
+case
+fail Beta.DLL
+folder D:\m\
+file Zeta.asi
+file 日本.dll
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file tool.dLL
+file .asi
+file readme.txt
+end
+case
+folder D:\m\
+file Alpha.asi
+folder C:\Larp\bin\mods
+file two words.asi
+file x.asi.dll
+file �.dll
+file Host.dll
+end
+case
+folder mods
+file readme.txt
+file menu.Asi
+file Alpha.asi
+file alpha.ASI
+file .
+file asi
+file Host.dll.asi
+file .asi
+folder C:\Larp\mods
+file �.dll
+file two words.asi
+file 日本.dll
+file readme.txt
+file Zeta.asi
+file beta.dll
+file zeta.dll
+file asi
+file Ａ.asi
+file 😀.asi
+file host.dll
+file host.asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file readme.txt
+end
+case
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file Host.dll.asi
+file menu.Asi
+file .asi
+folder C:\Larp\bin\mods
+file Ünï.asi
+end
+case
+folder C:\Larp\mods
+file host.asi
+file Ａ.asi
+file menu.Asi
+file beta.dll
+file plain.dll
+file a.b.asi
+file 日本.dll
+file asi
+folder D:\m\
+file Ünï.asi
+file Host.dll.asi
+file dll.
+folder C:\Larp\bin\mods
+end
+case
+fail 日本.dll
+fail ünï.asi
+fail Alpha.asi
+fail Host.dll.asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+end
+case
+folder mods
+file .asi
+file asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file ünï.asi
+file x.asi.dll
+file .asi
+file tool.dLL
+file Zeta.asi
+file HOST.DLL
+file zeta.dll
+file a.b.asi
+file 😀.asi
+file Ünï.asi
+file .
+file two words.asi
+end
+case
+fail ..
+fail a.b.asi
+fail �.dll
+fail .asi
+folder D:\m\
+file 😀.asi
+file menu.Asi
+file .
+file asi
+file x.asi.dll
+file Ａ.asi
+file alpha.ASI
+file Extra.asi
+file .asi
+file plain.dll
+file host.asi
+file menu.Asi
+folder C:\Larp\bin\mods
+file Beta.DLL
+file readme.txt
+file dll.
+file HOST.DLL
+file Host.dll.asi
+folder C:\Larp\mods
+file Beta.DLL
+file �.dll
+file Host.dll.asi
+file ..
+file two words.asi
+end
+case
+fail 😀.asi
+folder C:\Larp\bin\mods
+file ..
+file alpha.ASI
+file readme.txt
+file .
+file plain.dll
+folder D:\m\
+file x.asi.dll
+file noext
+file alpha.ASI
+file .
+file dll.
+file readme.txt
+end
+case
+fail 日本.dll
+folder D:\m\
+file menu.Asi
+file 日本.dll
+file Ünï.asi
+folder C:\Larp\mods
+file readme.txt
+file asi
+file x.asi.dll
+file host.asi
+file 日本.dll
+file Host.dll.asi
+file a.b.asi
+file Ünï.asi
+end
+case
+fail Zeta.asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file Ünï.asi
+file Ａ.asi
+file dll.
+file Beta.DLL
+file plain.dll
+end
+case
+fail zeta.dll
+folder C:\Larp\mods
+file dll.
+file Ünï.asi
+file Host.dll.asi
+folder C:\Larp\bin\mods
+file Ａ.asi
+file Beta.DLL
+file host.asi
+file Ａ.asi
+file tool.dLL
+file tool.dLL
+file Extra.asi
+file x.asi.dll
+file beta.dll
+file HOST.DLL
+file dll.
+file two words.asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file �.dll
+file Beta.DLL
+file readme.txt
+file HOST.DLL
+file zeta.dll
+end
+case
+folder C:\Larp\mods
+file host.asi
+file Zeta.asi
+file host.asi
+file readme.txt
+file two words.asi
+file Ａ.asi
+folder C:\Larp\bin\mods
+file alpha.ASI
+file Ａ.asi
+file a.b.asi
+file Alpha.asi
+file HOST.DLL
+file .asi
+file tool.dLL
+file x.asi.dll
+file 😀.asi
+file host.asi
+file ..
+file beta.dll
+end
+case
+folder C:\Larp\mods
+file plain.dll
+file Beta.DLL
+file Extra.asi
+folder D:\m\
+file beta.dll
+file ünï.asi
+file tool.dLL
+folder C:\Larp\bin\mods
+file menu.Asi
+end
+case
+fail ..
+folder C:\Larp\mods
+file menu.Asi
+end
+case
+fail two words.asi
+folder D:\m\
+file x.asi.dll
+file zeta.dll
+file noext
+file .
+file .asi
+folder mods
+file Host.dll
+file 日本.dll
+file HOST.DLL
+file 😀.asi
+file beta.dll
+file �.dll
+file zeta.dll
+file Beta.DLL
+file dll.
+file plain.dll
+file Zeta.asi
+file alpha.ASI
+folder C:\Larp\mods
+file readme.txt
+file Ünï.asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file .
+file zeta.dll
+end
+case
+folder C:\Larp\bin\mods
+file noext
+file alpha.ASI
+file Host.dll.asi
+file zeta.dll
+file .
+file Host.dll.asi
+file asi
+file 😀.asi
+folder D:\m\
+file 😀.asi
+file Ünï.asi
+file .
+file x.asi.dll
+file menu.Asi
+file dll.
+file Host.dll.asi
+file ünï.asi
+file �.dll
+file zeta.dll
+file two words.asi
+file alpha.ASI
+folder C:\Users\me\AppData\Local\larp-neo\mods
+end
+case
+fail beta.dll
+fail Zeta.asi
+fail dll.
+fail x.asi.dll
+folder mods
+file Ünï.asi
+file �.dll
+file Ａ.asi
+file a.b.asi
+folder D:\m\
+file noext
+file host.dll
+file menu.Asi
+file two words.asi
+file ..
+file beta.dll
+file Alpha.asi
+file 😀.asi
+file Beta.DLL
+file �.dll
+file asi
+file .asi
+end
+case
+folder C:\Larp\bin\mods
+file two words.asi
+file �.dll
+file asi
+file host.asi
+file 😀.asi
+file Beta.DLL
+file readme.txt
+file menu.Asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+end
+case
+fail tool.dLL
+folder C:\Larp\bin\mods
+file Host.dll.asi
+file plain.dll
+file dll.
+file .
+file beta.dll
+file noext
+file HOST.DLL
+file Ａ.asi
+file host.asi
+file 😀.asi
+file plain.dll
+file plain.dll
+folder D:\m\
+file host.asi
+folder mods
+file Alpha.asi
+file readme.txt
+file host.dll
+folder C:\Larp\mods
+file 😀.asi
+file beta.dll
+file menu.Asi
+file HOST.DLL
+end
+case
+fail ..
+fail Ａ.asi
+fail Alpha.asi
+fail 😀.asi
+folder D:\m\
+file HOST.DLL
+file alpha.ASI
+folder C:\Larp\bin\mods
+file menu.Asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file �.dll
+file host.asi
+file .
+file asi
+folder C:\Larp\mods
+file alpha.ASI
+file readme.txt
+end
+case
+fail host.dll
+folder C:\Larp\mods
+file menu.Asi
+file .asi
+file x.asi.dll
+file alpha.ASI
+folder D:\m\
+end
+case
+fail HOST.DLL
+fail host.asi
+folder D:\m\
+file tool.dLL
+file Zeta.asi
+file .asi
+file 日本.dll
+file beta.dll
+file Ａ.asi
+file plain.dll
+file noext
+folder mods
+file dll.
+file Host.dll
+file Ünï.asi
+file noext
+folder C:\Larp\mods
+folder C:\Larp\bin\mods
+file Host.dll.asi
+file Extra.asi
+file .
+file asi
+file Zeta.asi
+file 日本.dll
+file 😀.asi
+file readme.txt
+end
+case
+fail �.dll
+folder D:\m\
+file tool.dLL
+file Host.dll.asi
+file .asi
+file Beta.DLL
+file dll.
+file host.asi
+end
+case
+folder D:\m\
+file ünï.asi
+file host.dll
+file menu.Asi
+folder C:\Larp\bin\mods
+folder mods
+file Extra.asi
+end
+case
+fail HOST.DLL
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file beta.dll
+end
+case
+folder C:\Larp\bin\mods
+file alpha.ASI
+file x.asi.dll
+file host.asi
+folder mods
+file Alpha.asi
+file Beta.DLL
+file Alpha.asi
+file dll.
+file plain.dll
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file plain.dll
+file dll.
+file 😀.asi
+folder C:\Larp\mods
+file HOST.DLL
+file 日本.dll
+file host.dll
+file asi
+file Host.dll
+file Alpha.asi
+end
+case
+fail ..
+fail Ａ.asi
+fail a.b.asi
+fail Zeta.asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file 日本.dll
+file alpha.ASI
+file beta.dll
+folder D:\m\
+file asi
+file host.asi
+file dll.
+end
+case
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file noext
+folder C:\Larp\mods
+file 日本.dll
+file beta.dll
+file host.dll
+folder D:\m\
+file x.asi.dll
+file �.dll
+file tool.dLL
+file 😀.asi
+file Ａ.asi
+file host.dll
+folder mods
+file HOST.DLL
+file menu.Asi
+file .
+file a.b.asi
+end
+case
+folder C:\Larp\bin\mods
+file Zeta.asi
+file host.asi
+file 😀.asi
+file beta.dll
+file ünï.asi
+end
+case
+fail tool.dLL
+fail Ａ.asi
+fail noext
+fail a.b.asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file beta.dll
+file .asi
+file host.dll
+file Alpha.asi
+file ünï.asi
+file alpha.ASI
+end
+case
+folder C:\Larp\mods
+file zeta.dll
+file �.dll
+file Beta.DLL
+end
+case
+fail Host.dll
+folder C:\Larp\bin\mods
+file menu.Asi
+folder D:\m\
+file Ａ.asi
+file menu.Asi
+file plain.dll
+file .
+file ünï.asi
+file Beta.DLL
+file noext
+file 😀.asi
+file Zeta.asi
+file 😀.asi
+file .
+file alpha.ASI
+folder mods
+file 😀.asi
+file .asi
+file alpha.ASI
+end
+case
+folder C:\Larp\mods
+file host.asi
+file HOST.DLL
+file a.b.asi
+file .asi
+file Ａ.asi
+file ünï.asi
+file zeta.dll
+file menu.Asi
+file readme.txt
+file Host.dll.asi
+file Host.dll
+file Zeta.asi
+folder mods
+file Host.dll.asi
+file zeta.dll
+file plain.dll
+end
+case
+fail ..
+folder D:\m\
+file .
+file zeta.dll
+file asi
+end
+case
+fail 日本.dll
+folder D:\m\
+file host.dll
+file Ａ.asi
+file Alpha.asi
+folder C:\Larp\mods
+folder mods
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file host.dll
+file beta.dll
+end
+case
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file a.b.asi
+file Host.dll.asi
+file �.dll
+folder mods
+file Alpha.asi
+file Host.dll
+end
+case
+fail .
+folder mods
+file HOST.DLL
+file menu.Asi
+file Zeta.asi
+folder D:\m\
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file readme.txt
+file plain.dll
+file Alpha.asi
+file Ａ.asi
+file �.dll
+file Extra.asi
+file HOST.DLL
+file dll.
+end
+case
+fail .asi
+fail ..
+fail Ünï.asi
+fail menu.Asi
+folder C:\Larp\bin\mods
+file ünï.asi
+file Extra.asi
+file Ａ.asi
+file beta.dll
+file Host.dll
+file readme.txt
+file HOST.DLL
+file asi
+folder C:\Larp\mods
+file dll.
+file alpha.ASI
+file .
+file plain.dll
+file asi
+file noext
+file zeta.dll
+file a.b.asi
+file tool.dLL
+file �.dll
+file HOST.DLL
+file Extra.asi
+end
+case
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file zeta.dll
+file Beta.DLL
+folder D:\m\
+file 日本.dll
+file menu.Asi
+folder mods
+file ..
+folder C:\Larp\bin\mods
+end
+case
+fail Beta.DLL
+folder C:\Larp\mods
+file beta.dll
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file Ａ.asi
+file dll.
+file x.asi.dll
+file �.dll
+folder mods
+file alpha.ASI
+file readme.txt
+file Alpha.asi
+file Host.dll.asi
+file Ａ.asi
+file Ünï.asi
+file 😀.asi
+file a.b.asi
+file dll.
+file Beta.DLL
+file ünï.asi
+file zeta.dll
+end
+case
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file tool.dLL
+file host.dll
+file .asi
+folder D:\m\
+file x.asi.dll
+file Extra.asi
+file ünï.asi
+folder C:\Larp\bin\mods
+file 😀.asi
+file host.dll
+file Host.dll.asi
+file tool.dLL
+end
+case
+folder C:\Larp\bin\mods
+file Alpha.asi
+file noext
+file Beta.DLL
+folder C:\Larp\mods
+file tool.dLL
+file plain.dll
+file 😀.asi
+file host.dll
+file ..
+folder D:\m\
+file Extra.asi
+file �.dll
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file two words.asi
+file Host.dll
+file HOST.DLL
+file Alpha.asi
+end
+case
+folder C:\Larp\mods
+file 日本.dll
+file host.asi
+file x.asi.dll
+folder C:\Larp\bin\mods
+file x.asi.dll
+file HOST.DLL
+file Beta.DLL
+file host.asi
+file .
+file two words.asi
+file readme.txt
+file beta.dll
+folder mods
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file Ünï.asi
+file Host.dll.asi
+file Host.dll
+file 😀.asi
+file .asi
+file two words.asi
+file alpha.ASI
+file host.dll
+file Beta.DLL
+file readme.txt
+file zeta.dll
+file .
+end
+case
+fail .asi
+fail Host.dll
+folder C:\Larp\mods
+file Host.dll.asi
+file Extra.asi
+file Ａ.asi
+file asi
+file zeta.dll
+file plain.dll
+file host.dll
+file ..
+file HOST.DLL
+file Ünï.asi
+file Alpha.asi
+file ünï.asi
+folder C:\Larp\bin\mods
+file Host.dll.asi
+file host.dll
+file 😀.asi
+file menu.Asi
+file a.b.asi
+file 日本.dll
+file .
+file �.dll
+folder mods
+file plain.dll
+file two words.asi
+file 日本.dll
+file HOST.DLL
+file Host.dll.asi
+file alpha.ASI
+file dll.
+file Alpha.asi
+file noext
+file 😀.asi
+file Beta.DLL
+file beta.dll
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file Host.dll
+end
+case
+fail HOST.DLL
+fail two words.asi
+fail Alpha.asi
+fail host.asi
+folder C:\Larp\bin\mods
+file 😀.asi
+file plain.dll
+file HOST.DLL
+folder C:\Larp\mods
+file 😀.asi
+file Ünï.asi
+file alpha.ASI
+end
+case
+folder D:\m\
+file x.asi.dll
+file Alpha.asi
+file asi
+file Extra.asi
+file noext
+file 日本.dll
+file plain.dll
+file zeta.dll
+end
+case
+fail 😀.asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file Zeta.asi
+file dll.
+file 😀.asi
+file two words.asi
+file .asi
+file menu.Asi
+file ünï.asi
+file host.asi
+folder C:\Larp\mods
+file host.asi
+folder mods
+file .
+file Host.dll
+file Alpha.asi
+file zeta.dll
+folder C:\Larp\bin\mods
+file noext
+file beta.dll
+file a.b.asi
+file .asi
+file plain.dll
+end
+case
+fail x.asi.dll
+fail 日本.dll
+folder D:\m\
+file Ünï.asi
+file ünï.asi
+file tool.dLL
+folder C:\Larp\mods
+file dll.
+file plain.dll
+file two words.asi
+folder C:\Larp\bin\mods
+file 日本.dll
+file Ünï.asi
+file a.b.asi
+file dll.
+folder mods
+end
+case
+folder C:\Larp\mods
+file Host.dll.asi
+file menu.Asi
+file Ａ.asi
+file ..
+file host.asi
+folder C:\Larp\bin\mods
+file readme.txt
+file a.b.asi
+file Extra.asi
+file Alpha.asi
+file tool.dLL
+file Ａ.asi
+file 😀.asi
+file zeta.dll
+end
+case
+fail noext
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file .asi
+file Alpha.asi
+file 😀.asi
+file zeta.dll
+file Ünï.asi
+end
+case
+fail host.asi
+folder D:\m\
+file Alpha.asi
+file menu.Asi
+end
+case
+folder C:\Larp\mods
+file readme.txt
+file 😀.asi
+file beta.dll
+file tool.dLL
+file Zeta.asi
+file �.dll
+file plain.dll
+file tool.dLL
+folder mods
+file 日本.dll
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file host.asi
+file noext
+file ..
+file host.dll
+file a.b.asi
+folder C:\Larp\bin\mods
+file two words.asi
+file Ünï.asi
+file HOST.DLL
+file a.b.asi
+file plain.dll
+file �.dll
+end
+case
+fail readme.txt
+fail two words.asi
+fail x.asi.dll
+fail Beta.DLL
+folder C:\Larp\bin\mods
+file Extra.asi
+file Ａ.asi
+file Host.dll.asi
+file two words.asi
+end
+case
+folder mods
+file tool.dLL
+file noext
+file Ünï.asi
+folder D:\m\
+file 😀.asi
+file readme.txt
+file x.asi.dll
+file asi
+file menu.Asi
+file HOST.DLL
+file Alpha.asi
+file 日本.dll
+file Beta.DLL
+file two words.asi
+file Host.dll
+file Ünï.asi
+folder C:\Larp\mods
+file Zeta.asi
+file .
+file menu.Asi
+file Host.dll
+file plain.dll
+file beta.dll
+file alpha.ASI
+file Extra.asi
+end
+case
+fail .asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file readme.txt
+end
+case
+fail Zeta.asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file beta.dll
+file Ａ.asi
+file ..
+file ünï.asi
+file two words.asi
+file Host.dll
+file Ａ.asi
+file Host.dll.asi
+end
+case
+fail .
+folder mods
+file beta.dll
+file asi
+folder C:\Larp\bin\mods
+file alpha.ASI
+file 日本.dll
+file HOST.DLL
+file ..
+file Beta.DLL
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file ..
+file a.b.asi
+file dll.
+folder C:\Larp\mods
+file zeta.dll
+file Ünï.asi
+file menu.Asi
+file HOST.DLL
+file Zeta.asi
+file Host.dll
+end
+case
+folder mods
+file x.asi.dll
+file Beta.DLL
+file menu.Asi
+file HOST.DLL
+file two words.asi
+folder C:\Larp\bin\mods
+file .asi
+file zeta.dll
+file host.dll
+file Beta.DLL
+file Ünï.asi
+file ünï.asi
+end
+case
+fail Alpha.asi
+folder C:\Larp\bin\mods
+file Extra.asi
+file alpha.ASI
+file readme.txt
+file Alpha.asi
+end
+case
+folder D:\m\
+file Alpha.asi
+file plain.dll
+file Extra.asi
+file ünï.asi
+file plain.dll
+folder mods
+file ünï.asi
+file 😀.asi
+file Zeta.asi
+file tool.dLL
+file zeta.dll
+end
+case
+fail Host.dll
+fail 日本.dll
+folder D:\m\
+file x.asi.dll
+folder C:\Larp\bin\mods
+file Extra.asi
+file Ａ.asi
+file .
+file x.asi.dll
+file menu.Asi
+file a.b.asi
+file host.asi
+file noext
+end
+case
+folder D:\m\
+file readme.txt
+file Beta.DLL
+file host.dll
+file Extra.asi
+file Ａ.asi
+file host.asi
+folder C:\Larp\mods
+file Host.dll.asi
+file Zeta.asi
+file two words.asi
+file Extra.asi
+end
+case
+fail HOST.DLL
+folder mods
+folder C:\Larp\mods
+file Zeta.asi
+file .
+file .asi
+file beta.dll
+file x.asi.dll
+file noext
+file plain.dll
+file tool.dLL
+folder C:\Larp\bin\mods
+file plain.dll
+file HOST.DLL
+file Extra.asi
+file Alpha.asi
+file noext
+file .
+file asi
+file zeta.dll
+file .asi
+file Host.dll
+file two words.asi
+file Zeta.asi
+end
+case
+fail tool.dLL
+folder C:\Larp\bin\mods
+end
+case
+folder C:\Larp\bin\mods
+file noext
+file �.dll
+file Alpha.asi
+end
+case
+folder C:\Larp\mods
+file Host.dll.asi
+file 日本.dll
+file beta.dll
+file alpha.ASI
+file beta.dll
+file x.asi.dll
+end
+case
+fail plain.dll
+fail Host.dll
+folder C:\Users\me\AppData\Local\larp-neo\mods
+end
+case
+fail Ünï.asi
+fail .asi
+folder C:\Larp\bin\mods
+file Extra.asi
+file 😀.asi
+file beta.dll
+file ünï.asi
+file menu.Asi
+file two words.asi
+file Beta.DLL
+file readme.txt
+end
+case
+fail HOST.DLL
+folder C:\Larp\mods
+file Zeta.asi
+file noext
+file .asi
+folder mods
+file zeta.dll
+file host.asi
+file 😀.asi
+file Zeta.asi
+file two words.asi
+end
+case
+folder mods
+file Alpha.asi
+file readme.txt
+file Host.dll.asi
+file two words.asi
+file ..
+file .asi
+file Host.dll.asi
+file HOST.DLL
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file Host.dll
+file noext
+file .asi
+end
+case
+fail Host.dll
+folder D:\m\
+file Ａ.asi
+file readme.txt
+file HOST.DLL
+file .
+file asi
+file a.b.asi
+file noext
+file zeta.dll
+file �.dll
+file two words.asi
+file ünï.asi
+file menu.Asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+folder mods
+file a.b.asi
+file zeta.dll
+file Beta.DLL
+end
+case
+folder C:\Larp\bin\mods
+file alpha.ASI
+file beta.dll
+file two words.asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file alpha.ASI
+file ..
+file tool.dLL
+file x.asi.dll
+end
+case
+fail Host.dll
+folder mods
+file two words.asi
+file 😀.asi
+file tool.dLL
+end
+case
+folder C:\Larp\bin\mods
+file beta.dll
+file 日本.dll
+file ..
+file 😀.asi
+file Alpha.asi
+file tool.dLL
+file Ａ.asi
+file Beta.DLL
+file alpha.ASI
+file two words.asi
+file asi
+file a.b.asi
+folder mods
+file host.dll
+file two words.asi
+file Beta.DLL
+file Zeta.asi
+folder D:\m\
+file Host.dll
+file readme.txt
+end
+case
+fail readme.txt
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file asi
+file ünï.asi
+file Host.dll.asi
+end
+case
+fail asi
+folder D:\m\
+file host.dll
+file ünï.asi
+folder mods
+file Beta.DLL
+folder C:\Larp\mods
+file x.asi.dll
+file Beta.DLL
+file Extra.asi
+file host.dll
+file 日本.dll
+file .asi
+file two words.asi
+file noext
+file readme.txt
+file plain.dll
+file HOST.DLL
+file Zeta.asi
+end
+case
+fail tool.dLL
+fail .
+folder C:\Larp\mods
+file ünï.asi
+file Alpha.asi
+file plain.dll
+file host.dll
+folder D:\m\
+file ..
+file a.b.asi
+file host.dll
+file ünï.asi
+folder mods
+file x.asi.dll
+file asi
+file Alpha.asi
+file Host.dll
+file menu.Asi
+end
+case
+folder C:\Larp\mods
+file zeta.dll
+file tool.dLL
+file dll.
+folder C:\Larp\bin\mods
+file x.asi.dll
+file host.dll
+file noext
+file menu.Asi
+file HOST.DLL
+file Zeta.asi
+file 😀.asi
+file asi
+end
+case
+fail �.dll
+folder C:\Larp\bin\mods
+file host.asi
+file .asi
+file .
+file Alpha.asi
+folder mods
+file 😀.asi
+file .asi
+file beta.dll
+file host.asi
+file Host.dll.asi
+folder C:\Larp\mods
+end
+case
+fail 😀.asi
+fail two words.asi
+folder mods
+file .
+file �.dll
+file Host.dll.asi
+file Beta.DLL
+file dll.
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file ünï.asi
+file HOST.DLL
+file ..
+folder C:\Larp\mods
+end
+case
+fail 日本.dll
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file .
+file .asi
+file noext
+file Alpha.asi
+file readme.txt
+file Host.dll
+file 😀.asi
+file alpha.ASI
+folder mods
+file Ａ.asi
+file 😀.asi
+file 日本.dll
+file Ａ.asi
+file tool.dLL
+file alpha.ASI
+file Host.dll
+file asi
+file Ａ.asi
+file asi
+file 日本.dll
+file beta.dll
+end
+case
+fail beta.dll
+fail ..
+folder C:\Larp\mods
+folder D:\m\
+file 😀.asi
+file host.asi
+file 日本.dll
+file .
+file readme.txt
+file �.dll
+end
+case
+folder D:\m\
+folder mods
+file zeta.dll
+file a.b.asi
+file Extra.asi
+folder C:\Larp\mods
+file .
+folder C:\Users\me\AppData\Local\larp-neo\mods
+end
+case
+folder mods
+file host.dll
+file .
+end
+case
+folder mods
+file �.dll
+folder D:\m\
+file ..
+file tool.dLL
+file HOST.DLL
+folder C:\Larp\mods
+file HOST.DLL
+file �.dll
+folder C:\Larp\bin\mods
+file asi
+file Extra.asi
+end
+case
+fail Ünï.asi
+fail �.dll
+folder C:\Larp\bin\mods
+file �.dll
+end
+case
+folder C:\Larp\mods
+file alpha.ASI
+file tool.dLL
+file a.b.asi
+file �.dll
+file Host.dll.asi
+file .
+folder D:\m\
+file Beta.DLL
+file tool.dLL
+folder mods
+file Zeta.asi
+file tool.dLL
+file host.asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file Ünï.asi
+file host.dll
+file Host.dll.asi
+end
+case
+fail .asi
+folder mods
+file two words.asi
+file Ａ.asi
+file .
+folder C:\Larp\mods
+file Ünï.asi
+file Host.dll.asi
+folder D:\m\
+file .asi
+file Beta.DLL
+file Ünï.asi
+file dll.
+file host.dll
+end
+case
+fail menu.Asi
+folder D:\m\
+file host.asi
+file ünï.asi
+file Host.dll.asi
+file dll.
+file Beta.DLL
+folder C:\Larp\mods
+end
+case
+fail .asi
+fail alpha.ASI
+folder D:\m\
+file Alpha.asi
+file host.dll
+file Host.dll
+file asi
+file .
+file 日本.dll
+file HOST.DLL
+file Ünï.asi
+folder C:\Larp\bin\mods
+file a.b.asi
+file alpha.ASI
+file x.asi.dll
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file ünï.asi
+file x.asi.dll
+file noext
+file ünï.asi
+file 日本.dll
+file .
+folder mods
+file Beta.DLL
+file tool.dLL
+file host.asi
+file ünï.asi
+file Zeta.asi
+file Alpha.asi
+end
+case
+fail dll.
+folder C:\Larp\bin\mods
+folder C:\Larp\mods
+file two words.asi
+file �.dll
+file ünï.asi
+file .asi
+file a.b.asi
+file Beta.DLL
+file ..
+file HOST.DLL
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file Host.dll.asi
+file beta.dll
+file HOST.DLL
+file noext
+file host.dll
+file Alpha.asi
+file 😀.asi
+file tool.dLL
+file Host.dll
+file Beta.DLL
+file 日本.dll
+file x.asi.dll
+end
+case
+folder D:\m\
+folder C:\Larp\mods
+file beta.dll
+file asi
+file Ünï.asi
+file Extra.asi
+file HOST.DLL
+file readme.txt
+file x.asi.dll
+file Zeta.asi
+file dll.
+file Host.dll.asi
+file dll.
+file alpha.ASI
+folder C:\Larp\bin\mods
+folder mods
+file .
+file a.b.asi
+file alpha.ASI
+file Alpha.asi
+file Ünï.asi
+file HOST.DLL
+file Beta.DLL
+file 日本.dll
+file dll.
+file ünï.asi
+file plain.dll
+file beta.dll
+end
+case
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file a.b.asi
+file Zeta.asi
+file readme.txt
+folder D:\m\
+file menu.Asi
+folder C:\Larp\mods
+file tool.dLL
+file .asi
+file noext
+file HOST.DLL
+file Beta.DLL
+end
+case
+folder D:\m\
+file �.dll
+file .asi
+file �.dll
+end
+case
+folder mods
+file Extra.asi
+file Ａ.asi
+file Beta.DLL
+folder C:\Larp\bin\mods
+file zeta.dll
+file beta.dll
+file plain.dll
+file Zeta.asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file .
+file readme.txt
+file Host.dll
+file ünï.asi
+file noext
+end
+case
+fail Alpha.asi
+fail tool.dLL
+folder D:\m\
+file HOST.DLL
+file two words.asi
+file .
+file 😀.asi
+file Extra.asi
+file .asi
+file Ünï.asi
+file zeta.dll
+end
+case
+folder C:\Users\me\AppData\Local\larp-neo\mods
+folder C:\Larp\bin\mods
+file Host.dll
+file host.asi
+file Ünï.asi
+file tool.dLL
+file .
+file readme.txt
+file dll.
+file Extra.asi
+file host.dll
+file Alpha.asi
+file menu.Asi
+file a.b.asi
+end
+case
+fail beta.dll
+fail ünï.asi
+fail zeta.dll
+fail ..
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file Ａ.asi
+file alpha.ASI
+file zeta.dll
+file menu.Asi
+file Extra.asi
+file zeta.dll
+end
+case
+folder D:\m\
+file Ünï.asi
+file Zeta.asi
+file .
+file 日本.dll
+file alpha.ASI
+file Extra.asi
+file two words.asi
+file Host.dll
+folder C:\Larp\mods
+file .asi
+file readme.txt
+file 日本.dll
+file host.asi
+file 😀.asi
+file ünï.asi
+file Alpha.asi
+file Ünï.asi
+end
+case
+fail x.asi.dll
+folder mods
+folder D:\m\
+file host.dll
+file a.b.asi
+file zeta.dll
+end
+case
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file two words.asi
+file Beta.DLL
+file a.b.asi
+file ünï.asi
+file Extra.asi
+folder C:\Larp\mods
+file host.dll
+folder D:\m\
+file host.dll
+file asi
+file Extra.asi
+file two words.asi
+file �.dll
+file host.asi
+file tool.dLL
+file Beta.DLL
+file plain.dll
+file a.b.asi
+file .asi
+file Host.dll
+folder mods
+file alpha.ASI
+file Zeta.asi
+file alpha.ASI
+file Ünï.asi
+file Ａ.asi
+file asi
+file ..
+file Ａ.asi
+file dll.
+file ..
+file x.asi.dll
+file dll.
+end
+case
+fail beta.dll
+folder D:\m\
+folder C:\Larp\bin\mods
+file Extra.asi
+file Ａ.asi
+file HOST.DLL
+file dll.
+file two words.asi
+file menu.Asi
+folder C:\Larp\mods
+file 😀.asi
+file alpha.ASI
+end
+case
+folder mods
+file menu.Asi
+file zeta.dll
+file Ａ.asi
+file 日本.dll
+file host.dll
+file two words.asi
+file .asi
+file readme.txt
+file asi
+file host.asi
+file Alpha.asi
+file .
+folder C:\Larp\mods
+file Alpha.asi
+file two words.asi
+file Host.dll
+file Host.dll.asi
+file Ünï.asi
+file tool.dLL
+file ünï.asi
+file �.dll
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file a.b.asi
+folder D:\m\
+file host.asi
+file Host.dll
+file Extra.asi
+end
+case
+fail a.b.asi
+folder C:\Larp\mods
+file Ａ.asi
+file two words.asi
+file host.dll
+file a.b.asi
+file �.dll
+file plain.dll
+file Alpha.asi
+file �.dll
+file 😀.asi
+file noext
+file ..
+file �.dll
+folder mods
+file host.asi
+file �.dll
+file 日本.dll
+file Alpha.asi
+file Zeta.asi
+file Host.dll
+end
+case
+fail Extra.asi
+fail Zeta.asi
+fail Ünï.asi
+fail alpha.ASI
+folder mods
+file asi
+file plain.dll
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file ünï.asi
+file beta.dll
+file a.b.asi
+file tool.dLL
+file asi
+file 日本.dll
+file �.dll
+file host.dll
+file Ünï.asi
+file Host.dll
+file .asi
+file Zeta.asi
+end
+case
+fail plain.dll
+fail ..
+fail .asi
+fail Ａ.asi
+folder C:\Larp\mods
+file tool.dLL
+file beta.dll
+file alpha.ASI
+file host.asi
+file beta.dll
+file .asi
+file host.dll
+file noext
+folder D:\m\
+file Ａ.asi
+file HOST.DLL
+file .
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file dll.
+file tool.dLL
+file x.asi.dll
+file Extra.asi
+file .
+file Alpha.asi
+end
+case
+fail ünï.asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file Zeta.asi
+file Extra.asi
+file ünï.asi
+file a.b.asi
+folder mods
+file �.dll
+file asi
+file 日本.dll
+file alpha.ASI
+file Host.dll
+folder C:\Larp\mods
+file two words.asi
+file a.b.asi
+folder D:\m\
+file plain.dll
+file .asi
+file HOST.DLL
+file zeta.dll
+end
+case
+fail ..
+fail tool.dLL
+folder mods
+file asi
+file HOST.DLL
+file zeta.dll
+file readme.txt
+file menu.Asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file zeta.dll
+file Extra.asi
+file ..
+file Host.dll.asi
+file noext
+file dll.
+folder C:\Larp\mods
+file asi
+folder D:\m\
+file Zeta.asi
+file HOST.DLL
+file Beta.DLL
+file noext
+file host.dll
+file two words.asi
+file Host.dll
+file 😀.asi
+file zeta.dll
+file readme.txt
+file .asi
+file dll.
+end
+case
+folder D:\m\
+file host.dll
+file a.b.asi
+file readme.txt
+file Alpha.asi
+file menu.Asi
+folder C:\Larp\bin\mods
+file �.dll
+file host.dll
+file .
+file Host.dll
+file readme.txt
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file a.b.asi
+folder C:\Larp\mods
+file Alpha.asi
+file beta.dll
+file dll.
+file two words.asi
+file Ａ.asi
+file asi
+file ünï.asi
+file noext
+end
+case
+folder C:\Larp\bin\mods
+file readme.txt
+file a.b.asi
+file beta.dll
+file Host.dll.asi
+file Beta.DLL
+file Extra.asi
+file Zeta.asi
+file x.asi.dll
+end
+case
+folder D:\m\
+file tool.dLL
+file alpha.ASI
+file .
+file Alpha.asi
+file 😀.asi
+file beta.dll
+folder mods
+file Beta.DLL
+file Host.dll
+file host.dll
+file noext
+file ..
+file a.b.asi
+file x.asi.dll
+file Extra.asi
+end
+case
+fail host.asi
+fail dll.
+folder C:\Larp\bin\mods
+file Ünï.asi
+file HOST.DLL
+file Host.dll
+file plain.dll
+file dll.
+file 日本.dll
+folder C:\Users\me\AppData\Local\larp-neo\mods
+folder D:\m\
+file host.asi
+file Alpha.asi
+file two words.asi
+file dll.
+file a.b.asi
+folder mods
+file noext
+file Extra.asi
+file �.dll
+file alpha.ASI
+file beta.dll
+file readme.txt
+end
+case
+fail host.asi
+fail alpha.ASI
+fail plain.dll
+fail a.b.asi
+folder C:\Larp\mods
+file beta.dll
+file two words.asi
+file host.asi
+file a.b.asi
+end
+case
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file beta.dll
+file Zeta.asi
+file alpha.ASI
+end
+case
+fail readme.txt
+fail menu.Asi
+fail two words.asi
+fail Zeta.asi
+folder C:\Larp\bin\mods
+file menu.Asi
+file 😀.asi
+end
+case
+fail ünï.asi
+fail tool.dLL
+fail ..
+fail host.asi
+folder D:\m\
+folder mods
+file zeta.dll
+file .
+file tool.dLL
+end
+case
+folder C:\Larp\bin\mods
+file ..
+file HOST.DLL
+file beta.dll
+file alpha.ASI
+folder D:\m\
+file HOST.DLL
+file Zeta.asi
+file Alpha.asi
+file Ａ.asi
+file .
+file a.b.asi
+file tool.dLL
+file noext
+file ..
+file beta.dll
+file readme.txt
+file plain.dll
+end
+case
+fail a.b.asi
+fail Zeta.asi
+fail alpha.ASI
+fail Beta.DLL
+folder C:\Larp\bin\mods
+file plain.dll
+file Alpha.asi
+file .
+file HOST.DLL
+file a.b.asi
+file .asi
+file Ünï.asi
+file Host.dll.asi
+file ..
+file menu.Asi
+file beta.dll
+file �.dll
+end
+case
+folder mods
+file tool.dLL
+end
+case
+fail .asi
+fail tool.dLL
+folder C:\Larp\bin\mods
+file ünï.asi
+file 日本.dll
+file x.asi.dll
+folder C:\Larp\mods
+file plain.dll
+file .
+file Ａ.asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file .asi
+file dll.
+file asi
+file .
+file Host.dll.asi
+folder mods
+file Alpha.asi
+file 😀.asi
+file .
+end
+case
+fail .
+fail Beta.DLL
+fail 😀.asi
+fail a.b.asi
+folder C:\Larp\bin\mods
+file alpha.ASI
+file asi
+file Extra.asi
+file .
+file 😀.asi
+file readme.txt
+file zeta.dll
+file host.dll
+folder D:\m\
+file noext
+file Beta.DLL
+file menu.Asi
+file Host.dll
+file dll.
+folder C:\Larp\mods
+file Zeta.asi
+file host.dll
+file beta.dll
+file ..
+file a.b.asi
+end
+case
+fail 日本.dll
+fail Host.dll.asi
+fail x.asi.dll
+fail dll.
+folder C:\Larp\bin\mods
+file .
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file HOST.DLL
+file 日本.dll
+file zeta.dll
+file Ünï.asi
+file x.asi.dll
+file Host.dll.asi
+file ..
+file a.b.asi
+folder C:\Larp\mods
+file tool.dLL
+file 😀.asi
+file �.dll
+file a.b.asi
+file host.dll
+end
+case
+fail HOST.DLL
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file plain.dll
+file x.asi.dll
+file Alpha.asi
+file asi
+file alpha.ASI
+file noext
+file HOST.DLL
+file 日本.dll
+folder C:\Larp\bin\mods
+file dll.
+file readme.txt
+file host.asi
+file Extra.asi
+file Host.dll
+file Ünï.asi
+file ..
+file ünï.asi
+end
+case
+fail HOST.DLL
+fail Ünï.asi
+fail ünï.asi
+fail host.dll
+folder mods
+folder C:\Larp\bin\mods
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file beta.dll
+file zeta.dll
+file Zeta.asi
+file a.b.asi
+folder D:\m\
+file Beta.DLL
+file Host.dll.asi
+file two words.asi
+end
+case
+folder C:\Larp\bin\mods
+file 日本.dll
+file plain.dll
+file Extra.asi
+file Host.dll
+file readme.txt
+file Host.dll.asi
+end
+case
+fail dll.
+folder C:\Larp\bin\mods
+file asi
+file Ünï.asi
+file Alpha.asi
+file Extra.asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+folder D:\m\
+file .asi
+file noext
+folder C:\Larp\mods
+file zeta.dll
+file alpha.ASI
+file asi
+file 日本.dll
+file dll.
+file menu.Asi
+end
+case
+fail two words.asi
+folder C:\Larp\mods
+file Ünï.asi
+file Beta.DLL
+file host.asi
+file Extra.asi
+file Alpha.asi
+file beta.dll
+file Host.dll.asi
+file tool.dLL
+folder C:\Larp\bin\mods
+file beta.dll
+file Host.dll.asi
+folder D:\m\
+file zeta.dll
+file Zeta.asi
+file dll.
+file Ａ.asi
+file host.dll
+file �.dll
+end
+case
+folder mods
+end
+case
+folder D:\m\
+file Beta.DLL
+file .
+file ..
+end
+case
+fail ..
+fail 日本.dll
+folder C:\Larp\bin\mods
+file ..
+folder C:\Larp\mods
+file Ünï.asi
+file host.dll
+end
+case
+fail tool.dLL
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file Alpha.asi
+file tool.dLL
+file beta.dll
+file HOST.DLL
+file .asi
+folder C:\Larp\mods
+file dll.
+file �.dll
+file asi
+folder C:\Larp\bin\mods
+file host.dll
+file tool.dLL
+file Alpha.asi
+file ünï.asi
+file �.dll
+file asi
+file .
+file Host.dll.asi
+folder mods
+file asi
+file menu.Asi
+file two words.asi
+file menu.Asi
+file a.b.asi
+file Alpha.asi
+end
+case
+fail Zeta.asi
+fail host.dll
+fail zeta.dll
+fail Host.dll.asi
+folder D:\m\
+file Extra.asi
+file zeta.dll
+file Beta.DLL
+folder mods
+file two words.asi
+file tool.dLL
+end
+case
+fail Beta.DLL
+folder mods
+file x.asi.dll
+file �.dll
+file two words.asi
+folder D:\m\
+file x.asi.dll
+file ünï.asi
+file Ünï.asi
+file Alpha.asi
+file 😀.asi
+file beta.dll
+file zeta.dll
+file menu.Asi
+folder C:\Larp\bin\mods
+file Alpha.asi
+file beta.dll
+end
+case
+folder C:\Larp\bin\mods
+file host.asi
+file Host.dll.asi
+file two words.asi
+folder D:\m\
+file menu.Asi
+file Beta.DLL
+file ünï.asi
+file 😀.asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file Host.dll
+file plain.dll
+file .asi
+file asi
+end
+case
+fail tool.dLL
+folder C:\Larp\mods
+file 日本.dll
+file Host.dll
+file .
+file Zeta.asi
+file 日本.dll
+end
+case
+folder C:\Larp\bin\mods
+file Host.dll.asi
+file a.b.asi
+file .asi
+file ..
+file beta.dll
+file Ünï.asi
+end
+case
+fail Ünï.asi
+fail Beta.DLL
+folder C:\Larp\bin\mods
+file alpha.ASI
+file 😀.asi
+file tool.dLL
+file beta.dll
+folder C:\Larp\mods
+file readme.txt
+file �.dll
+file tool.dLL
+folder D:\m\
+file dll.
+end
+case
+fail ..
+folder C:\Larp\bin\mods
+file Extra.asi
+file asi
+file tool.dLL
+file Ａ.asi
+file Host.dll.asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file beta.dll
+file Host.dll
+file noext
+file host.dll
+file host.asi
+file asi
+end
+case
+fail 日本.dll
+folder C:\Larp\mods
+file Zeta.asi
+folder D:\m\
+file 😀.asi
+file menu.Asi
+file dll.
+end
+case
+fail 😀.asi
+folder mods
+file beta.dll
+file host.asi
+folder C:\Larp\bin\mods
+file ..
+file x.asi.dll
+folder C:\Larp\mods
+file Extra.asi
+file a.b.asi
+file .
+folder D:\m\
+file ünï.asi
+file two words.asi
+file asi
+file plain.dll
+file Host.dll.asi
+end
+case
+folder C:\Larp\mods
+file zeta.dll
+file �.dll
+file host.dll
+file Extra.asi
+file tool.dLL
+end
+case
+fail Host.dll
+fail readme.txt
+folder C:\Larp\mods
+file host.asi
+file ..
+file menu.Asi
+file ünï.asi
+file plain.dll
+file 日本.dll
+end
+case
+fail readme.txt
+folder C:\Larp\bin\mods
+file 日本.dll
+file host.asi
+file dll.
+file Alpha.asi
+file Host.dll
+file menu.Asi
+file alpha.ASI
+file Zeta.asi
+end
+case
+folder mods
+folder C:\Larp\bin\mods
+file 😀.asi
+file readme.txt
+file x.asi.dll
+folder D:\m\
+end
+case
+fail ünï.asi
+folder C:\Larp\bin\mods
+file Ａ.asi
+file x.asi.dll
+file .asi
+file Extra.asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+folder D:\m\
+file Host.dll
+file plain.dll
+file dll.
+file host.asi
+folder C:\Larp\mods
+file Beta.DLL
+file .asi
+file 日本.dll
+end
+case
+fail menu.Asi
+folder mods
+folder C:\Larp\bin\mods
+file two words.asi
+file alpha.ASI
+file HOST.DLL
+file noext
+file Alpha.asi
+file �.dll
+end
+case
+fail ünï.asi
+fail Ünï.asi
+folder mods
+file .asi
+file �.dll
+file ünï.asi
+file a.b.asi
+file host.asi
+file Beta.DLL
+file readme.txt
+file HOST.DLL
+folder D:\m\
+file beta.dll
+file ünï.asi
+folder C:\Larp\mods
+end
+case
+folder C:\Larp\mods
+file x.asi.dll
+file Zeta.asi
+file a.b.asi
+end
+case
+fail a.b.asi
+fail ..
+fail beta.dll
+fail zeta.dll
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file Zeta.asi
+file ünï.asi
+file �.dll
+file a.b.asi
+file Extra.asi
+file beta.dll
+file Ünï.asi
+file zeta.dll
+file Host.dll
+file readme.txt
+file noext
+file alpha.ASI
+end
+case
+folder mods
+file plain.dll
+file dll.
+file noext
+file Ünï.asi
+file beta.dll
+folder C:\Larp\mods
+file Host.dll.asi
+file zeta.dll
+file .asi
+file plain.dll
+file Host.dll
+file two words.asi
+file Ａ.asi
+file HOST.DLL
+folder C:\Larp\bin\mods
+file readme.txt
+file 日本.dll
+file host.asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file a.b.asi
+file 😀.asi
+file dll.
+file tool.dLL
+file alpha.ASI
+end
+case
+folder C:\Larp\mods
+file Alpha.asi
+file plain.dll
+file �.dll
+file .asi
+file beta.dll
+file noext
+file tool.dLL
+file two words.asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file tool.dLL
+file Alpha.asi
+file dll.
+file a.b.asi
+file plain.dll
+file host.asi
+file Extra.asi
+file ünï.asi
+end
+case
+folder C:\Larp\mods
+file Ünï.asi
+file Extra.asi
+file �.dll
+file readme.txt
+file .
+file 😀.asi
+file HOST.DLL
+file Ünï.asi
+file Extra.asi
+file two words.asi
+file zeta.dll
+file Extra.asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file host.dll
+file host.asi
+folder D:\m\
+file plain.dll
+file 日本.dll
+file host.asi
+file Host.dll
+file zeta.dll
+file readme.txt
+file .asi
+file noext
+end
+case
+fail zeta.dll
+folder mods
+file menu.Asi
+folder C:\Larp\mods
+file �.dll
+folder D:\m\
+file 日本.dll
+file asi
+file host.asi
+file 😀.asi
+end
+case
+folder C:\Larp\mods
+file Ａ.asi
+file .asi
+file menu.Asi
+file a.b.asi
+folder D:\m\
+file Extra.asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file ..
+file host.dll
+file Ünï.asi
+folder C:\Larp\bin\mods
+file zeta.dll
+file Extra.asi
+file readme.txt
+file HOST.DLL
+file host.dll
+file .
+file .asi
+file Zeta.asi
+file Ünï.asi
+file beta.dll
+file x.asi.dll
+file a.b.asi
+end
+case
+fail Host.dll
+folder mods
+file Ａ.asi
+file 日本.dll
+file .asi
+file host.dll
+file Alpha.asi
+file asi
+file beta.dll
+file ünï.asi
+file a.b.asi
+file Host.dll
+file Zeta.asi
+file alpha.ASI
+folder C:\Larp\bin\mods
+file Host.dll.asi
+file Zeta.asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file ..
+file zeta.dll
+file Zeta.asi
+file x.asi.dll
+file Host.dll
+file Ａ.asi
+file menu.Asi
+file Extra.asi
+end
+case
+folder D:\m\
+file HOST.DLL
+file Zeta.asi
+file Host.dll.asi
+file host.asi
+folder C:\Larp\mods
+file x.asi.dll
+file two words.asi
+folder C:\Larp\bin\mods
+file Zeta.asi
+file noext
+file host.dll
+file plain.dll
+file host.asi
+file ünï.asi
+file zeta.dll
+file ..
+end
+case
+folder C:\Larp\bin\mods
+file menu.Asi
+file 😀.asi
+end
+case
+folder C:\Larp\bin\mods
+file Ａ.asi
+file HOST.DLL
+file 😀.asi
+file tool.dLL
+file .
+file noext
+file Zeta.asi
+file Host.dll
+file Ünï.asi
+file x.asi.dll
+file a.b.asi
+file beta.dll
+end
+case
+folder mods
+file beta.dll
+file Ünï.asi
+file .asi
+file host.asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file dll.
+file �.dll
+file HOST.DLL
+folder D:\m\
+file readme.txt
+file 日本.dll
+file tool.dLL
+file HOST.DLL
+file two words.asi
+end
+case
+fail host.dll
+fail readme.txt
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file dll.
+file menu.Asi
+folder D:\m\
+file Extra.asi
+file �.dll
+file .
+file tool.dLL
+file asi
+file Zeta.asi
+file plain.dll
+file Beta.DLL
+file Host.dll
+file readme.txt
+file menu.Asi
+file Ａ.asi
+folder C:\Larp\mods
+file dll.
+file alpha.ASI
+file Beta.DLL
+file �.dll
+file .
+file plain.dll
+file .asi
+file Host.dll.asi
+file tool.dLL
+file asi
+file two words.asi
+file zeta.dll
+folder C:\Larp\bin\mods
+file Ａ.asi
+file plain.dll
+file asi
+end
+case
+folder C:\Larp\mods
+file Extra.asi
+file asi
+file Ａ.asi
+file host.asi
+file noext
+file Extra.asi
+file 😀.asi
+file host.asi
+end
+case
+fail Host.dll
+folder C:\Larp\bin\mods
+file asi
+file beta.dll
+file x.asi.dll
+file .
+file HOST.DLL
+folder C:\Larp\mods
+file host.asi
+file dll.
+file Host.dll.asi
+end
+case
+fail Host.dll
+folder D:\m\
+file Ünï.asi
+folder C:\Larp\bin\mods
+file �.dll
+file two words.asi
+file ..
+file 😀.asi
+file Ünï.asi
+file HOST.DLL
+folder mods
+file Alpha.asi
+file Beta.DLL
+file �.dll
+end
+case
+fail Alpha.asi
+folder D:\m\
+file Host.dll.asi
+file .asi
+file Host.dll
+file ..
+file readme.txt
+folder C:\Larp\mods
+file tool.dLL
+file asi
+end
+case
+fail a.b.asi
+fail ..
+folder D:\m\
+file Alpha.asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file x.asi.dll
+file dll.
+file 日本.dll
+folder C:\Larp\mods
+file menu.Asi
+file a.b.asi
+file plain.dll
+end
+case
+folder C:\Larp\mods
+file Alpha.asi
+folder D:\m\
+file HOST.DLL
+file a.b.asi
+file ..
+folder C:\Larp\bin\mods
+file host.asi
+file .asi
+file Extra.asi
+file alpha.ASI
+end
+case
+fail menu.Asi
+folder C:\Larp\mods
+file Ａ.asi
+folder C:\Larp\bin\mods
+file host.asi
+file zeta.dll
+file ..
+file Beta.DLL
+file tool.dLL
+file Ünï.asi
+file two words.asi
+file Host.dll
+file HOST.DLL
+file menu.Asi
+file noext
+file asi
+folder D:\m\
+file Ünï.asi
+end
+case
+folder C:\Larp\mods
+file plain.dll
+file host.asi
+file readme.txt
+file two words.asi
+file zeta.dll
+file host.dll
+file tool.dLL
+file x.asi.dll
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file dll.
+file �.dll
+file Zeta.asi
+file plain.dll
+file tool.dLL
+folder D:\m\
+file Host.dll
+file .asi
+file asi
+file dll.
+file Ünï.asi
+file Extra.asi
+file menu.Asi
+file beta.dll
+folder C:\Larp\bin\mods
+file beta.dll
+file noext
+file Ünï.asi
+file menu.Asi
+end
+case
+fail a.b.asi
+folder D:\m\
+file �.dll
+file menu.Asi
+file .asi
+file noext
+file Extra.asi
+file a.b.asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file Ünï.asi
+file Alpha.asi
+file dll.
+file Beta.DLL
+file .
+folder C:\Larp\bin\mods
+file Extra.asi
+file ..
+folder mods
+end
+case
+fail host.asi
+folder C:\Larp\mods
+file x.asi.dll
+file host.asi
+file �.dll
+file asi
+file host.dll
+file ..
+file plain.dll
+file HOST.DLL
+file Ａ.asi
+file dll.
+file two words.asi
+file tool.dLL
+end
+case
+fail 日本.dll
+fail �.dll
+fail HOST.DLL
+fail Beta.DLL
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file plain.dll
+file Alpha.asi
+file 日本.dll
+file ünï.asi
+file 😀.asi
+file dll.
+file �.dll
+file host.asi
+folder C:\Larp\bin\mods
+file ..
+file a.b.asi
+file Host.dll
+file menu.Asi
+file Extra.asi
+file .
+file zeta.dll
+file Ünï.asi
+folder mods
+file Zeta.asi
+end
+case
+fail Ａ.asi
+fail Host.dll.asi
+fail 日本.dll
+fail two words.asi
+folder C:\Larp\mods
+file Ａ.asi
+file host.dll
+end
+case
+fail Beta.DLL
+folder mods
+file ..
+file plain.dll
+file noext
+file host.dll
+file Extra.asi
+folder C:\Larp\bin\mods
+file ..
+file noext
+file a.b.asi
+file ünï.asi
+end
+case
+fail x.asi.dll
+folder C:\Larp\mods
+file Ünï.asi
+file beta.dll
+file Beta.DLL
+end
+case
+folder C:\Larp\bin\mods
+file Host.dll.asi
+file zeta.dll
+file asi
+file plain.dll
+file menu.Asi
+file Alpha.asi
+end
+case
+fail asi
+fail beta.dll
+folder mods
+file Ünï.asi
+file ..
+file zeta.dll
+folder C:\Larp\bin\mods
+file beta.dll
+file Ａ.asi
+file dll.
+file zeta.dll
+file alpha.ASI
+folder C:\Larp\mods
+file Alpha.asi
+file Ａ.asi
+end
+case
+folder mods
+file zeta.dll
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file two words.asi
+file Beta.DLL
+file Extra.asi
+end
+case
+fail Zeta.asi
+folder C:\Larp\bin\mods
+file Alpha.asi
+file a.b.asi
+file �.dll
+folder C:\Larp\mods
+file asi
+file �.dll
+file a.b.asi
+file plain.dll
+file Beta.DLL
+file noext
+folder mods
+file Ünï.asi
+file Extra.asi
+file x.asi.dll
+file host.asi
+file .asi
+file Zeta.asi
+file ..
+file asi
+file a.b.asi
+file Alpha.asi
+file noext
+file HOST.DLL
+end
+case
+fail 😀.asi
+fail alpha.ASI
+fail Zeta.asi
+fail dll.
+folder D:\m\
+file a.b.asi
+file ..
+file 😀.asi
+end
+case
+folder C:\Larp\bin\mods
+file Ａ.asi
+file Host.dll
+file host.dll
+file alpha.ASI
+file host.dll
+file ünï.asi
+file ünï.asi
+file alpha.ASI
+end
+case
+fail HOST.DLL
+folder mods
+file readme.txt
+file .
+file zeta.dll
+file x.asi.dll
+file two words.asi
+file Beta.DLL
+file 😀.asi
+file asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file .
+file alpha.ASI
+end
+case
+fail menu.Asi
+fail Host.dll.asi
+fail host.asi
+fail 日本.dll
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file zeta.dll
+file ..
+file plain.dll
+file Extra.asi
+folder mods
+file zeta.dll
+file Zeta.asi
+file Host.dll
+file alpha.ASI
+file host.asi
+file Extra.asi
+file asi
+file menu.Asi
+file HOST.DLL
+file plain.dll
+file Host.dll.asi
+file two words.asi
+end
+case
+fail Host.dll
+fail dll.
+folder D:\m\
+file ünï.asi
+file .asi
+file Ａ.asi
+folder mods
+file Zeta.asi
+file noext
+file .asi
+file beta.dll
+file Extra.asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file 😀.asi
+end
+case
+folder C:\Larp\mods
+file asi
+file asi
+file Host.dll.asi
+file HOST.DLL
+file Host.dll.asi
+end
+case
+fail two words.asi
+fail host.asi
+folder C:\Larp\bin\mods
+file asi
+file 😀.asi
+file .asi
+file Beta.DLL
+file plain.dll
+file ..
+file a.b.asi
+file menu.Asi
+file host.asi
+file readme.txt
+file Alpha.asi
+file two words.asi
+folder mods
+file Ａ.asi
+file menu.Asi
+end
+case
+fail Beta.DLL
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file noext
+file 日本.dll
+file �.dll
+file asi
+file Extra.asi
+file tool.dLL
+file Beta.DLL
+file Host.dll.asi
+folder C:\Larp\bin\mods
+file 日本.dll
+file a.b.asi
+file x.asi.dll
+folder mods
+file Beta.DLL
+file alpha.ASI
+file host.dll
+file HOST.DLL
+file host.asi
+file 😀.asi
+file ..
+file 日本.dll
+file Host.dll
+file zeta.dll
+file Ａ.asi
+file ünï.asi
+folder C:\Larp\mods
+end
+case
+folder C:\Larp\mods
+file Ünï.asi
+end
+case
+folder C:\Larp\mods
+file 日本.dll
+file two words.asi
+file readme.txt
+file tool.dLL
+file Alpha.asi
+file zeta.dll
+file ..
+file Ünï.asi
+folder D:\m\
+file .
+file Ünï.asi
+file host.dll
+file HOST.DLL
+end
+case
+fail tool.dLL
+fail Host.dll
+fail two words.asi
+fail alpha.ASI
+folder C:\Larp\bin\mods
+folder D:\m\
+file Beta.DLL
+end
+case
+fail ünï.asi
+fail plain.dll
+folder C:\Users\me\AppData\Local\larp-neo\mods
+folder C:\Larp\bin\mods
+file .
+file Ünï.asi
+file Host.dll.asi
+file alpha.ASI
+file noext
+file a.b.asi
+folder C:\Larp\mods
+file host.dll
+file zeta.dll
+file Alpha.asi
+file �.dll
+file noext
+file Ünï.asi
+folder mods
+file .asi
+file 😀.asi
+file host.dll
+file beta.dll
+end
+case
+fail Ünï.asi
+fail ..
+fail ünï.asi
+fail 😀.asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file Ünï.asi
+file host.asi
+file Host.dll
+file Alpha.asi
+folder C:\Larp\bin\mods
+file HOST.DLL
+file beta.dll
+file a.b.asi
+file Alpha.asi
+folder mods
+file x.asi.dll
+file noext
+file Alpha.asi
+end
+case
+fail x.asi.dll
+folder C:\Larp\mods
+file .
+file x.asi.dll
+file readme.txt
+file 日本.dll
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file Host.dll.asi
+file 😀.asi
+file a.b.asi
+file .
+file Host.dll
+folder D:\m\
+file Host.dll
+file host.dll
+end
+case
+folder mods
+file ..
+file 日本.dll
+file Zeta.asi
+file Beta.DLL
+file readme.txt
+folder D:\m\
+file asi
+file zeta.dll
+file asi
+file HOST.DLL
+file Extra.asi
+file dll.
+file Alpha.asi
+file zeta.dll
+folder C:\Larp\bin\mods
+file Host.dll
+file Ünï.asi
+end
+case
+fail menu.Asi
+folder C:\Larp\mods
+file zeta.dll
+file menu.Asi
+file Extra.asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+end
+case
+fail Extra.asi
+fail menu.Asi
+folder D:\m\
+file alpha.ASI
+file Extra.asi
+file Zeta.asi
+end
+case
+folder mods
+file HOST.DLL
+file host.asi
+folder C:\Larp\mods
+file alpha.ASI
+file �.dll
+file Alpha.asi
+file Beta.DLL
+file menu.Asi
+file host.dll
+file Ünï.asi
+file ..
+file Host.dll
+file Zeta.asi
+file Extra.asi
+file .asi
+folder C:\Larp\bin\mods
+file Zeta.asi
+file Host.dll
+file Beta.DLL
+file .asi
+file Ünï.asi
+file ..
+file asi
+file ünï.asi
+folder D:\m\
+file alpha.ASI
+file Host.dll.asi
+end
+case
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file two words.asi
+file �.dll
+file zeta.dll
+file beta.dll
+file a.b.asi
+file Host.dll
+file 😀.asi
+file ..
+file host.asi
+file 日本.dll
+file plain.dll
+file noext
+folder D:\m\
+end
+case
+fail 😀.asi
+fail x.asi.dll
+folder D:\m\
+file zeta.dll
+file Ａ.asi
+file tool.dLL
+file host.dll
+file 😀.asi
+folder mods
+file dll.
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file �.dll
+file ..
+file zeta.dll
+file .asi
+file Ａ.asi
+file plain.dll
+file Extra.asi
+file x.asi.dll
+folder C:\Larp\mods
+file Host.dll.asi
+file Beta.DLL
+file 😀.asi
+file Ünï.asi
+file menu.Asi
+file tool.dLL
+file readme.txt
+file beta.dll
+file ..
+file host.asi
+file �.dll
+file a.b.asi
+end
+case
+fail zeta.dll
+fail ünï.asi
+fail readme.txt
+fail Ünï.asi
+folder C:\Larp\bin\mods
+file x.asi.dll
+file plain.dll
+file .asi
+file ..
+file .asi
+file host.dll
+file 日本.dll
+file ..
+file Zeta.asi
+file Beta.DLL
+file .asi
+file dll.
+end
+case
+fail alpha.ASI
+folder C:\Larp\mods
+folder D:\m\
+file .
+file Ａ.asi
+file host.asi
+file x.asi.dll
+file noext
+file Host.dll.asi
+file dll.
+file Host.dll
+file a.b.asi
+file ünï.asi
+file Beta.DLL
+file Alpha.asi
+end
+case
+fail zeta.dll
+fail two words.asi
+folder C:\Larp\mods
+file ..
+file asi
+file Host.dll
+file Host.dll.asi
+file Alpha.asi
+file two words.asi
+end
+case
+fail Ａ.asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file �.dll
+file readme.txt
+file Alpha.asi
+file .asi
+file Ａ.asi
+file Zeta.asi
+folder mods
+end
+case
+fail .asi
+fail 😀.asi
+fail ..
+fail Host.dll.asi
+folder D:\m\
+folder mods
+file x.asi.dll
+file noext
+file 😀.asi
+file Ａ.asi
+file dll.
+end
+case
+fail Ａ.asi
+fail HOST.DLL
+folder mods
+file ..
+file readme.txt
+file 😀.asi
+folder C:\Larp\bin\mods
+file tool.dLL
+file dll.
+file two words.asi
+end
+case
+folder mods
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file a.b.asi
+file tool.dLL
+file Zeta.asi
+folder C:\Larp\bin\mods
+file Host.dll
+file beta.dll
+file 日本.dll
+end
+case
+folder C:\Larp\bin\mods
+file noext
+file tool.dLL
+file Extra.asi
+file host.dll
+file ..
+folder D:\m\
+end
+case
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file Ａ.asi
+folder C:\Larp\mods
+file host.asi
+folder C:\Larp\bin\mods
+file noext
+file Beta.DLL
+file HOST.DLL
+end
+case
+fail a.b.asi
+folder mods
+file Ａ.asi
+file host.dll
+file ünï.asi
+file alpha.ASI
+file beta.dll
+file Extra.asi
+end
+case
+folder mods
+file ..
+file .
+file Host.dll
+file tool.dLL
+folder D:\m\
+file a.b.asi
+file two words.asi
+file HOST.DLL
+file �.dll
+folder C:\Larp\mods
+file asi
+file HOST.DLL
+file �.dll
+file ..
+file 日本.dll
+file beta.dll
+file Ａ.asi
+file dll.
+end
+case
+fail dll.
+folder D:\m\
+file Beta.DLL
+file .asi
+folder mods
+file plain.dll
+file Host.dll.asi
+file dll.
+folder C:\Larp\bin\mods
+file 日本.dll
+file a.b.asi
+end
+case
+fail plain.dll
+folder mods
+file Ａ.asi
+file ..
+file .
+end
+case
+folder C:\Larp\bin\mods
+file .
+file a.b.asi
+file 日本.dll
+folder D:\m\
+file .
+file tool.dLL
+file menu.Asi
+file noext
+file Extra.asi
+file Zeta.asi
+file ..
+file Ａ.asi
+file .asi
+file Beta.DLL
+file plain.dll
+file two words.asi
+end
+case
+folder D:\m\
+file Alpha.asi
+file Zeta.asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file tool.dLL
+folder mods
+file host.dll
+file two words.asi
+file dll.
+folder C:\Larp\mods
+file ünï.asi
+end
+case
+fail two words.asi
+folder C:\Larp\bin\mods
+file two words.asi
+file dll.
+file zeta.dll
+folder D:\m\
+file beta.dll
+file �.dll
+file host.asi
+folder C:\Larp\mods
+file host.asi
+file Host.dll
+file Extra.asi
+file Host.dll.asi
+end
+case
+folder C:\Larp\mods
+file plain.dll
+file Extra.asi
+file a.b.asi
+folder mods
+file .asi
+folder D:\m\
+end
+case
+fail Host.dll
+folder C:\Larp\bin\mods
+file menu.Asi
+file two words.asi
+file Beta.DLL
+file 😀.asi
+folder mods
+file Extra.asi
+file ünï.asi
+end
+case
+fail Host.dll.asi
+fail .asi
+folder mods
+file tool.dLL
+file Host.dll.asi
+file two words.asi
+file .
+file 😀.asi
+file �.dll
+file dll.
+file .asi
+end
+case
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file plain.dll
+file .
+file readme.txt
+folder mods
+file ünï.asi
+file Ａ.asi
+file zeta.dll
+folder D:\m\
+file a.b.asi
+folder C:\Larp\mods
+file tool.dLL
+file Alpha.asi
+file x.asi.dll
+end
+case
+folder D:\m\
+file Ünï.asi
+file HOST.DLL
+file plain.dll
+file host.asi
+file Extra.asi
+file Ａ.asi
+folder mods
+file alpha.ASI
+file asi
+file plain.dll
+file Beta.DLL
+file plain.dll
+end
+case
+folder mods
+file noext
+file .
+file 日本.dll
+file Zeta.asi
+file Alpha.asi
+file alpha.ASI
+file asi
+file x.asi.dll
+folder D:\m\
+file Ünï.asi
+file menu.Asi
+file Ａ.asi
+file asi
+file tool.dLL
+file readme.txt
+file beta.dll
+file Ünï.asi
+folder C:\Larp\mods
+file alpha.ASI
+file plain.dll
+file 日本.dll
+file alpha.ASI
+file zeta.dll
+file asi
+folder C:\Larp\bin\mods
+file 😀.asi
+file x.asi.dll
+file asi
+file alpha.ASI
+file asi
+file two words.asi
+file Zeta.asi
+file ..
+end
+case
+fail host.asi
+folder C:\Larp\mods
+file tool.dLL
+file Host.dll
+file .
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file .
+folder mods
+file zeta.dll
+file alpha.ASI
+folder C:\Larp\bin\mods
+file ..
+file Ａ.asi
+file 日本.dll
+file Ünï.asi
+file HOST.DLL
+end
+case
+folder mods
+file x.asi.dll
+file host.asi
+file tool.dLL
+file 日本.dll
+file ..
+file zeta.dll
+end
+case
+folder mods
+file a.b.asi
+file plain.dll
+folder C:\Larp\mods
+end
+case
+folder mods
+file ..
+file �.dll
+file tool.dLL
+folder C:\Larp\bin\mods
+file host.asi
+file two words.asi
+file ünï.asi
+file Host.dll
+end
+case
+folder D:\m\
+file Alpha.asi
+file Extra.asi
+file Beta.DLL
+file Zeta.asi
+file 日本.dll
+file host.dll
+file ..
+file tool.dLL
+file beta.dll
+file asi
+file Host.dll.asi
+file .
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file �.dll
+file noext
+file host.dll
+folder C:\Larp\mods
+file zeta.dll
+file Zeta.asi
+end
+case
+fail beta.dll
+fail Ａ.asi
+folder D:\m\
+file HOST.DLL
+file Alpha.asi
+file tool.dLL
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file readme.txt
+file tool.dLL
+file two words.asi
+file Zeta.asi
+file �.dll
+file beta.dll
+file Host.dll.asi
+file Host.dll
+file ünï.asi
+file noext
+file 日本.dll
+file zeta.dll
+end
+case
+folder C:\Larp\bin\mods
+end
+case
+folder D:\m\
+file x.asi.dll
+file ..
+file noext
+file two words.asi
+file Ａ.asi
+end
+case
+fail Ünï.asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file 😀.asi
+file Ａ.asi
+file asi
+folder D:\m\
+file Zeta.asi
+file Beta.DLL
+file menu.Asi
+file alpha.ASI
+file readme.txt
+folder C:\Larp\bin\mods
+folder mods
+file tool.dLL
+file two words.asi
+file .
+file host.asi
+file Beta.DLL
+end
+case
+fail two words.asi
+fail Zeta.asi
+fail x.asi.dll
+fail Extra.asi
+folder D:\m\
+file Extra.asi
+file Host.dll
+file two words.asi
+file Zeta.asi
+file host.dll
+file zeta.dll
+file Host.dll.asi
+file host.asi
+file ünï.asi
+file 日本.dll
+file noext
+file readme.txt
+folder C:\Larp\bin\mods
+file Ünï.asi
+folder mods
+file .asi
+file HOST.DLL
+file host.dll
+file ünï.asi
+end
+case
+fail HOST.DLL
+fail x.asi.dll
+folder C:\Larp\bin\mods
+folder D:\m\
+file �.dll
+file .
+file x.asi.dll
+file Alpha.asi
+file Extra.asi
+file readme.txt
+file .asi
+file Host.dll
+file alpha.ASI
+file Host.dll.asi
+file two words.asi
+file 😀.asi
+end
+case
+fail 日本.dll
+folder mods
+file Alpha.asi
+file beta.dll
+file Beta.DLL
+file plain.dll
+file ..
+file Host.dll.asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file two words.asi
+file Ünï.asi
+file zeta.dll
+folder C:\Larp\bin\mods
+file Zeta.asi
+file Host.dll
+file .asi
+folder D:\m\
+file alpha.ASI
+file Ａ.asi
+file ünï.asi
+file host.asi
+end
+case
+folder C:\Larp\bin\mods
+file Host.dll.asi
+file Host.dll.asi
+file Ünï.asi
+file asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+folder D:\m\
+file noext
+file 😀.asi
+file dll.
+file .
+file host.asi
+file Ａ.asi
+folder C:\Larp\mods
+file host.asi
+file Ａ.asi
+file Ünï.asi
+file readme.txt
+end
+case
+folder mods
+file HOST.DLL
+file ünï.asi
+end
+case
+fail dll.
+folder C:\Larp\mods
+file alpha.ASI
+end
+case
+folder C:\Larp\bin\mods
+file .asi
+file beta.dll
+file tool.dLL
+file ..
+file Ａ.asi
+file HOST.DLL
+file noext
+file dll.
+file 😀.asi
+file x.asi.dll
+file Ünï.asi
+file a.b.asi
+end
+case
+folder D:\m\
+file dll.
+file Host.dll.asi
+file Ünï.asi
+file zeta.dll
+folder C:\Larp\mods
+file ..
+file 😀.asi
+file tool.dLL
+file a.b.asi
+file host.asi
+file zeta.dll
+file beta.dll
+file x.asi.dll
+file ünï.asi
+file Extra.asi
+file Zeta.asi
+file readme.txt
+folder C:\Larp\bin\mods
+file Host.dll.asi
+file asi
+file noext
+file Zeta.asi
+file Host.dll
+file ünï.asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file Zeta.asi
+end
+case
+fail Host.dll
+folder C:\Larp\mods
+file plain.dll
+file Extra.asi
+file �.dll
+file asi
+end
+case
+fail Zeta.asi
+folder mods
+file .
+file host.asi
+end
+case
+fail asi
+fail noext
+fail ..
+fail Ünï.asi
+folder mods
+file noext
+file x.asi.dll
+folder D:\m\
+file .asi
+file readme.txt
+file asi
+file 😀.asi
+file zeta.dll
+file tool.dLL
+file plain.dll
+file Ünï.asi
+end
+case
+folder C:\Larp\mods
+file Beta.DLL
+file host.asi
+end
+case
+fail host.asi
+folder C:\Larp\mods
+file noext
+file Extra.asi
+file alpha.ASI
+file Host.dll
+file host.dll
+folder C:\Larp\bin\mods
+file Host.dll.asi
+file zeta.dll
+file x.asi.dll
+file Ａ.asi
+file .
+file HOST.DLL
+file 日本.dll
+file menu.Asi
+file Beta.DLL
+file 😀.asi
+file beta.dll
+file Ünï.asi
+folder D:\m\
+file 日本.dll
+file readme.txt
+folder C:\Users\me\AppData\Local\larp-neo\mods
+end
+case
+folder C:\Larp\bin\mods
+file zeta.dll
+file menu.Asi
+file Host.dll
+file ..
+folder C:\Larp\mods
+file 😀.asi
+file beta.dll
+file two words.asi
+file �.dll
+file 日本.dll
+file Host.dll
+file x.asi.dll
+file noext
+end
+case
+folder C:\Larp\bin\mods
+file alpha.ASI
+file tool.dLL
+file zeta.dll
+file beta.dll
+file Alpha.asi
+file 日本.dll
+file menu.Asi
+file two words.asi
+file Ünï.asi
+file x.asi.dll
+file ..
+file 😀.asi
+folder D:\m\
+file a.b.asi
+file zeta.dll
+file menu.Asi
+file beta.dll
+file dll.
+file .
+file x.asi.dll
+file Ünï.asi
+file Host.dll.asi
+file tool.dLL
+file ünï.asi
+file readme.txt
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file �.dll
+file Ａ.asi
+file 日本.dll
+file readme.txt
+end
+case
+fail Ａ.asi
+fail tool.dLL
+folder D:\m\
+file Ａ.asi
+file a.b.asi
+file Ünï.asi
+file Beta.DLL
+file Host.dll
+file asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file two words.asi
+file asi
+file HOST.DLL
+file Alpha.asi
+file alpha.ASI
+file tool.dLL
+file plain.dll
+file x.asi.dll
+file .asi
+file beta.dll
+file Host.dll.asi
+file .
+folder C:\Larp\bin\mods
+file 日本.dll
+file plain.dll
+file 😀.asi
+file zeta.dll
+file alpha.ASI
+folder mods
+file a.b.asi
+file Host.dll
+file tool.dLL
+file host.asi
+end
+case
+fail 日本.dll
+fail menu.Asi
+fail asi
+fail beta.dll
+folder C:\Larp\bin\mods
+file ..
+file .
+file alpha.ASI
+file readme.txt
+file ünï.asi
+file x.asi.dll
+file tool.dLL
+file host.asi
+folder D:\m\
+file .asi
+file Extra.asi
+file 😀.asi
+file host.asi
+file Host.dll.asi
+file plain.dll
+file two words.asi
+file �.dll
+file Beta.DLL
+file noext
+file menu.Asi
+file ..
+folder C:\Larp\mods
+file Host.dll.asi
+file host.asi
+file alpha.ASI
+file .
+file Zeta.asi
+file beta.dll
+folder mods
+file alpha.ASI
+file Alpha.asi
+file Extra.asi
+end
+case
+fail host.asi
+folder C:\Larp\mods
+file 日本.dll
+file plain.dll
+file Extra.asi
+folder C:\Larp\bin\mods
+file asi
+file ..
+file plain.dll
+folder D:\m\
+file tool.dLL
+file 😀.asi
+file menu.Asi
+folder mods
+end
+case
+folder C:\Larp\mods
+file zeta.dll
+file HOST.DLL
+file Alpha.asi
+file .asi
+file tool.dLL
+file Ünï.asi
+end
+case
+fail beta.dll
+fail two words.asi
+folder C:\Larp\mods
+file readme.txt
+file ..
+file Extra.asi
+file .asi
+file zeta.dll
+file menu.Asi
+file host.asi
+file Extra.asi
+file asi
+file readme.txt
+file plain.dll
+file Alpha.asi
+folder mods
+file readme.txt
+file beta.dll
+file host.asi
+file Zeta.asi
+file two words.asi
+end
+case
+fail two words.asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+folder D:\m\
+folder mods
+file �.dll
+file Host.dll
+file two words.asi
+file dll.
+file alpha.ASI
+end
+case
+fail 日本.dll
+folder D:\m\
+file plain.dll
+file asi
+file Host.dll
+file noext
+file Host.dll.asi
+file HOST.DLL
+file host.asi
+file .
+folder mods
+file .
+file Zeta.asi
+file Ünï.asi
+file 日本.dll
+file Beta.DLL
+file alpha.ASI
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file Host.dll
+file two words.asi
+file a.b.asi
+folder C:\Larp\mods
+file zeta.dll
+file beta.dll
+file HOST.DLL
+end
+case
+folder C:\Larp\bin\mods
+file ünï.asi
+file dll.
+file noext
+end
+case
+folder C:\Larp\bin\mods
+file dll.
+file .
+file host.asi
+file Alpha.asi
+file Ünï.asi
+file beta.dll
+file tool.dLL
+file Ａ.asi
+file plain.dll
+file zeta.dll
+file readme.txt
+file Host.dll.asi
+folder D:\m\
+file a.b.asi
+file 😀.asi
+file Ａ.asi
+end
+case
+folder mods
+file asi
+file readme.txt
+file �.dll
+file two words.asi
+file zeta.dll
+file host.asi
+folder C:\Larp\bin\mods
+folder C:\Larp\mods
+file Host.dll.asi
+file ünï.asi
+file a.b.asi
+file Zeta.asi
+file tool.dLL
+file ..
+end
+case
+fail host.dll
+folder C:\Larp\bin\mods
+file Ａ.asi
+file plain.dll
+file HOST.DLL
+file Ünï.asi
+file host.asi
+end
+case
+fail Beta.DLL
+fail Host.dll.asi
+folder C:\Larp\bin\mods
+folder C:\Larp\mods
+file a.b.asi
+file dll.
+file Extra.asi
+file x.asi.dll
+file Beta.DLL
+end
+case
+folder mods
+file ünï.asi
+file Host.dll
+file asi
+file host.asi
+file .asi
+file HOST.DLL
+file alpha.ASI
+file 日本.dll
+file noext
+file beta.dll
+file Beta.DLL
+file two words.asi
+folder C:\Larp\bin\mods
+folder D:\m\
+file host.dll
+file Host.dll
+file x.asi.dll
+folder C:\Larp\mods
+file �.dll
+file .
+file HOST.DLL
+end
+case
+fail menu.Asi
+fail Extra.asi
+fail Host.dll.asi
+fail two words.asi
+folder D:\m\
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file 😀.asi
+file readme.txt
+end
+case
+fail menu.Asi
+fail dll.
+fail Alpha.asi
+fail .
+folder D:\m\
+file Zeta.asi
+file dll.
+file a.b.asi
+file 😀.asi
+end
+case
+fail x.asi.dll
+fail readme.txt
+folder mods
+file x.asi.dll
+file .
+file beta.dll
+file two words.asi
+file Zeta.asi
+folder C:\Larp\bin\mods
+file ..
+end
+case
+folder C:\Larp\bin\mods
+file tool.dLL
+file noext
+file �.dll
+folder mods
+file .asi
+file zeta.dll
+file Host.dll
+file readme.txt
+file 日本.dll
+file two words.asi
+folder C:\Larp\mods
+file readme.txt
+file Host.dll
+file HOST.DLL
+file 日本.dll
+end
+case
+fail ünï.asi
+folder C:\Larp\bin\mods
+file a.b.asi
+end
+case
+fail beta.dll
+fail host.dll
+folder C:\Larp\mods
+file Ünï.asi
+file host.dll
+file noext
+folder D:\m\
+file x.asi.dll
+file tool.dLL
+file Alpha.asi
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file noext
+file x.asi.dll
+file two words.asi
+file zeta.dll
+file a.b.asi
+file menu.Asi
+file Ａ.asi
+file Host.dll.asi
+file Extra.asi
+file ..
+file plain.dll
+file 日本.dll
+end
+case
+fail plain.dll
+folder C:\Users\me\AppData\Local\larp-neo\mods
+file noext
+file beta.dll
+file dll.
+file Host.dll
+file .asi
+file 😀.asi
+end

@@ -1,0 +1,44 @@
+Neo RR: the C++ module asks whether the F11 guides view is shown (its tiles pass only then)
+
+Purpose: The C++ Ray Reconstruction module recorded its debug tiles pass (a 1488x832 compute pass that reads five guide textures and writes an RGBA16F texture) at every frame, for the F11 view "Ray Reconstruction guides" that is almost never on. rrview::guides_shown / rrbridge::guides_shown (larp_rs_rr_guides_shown) tell it whether that view is shown, and it skips the pass otherwise.
+Roadmap: none (the Neo RR project, larp-neo-rr/rr-project/PROGRESS.md, performance work 2026-12-12).
+Switch: none (the F11 view as before).
+Quality: unchanged: the tiles are only ever seen in that debug view.
+Cache: none (no shader change).
+Measured: pending.
+Applies-to: release 06c7b857 after Neo's series.release and rr/0301-0341, in this order.
+
+diff --git a/crates/larp-gpu/src/rrbridge.rs b/crates/larp-gpu/src/rrbridge.rs
+index 5bd4e87..768c1bd 100644
+--- a/crates/larp-gpu/src/rrbridge.rs
++++ b/crates/larp-gpu/src/rrbridge.rs
+@@ -327,6 +327,12 @@ pub(crate) fn guides_for_evaluation(rr: bool) -> Option<Guides> {
+     kept
+ }
+ 
++/// Whether the F11 view shows the C++ module's guides (rrview, patches/rust/rr/0342): the module records its
++/// tiles pass only then.
++pub fn guides_shown() -> bool {
++    crate::rrview::guides_shown()
++}
++
+ /// The menu's answer (F10, `ray_reconstruction`; patches/rust/rr/0319): 0 none yet, 1 off, 2 on, 3 the
+ /// option's default (on).
+ static ASKED: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+diff --git a/crates/larp-gpu/src/rrview.rs b/crates/larp-gpu/src/rrview.rs
+index c7e4f0f..f3f2cb3 100644
+--- a/crates/larp-gpu/src/rrview.rs
++++ b/crates/larp-gpu/src/rrview.rs
+@@ -114,6 +114,12 @@ fn view() -> View {
+     View::of(VIEW.load(Relaxed))
+ }
+ 
++/// Whether the view shown is the C++ module's guides (patches/rust/rr/0342): the module draws its tiles only
++/// then. False until the view is first read (the first DLSS dispatch).
++pub(crate) fn guides_shown() -> bool {
++    VIEW.load(Relaxed) == View::Guides as u32
++}
++
+ /// F11 read while the game's window has the focus, at most every 50 ms (as F9 is, `crate::overlay`): a
+ /// press steps to the next view.
+ fn poll_key() {

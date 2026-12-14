@@ -1,0 +1,292 @@
+Neo RR: DLSS Ray Reconstruction with the C++ module's guides (port step 5), off by default
+
+Purpose: Port step 5 (rr-project/PORT-MAP.md): DLSS Ray Reconstruction (NGX feature 13, nvngx_dlssd.dll) evaluated in place of Super Resolution where it is asked (LARP_NEO_RR_ON=1), NGX has it (SuperSamplingDenoising.Available) and the C++ module gave its guides for the dispatch from its upscale hook (rrbridge::give_guides: diffuse and specular albedo, normals with roughness in alpha, specular hit distance, specular motion vectors, the reactive mask, the colour before transparency, and WorldToView / ViewToClip). The feature is made as larp-rr makes it (DLSS.Denoise.Mode 1, DLSS.Roughness.Mode 1, DLSS.Use.HW.Depth 1, RayReconstruction.Hint.Render.Preset.* = LARP_NEO_RR_PRESET, F by default) and its inputs set under larp-rr's names. A feature that cannot be made gives Ray Reconstruction up for the run (Super Resolution from the next dispatch on); a dispatch without guides is evaluated with Super Resolution. Everything else in the evaluation is as before.
+Roadmap: none (the Neo RR project, larp-neo-rr/rr-project/PORT-MAP.md step 5).
+Switch: LARP_NEO_RR_ON (off; 1 = on), LARP_NEO_RR_PRESET (F).
+Quality: none while off (the default). On: the picture is DLSS Ray Reconstruction's, the title's own reflection denoisers still running (step 6 blends them).
+Cache: none (no translated shader changes).
+Measured: pending: the first run with LARP_NEO_RR_ON=1.
+Source: larp-rr (rickestrickster/larp 92d655d, GPL-3.0), dlss.rs make_feature and dispatch, dlssrr.rs.
+Applies-to: release 06c7b857 after Neo's series.release and rr/0301-0315, in this order.
+
+diff --git a/crates/larp-gpu/src/dlss.rs b/crates/larp-gpu/src/dlss.rs
+index 2a03e0d..2ea54c7 100755
+--- a/crates/larp-gpu/src/dlss.rs
++++ b/crates/larp-gpu/src/dlss.rs
+@@ -348,6 +348,10 @@ const FFX_AUTO_EXPOSURE: u32 = 1 << 5;
+ const NGX_VERSION_API: u32 = 0x15;
+ const NGX_ENGINE_CUSTOM: i32 = 0;
+ const NGX_FEATURE_SUPER_SAMPLING: i32 = 1;
++/// `NVSDK_NGX_Feature_RayReconstruction` (the Neo RR project).
++const NGX_FEATURE_RAY_RECONSTRUCTION: i32 = 13;
++/// Ray Reconstruction gave up for the run (its feature could not be made): Super Resolution from then on.
++static RR_BROKEN: AtomicBool = AtomicBool::new(false);
+ const DLSS_IS_HDR: i32 = 1 << 0;
+ const DLSS_MV_LOW_RES: i32 = 1 << 1;
+ const DLSS_MV_JITTERED: i32 = 1 << 2;
+@@ -725,6 +729,8 @@ impl Map {
+ 
+ /// The core's functions and what init gave.
+ pub(crate) struct Ngx {
++    /// Ray Reconstruction (`nvngx_dlssd.dll`) is there: the Neo RR project's port step 5.
++    pub(crate) rr: bool,
+     pub(crate) capability: GetParams,
+     pub(crate) allocate: GetParams,
+     pub(crate) destroy: DestroyParams,
+@@ -1019,6 +1025,16 @@ pub fn prepare() -> Result<String, String> {
+     let available = map.get_i32(c"SuperSampling.Available");
+     let old_driver = map.get_i32(c"SuperSampling.NeedsUpdatedDriver");
+     let init_result = map.get_i32(c"SuperSampling.FeatureInitResult");
++    // `nvsdk_ngx_defs_dlssd.h`: Ray Reconstruction (the Neo RR project).
++    let rr_available = map.get_i32(c"SuperSamplingDenoising.Available");
++    let rr_old_driver = map.get_i32(c"SuperSamplingDenoising.NeedsUpdatedDriver");
++    let rr = rr_available == Some(1) && !rr_old_driver.is_some_and(|v| v != 0);
++    tracing::info!(
++        available = ?rr_available,
++        needs_newer_driver = ?rr_old_driver,
++        "Neo RR: DLSS Ray Reconstruction {}",
++        if rr { "is there" } else { "is not there (nvngx_dlssd.dll in the model folder?)" }
++    );
+     // SAFETY: a map from `get_capability`, which the caller destroys.
+     unsafe { destroy(caps) };
+     if old_driver.is_some_and(|v| v != 0) {
+@@ -1035,6 +1051,7 @@ pub fn prepare() -> Result<String, String> {
+     let preset = preset();
+     let negate_jitter = parse_negate_jitter(std::env::var("LARP_DLSS_JITTER").ok().as_deref());
+     let _ = NGX.set(Ngx {
++        rr,
+         capability: get_capability,
+         allocate,
+         destroy,
+@@ -1083,6 +1100,8 @@ struct Feature {
+     /// Made to find the exposure itself (the context's flag, or a dispatch
+     /// without an exposure texture).
+     auto_exposure: bool,
++    /// Ray Reconstruction (the Neo RR project), not Super Resolution.
++    rr: bool,
+ }
+ 
+ /// Only the dispatch following a successful evaluation can reproject from
+@@ -1435,6 +1454,7 @@ fn make_feature(
+     render: [u32; 2],
+     output: [u32; 2],
+     auto_exposure: bool,
++    rr: bool,
+ ) -> Option<Feature> {
+     let _zone = larp_tracy::zone!("upscaler: make the feature");
+     let mut params = std::ptr::null_mut();
+@@ -1472,15 +1492,35 @@ fn make_feature(
+     map.set_i32(c"DLSS.Feature.Create.Flags", flags);
+     map.set_i32(c"DLSS.Enable.Output.Subrects", 0);
+     map.set_i32(c"FreeMemOnReleaseFeature", 1);
+-    for hint in [
+-        c"DLSS.Hint.Render.Preset.DLAA",
+-        c"DLSS.Hint.Render.Preset.Quality",
+-        c"DLSS.Hint.Render.Preset.Balanced",
+-        c"DLSS.Hint.Render.Preset.Performance",
+-        c"DLSS.Hint.Render.Preset.UltraPerformance",
+-        c"DLSS.Hint.Render.Preset.UltraQuality",
+-    ] {
+-        map.set_u32(hint, ngx.preset);
++    // The Neo RR project: `NGX_D3D12_CREATE_DLSSD_EXT` (`nvsdk_ngx_helpers_dlssd_d3d.h`), as larp-rr makes
++    // it: denoising on, roughness in the normals' alpha, the title's depth as the card wrote it.
++    let preset = if rr { crate::rrbridge::ray_reconstruction_preset() } else { ngx.preset };
++    if rr {
++        map.set_i32(c"DLSS.Denoise.Mode", 1);
++        map.set_u32(c"DLSS.Roughness.Mode", 1);
++        map.set_u32(c"DLSS.Use.HW.Depth", 1);
++    }
++    let hints = if rr {
++        [
++            c"RayReconstruction.Hint.Render.Preset.DLAA",
++            c"RayReconstruction.Hint.Render.Preset.Quality",
++            c"RayReconstruction.Hint.Render.Preset.Balanced",
++            c"RayReconstruction.Hint.Render.Preset.Performance",
++            c"RayReconstruction.Hint.Render.Preset.UltraPerformance",
++            c"RayReconstruction.Hint.Render.Preset.UltraQuality",
++        ]
++    } else {
++        [
++            c"DLSS.Hint.Render.Preset.DLAA",
++            c"DLSS.Hint.Render.Preset.Quality",
++            c"DLSS.Hint.Render.Preset.Balanced",
++            c"DLSS.Hint.Render.Preset.Performance",
++            c"DLSS.Hint.Render.Preset.UltraPerformance",
++            c"DLSS.Hint.Render.Preset.UltraQuality",
++        ]
++    };
++    for hint in hints {
++        map.set_u32(hint, preset);
+     }
+     let mut handle = std::ptr::null_mut();
+     // (What the feature takes of the card is in no pool of the account:
+@@ -1492,7 +1532,8 @@ fn make_feature(
+     };
+     memory("right before the DLSS feature is made");
+     // SAFETY: an open host list, a map of the core's and its out pointer.
+-    let result = unsafe { (ngx.create)(list, NGX_FEATURE_SUPER_SAMPLING, params, &mut handle) };
++    let feature_id = if rr { NGX_FEATURE_RAY_RECONSTRUCTION } else { NGX_FEATURE_SUPER_SAMPLING };
++    let result = unsafe { (ngx.create)(list, feature_id, params, &mut handle) };
+     memory("right after the DLSS feature is made");
+     if !succeeded(result) || handle.is_null() {
+         // SAFETY: a map from `allocate`.
+@@ -1505,8 +1546,9 @@ fn make_feature(
+         render = format_args!("{}x{}", render[0], render[1]),
+         output = format_args!("{}x{}", output[0], output[1]),
+         perf_quality = quality,
+-        preset = preset_name(ngx.preset),
++        preset = preset_name(preset),
+         flags = format_args!("{flags:#x}"),
++        ray_reconstruction = rr,
+         "DLSS: feature made"
+     );
+     Some(Feature {
+@@ -1516,6 +1558,7 @@ fn make_feature(
+         render,
+         output,
+         auto_exposure,
++        rr,
+     })
+ }
+ 
+@@ -1692,6 +1735,10 @@ pub extern "system" fn dispatch(context: *mut *mut c_void, desc: *const u8) -> u
+                 state.after_foreign(list);
+             }
+         }
++        // The Neo RR project: Ray Reconstruction where asked, there and given its guides this dispatch.
++        let guides = crate::rrbridge::take_guides()
++            .filter(|_| ngx.rr && crate::rrbridge::ray_reconstruction_asked() && !RR_BROKEN.load(Relaxed));
++        let rr = guides.is_some();
+         if exposure.is_none() {
+             NO_EXPOSURE.fetch_add(1, Relaxed);
+         }
+@@ -1710,21 +1757,27 @@ pub extern "system" fn dispatch(context: *mut *mut c_void, desc: *const u8) -> u
+                     && render[0] <= f.render[0]
+                     && render[1] <= f.render[1]
+                     && (f.auto_exposure || !auto_exposure)
++                    && f.rr == rr
+             });
+             let asked = (wanted_render, upscale, auto_exposure);
+             let mut refused = ctx.refused.lock().unwrap_or_else(|e| e.into_inner());
+             if fits {
+                 (slot.clone(), None)
+-            } else if *refused == Some(asked) {
++            } else if !rr && *refused == Some(asked) {
+                 (None, slot.take())
+             } else {
+                 made_here = true;
+                 crate::cardzones::own(list, CARD_UPSCALING);
+                 let made = {
+                     let _held = lock();
+-                    make_feature(ngx, ctx, raw, wanted_render, upscale, auto_exposure)
++                    make_feature(ngx, ctx, raw, wanted_render, upscale, auto_exposure, rr)
+                 };
+-                *refused = made.is_none().then_some(asked);
++                if made.is_none() && rr {
++                    RR_BROKEN.store(true, Relaxed);
++                    tracing::warn!("Neo RR: the Ray Reconstruction feature could not be made: Super Resolution from the next dispatch on");
++                } else {
++                    *refused = made.is_none().then_some(asked);
++                }
+                 let feature = made.map(Arc::new);
+                 let old = std::mem::replace(&mut *slot, feature.clone());
+                 (feature, old)
+@@ -1757,6 +1810,29 @@ pub extern "system" fn dispatch(context: *mut *mut c_void, desc: *const u8) -> u
+                 }
+             }
+             let reset = feature.history.needs_reset(dispatch, reset);
++            // The Neo RR project: Ray Reconstruction's guides and camera (larp-rr's inputs). The matrices
++            // live on this stack through the evaluation below, which reads them.
++            let matrices = guides.map(|g| (g.world_to_view, g.view_to_clip));
++            if let (true, Some(g), Some((w2v, v2c))) = (feature.rr, guides.as_ref(), matrices.as_ref()) {
++                map.set_resource(c"DLSS.Input.DiffuseAlbedo", g.diffuse);
++                map.set_resource(c"DLSS.Input.SpecularAlbedo", g.specular);
++                map.set_resource(c"GBuffer.Normals", g.normal_roughness);
++                map.set_resource(c"DLSSD.SpecularHitDistance", g.hit_distance);
++                map.set_resource(c"MotionVectorsReflection", g.specular_vectors);
++                map.set_resource(c"GBuffer.SpecularMvec", g.specular_vectors);
++                map.set_resource(c"DLSSD.ColorBeforeTransparency", g.before_transparency);
++                map.set_resource(
++                    c"DLSSD.ColorAfterTransparency",
++                    if g.before_transparency.is_null() { std::ptr::null_mut() } else { color },
++                );
++                map.set_resource(c"DLSS.Input.Bias.Current.Color.Mask", g.reactive);
++                map.set_pointer(c"WorldToViewMatrix", w2v.as_ptr().cast());
++                map.set_pointer(c"ViewToClipMatrix", v2c.as_ptr().cast());
++                static SAID: AtomicBool = AtomicBool::new(false);
++                if !SAID.swap(true, Relaxed) {
++                    tracing::info!("Neo RR: the first Ray Reconstruction evaluation, with the C++ module's guides");
++                }
++            }
+             map.set_resource(c"Color", color);
+             map.set_resource(c"Output", out);
+             map.set_resource(c"Depth", depth);
+diff --git a/crates/larp-gpu/src/rrbridge.rs b/crates/larp-gpu/src/rrbridge.rs
+index b1868e4..0ad1498 100644
+--- a/crates/larp-gpu/src/rrbridge.rs
++++ b/crates/larp-gpu/src/rrbridge.rs
+@@ -219,3 +219,64 @@ pub fn set_guides_view(texture: *mut c_void) {
+ pub(crate) fn guides_view() -> *mut c_void {
+     GUIDES_VIEW.load(Relaxed)
+ }
++
++/// Ray Reconstruction's guides for one evaluation, from the C++ module (port step 5): its textures (in a
++/// shader-resource state; `before_transparency` null where there is none) and the camera, world to view
++/// and view to clip (row-major, row vectors, left-handed, unjittered).
++#[repr(C)]
++#[derive(Clone, Copy)]
++pub struct Guides {
++    pub diffuse: *mut c_void,
++    pub specular: *mut c_void,
++    pub normal_roughness: *mut c_void,
++    pub hit_distance: *mut c_void,
++    pub specular_vectors: *mut c_void,
++    pub reactive: *mut c_void,
++    pub before_transparency: *mut c_void,
++    pub world_to_view: [[f32; 4]; 4],
++    pub view_to_clip: [[f32; 4]; 4],
++}
++
++thread_local! {
++    /// The guides the upscale hook gave for the evaluation that follows it on this thread.
++    static GUIDES: std::cell::Cell<Option<Guides>> = const { std::cell::Cell::new(None) };
++}
++
++/// Inside the upscale hook's call: the guides for the evaluation right after it.
++pub fn give_guides(guides: *const Guides) {
++    // SAFETY: the caller's struct, read now.
++    GUIDES.set((!guides.is_null()).then(|| unsafe { *guides }));
++}
++
++/// The guides given for this evaluation, taken (none left for the next).
++pub(crate) fn take_guides() -> Option<Guides> {
++    GUIDES.take()
++}
++
++/// `LARP_NEO_RR_ON=1`: evaluate Ray Reconstruction (where NGX has it and the guides are there) in place of
++/// Super Resolution. Off by default.
++pub(crate) fn ray_reconstruction_asked() -> bool {
++    static ON: OnceLock<bool> = OnceLock::new();
++    *ON.get_or_init(|| {
++        let on = std::env::var("LARP_NEO_RR_ON").is_ok_and(|v| matches!(v.trim(), "1" | "on" | "true"));
++        if on {
++            tracing::info!("Neo RR: Ray Reconstruction asked (LARP_NEO_RR_ON=1)");
++        }
++        on
++    })
++}
++
++/// `LARP_NEO_RR_PRESET`: the Ray Reconstruction preset, a letter or its number (A=1 .. O=15); F (6) by
++/// default, as larp-rr.
++pub(crate) fn ray_reconstruction_preset() -> u32 {
++    static PRESET: OnceLock<u32> = OnceLock::new();
++    *PRESET.get_or_init(|| {
++        let v = std::env::var("LARP_NEO_RR_PRESET").unwrap_or_default();
++        let v = v.trim();
++        let parsed = match v.as_bytes() {
++            [c] if c.is_ascii_alphabetic() => Some(u32::from(c.to_ascii_uppercase() - b'A' + 1)),
++            _ => v.parse::<u32>().ok(),
++        };
++        parsed.filter(|p| (1..=15).contains(p)).unwrap_or(6)
++    })
++}

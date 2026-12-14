@@ -1,0 +1,64 @@
+Neo RR: LARP_NEO_RR_BLEND_MASK, which of the reflection history blends the cap takes (test switch)
+
+Purpose: The reflection denoiser blend (rr/0318, LARP_NEO_RR_BLEND) caps three history blends of CS_TemporalResolve2_Opaque_FrameStatistics; with it the picture gets ~18 px black columns at its left and right edges (rr-project PROGRESS, 2026-12-11). LARP_NEO_RR_BLEND_MASK picks which of the three are capped (bit 0 the first the cap finds), to find the one that blacks the edges.
+Roadmap: none (the Neo RR project, step "reflection blend edges").
+Switch: LARP_NEO_RR_BLEND_MASK (unset: every blend, as before). Part of the program's rules digest (tag 18).
+Quality: none unless LARP_NEO_RR_BLEND is set.
+Cache: FULL (crates/larp-shader/src changes the translator's digest).
+Measured: pending.
+Applies-to: release 06c7b857 after Neo's series.release and rr/0301-0327, in this order.
+
+diff --git a/crates/larp-shader/src/emit/bitcode/opt.rs b/crates/larp-shader/src/emit/bitcode/opt.rs
+index 089bb2d..45671a2 100755
+--- a/crates/larp-shader/src/emit/bitcode/opt.rs
++++ b/crates/larp-shader/src/emit/bitcode/opt.rs
+@@ -2234,6 +2234,7 @@ impl Module {
+         let c_cap = self.f32(cap.to_bits());
+         let f32t = self.float();
+         let mut clamped = 0usize;
++        let mut found = 0u32;
+         for b in 0..self.blocks.len() {
+             let mut new_body = Vec::with_capacity(self.blocks[b].body.len() + 2);
+             let mut in_block: std::collections::HashMap<V, V> = std::collections::HashMap::new();
+@@ -2251,6 +2252,12 @@ impl Module {
+                     }
+                     _ => None,
+                 };
++                // rr/0328: the blends the mask leaves out keep the title's weight.
++                let matched = matched.filter(|_| {
++                    let k = found;
++                    found += 1;
++                    k >= 32 || crate::emit::by_hash::neo_rr_blend_mask() & (1u32 << k) != 0
++                });
+                 if let Some((slot, w)) = matched {
+                     let capped = *in_block.entry(w).or_insert_with(|| {
+                         let new_id = self.insts.len() as u32;
+diff --git a/crates/larp-shader/src/emit/by_hash.rs b/crates/larp-shader/src/emit/by_hash.rs
+index 44e8a32..c854238 100755
+--- a/crates/larp-shader/src/emit/by_hash.rs
++++ b/crates/larp-shader/src/emit/by_hash.rs
+@@ -279,6 +279,16 @@ fn rt_temporal_blend_cap_of(h: u64) -> Option<f32> {
+     (h == RT_OPAQUE_TEMPORAL_RESOLVE).then(neo_rr_blend_cap).flatten()
+ }
+ 
++/// rr/0328: `LARP_NEO_RR_BLEND_MASK`, which of the history blends the cap finds are capped, by the order the
++/// cap finds them (bit 0 the first); every one when unset. A test switch: one of the three blends gives
++/// black columns at the picture's left and right edges.
++pub(crate) fn neo_rr_blend_mask() -> u32 {
++    static MASK: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
++    *MASK.get_or_init(|| {
++        std::env::var("LARP_NEO_RR_BLEND_MASK").ok().and_then(|v| v.trim().parse::<u32>().ok()).unwrap_or(u32::MAX)
++    })
++}
++
+ pub(super) fn idle_lds_reads(c: &Container) -> bool {
+     idle_lds_reads_of(hash(c))
+ }
+@@ -722,6 +732,7 @@ fn rules_digest_with_scoped(
+     if let Some(cap) = rt_temporal_blend_cap_of(h) {
+         push_tag!(18);
+         f.u32(cap.to_bits());
++        f.u32(neo_rr_blend_mask());
+         any = true;
+     }
+     if any { *f.0.finalize().as_bytes() } else { NO_RULES }

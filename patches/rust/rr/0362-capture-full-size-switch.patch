@@ -1,0 +1,37 @@
+Neo RR: LARP_CAPTURE_FULL=1 saves captured frames at full size (diagnosing thin-line flicker)
+
+Purpose: capture.rs save_as point-samples every other pixel of every other row (half size); thin balcony edges (1-2 px at 1440p) can fall between samples. LARP_CAPTURE_FULL=1 keeps every pixel. Default unchanged.
+Roadmap: none (tower/balcony flicker diagnosis, rr-project/PROGRESS.md 2026-12-13).
+Switch: LARP_CAPTURE_FULL=1 (off by default).
+Quality: none.
+Cache: none (larp-shader untouched).
+Measured: pending (build + capture run).
+Source: ours.
+Applies-to: release 06c7b857 after Neo's series.release and rr/0301-0361, in this order.
+
+diff --git a/crates/larp-gpu/src/capture.rs b/crates/larp-gpu/src/capture.rs
+index d844cf2..91c1999 100755
+--- a/crates/larp-gpu/src/capture.rs
++++ b/crates/larp-gpu/src/capture.rs
+@@ -273,14 +273,17 @@ pub(crate) fn save(n: u64, width: u32, height: u32, pitch: usize, bgra: bool, ro
+ /// 8th frame saved: a run's profile).
+ fn save_as(name: &str, width: u32, height: u32, pitch: usize, bgra: bool, rows: &[u8]) {
+     let Some(folder) = folder() else { return };
+-    let (w, h) = ((width / 2).max(1), (height / 2).max(1));
+-    // Filter byte 0 per row, then RGB of every other pixel of every other row.
++    // Neo RR: `LARP_CAPTURE_FULL=1` saves every pixel (diagnosing thin-line flicker), not every other.
++    static FULL: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
++    let step: usize = if *FULL.get_or_init(|| std::env::var("LARP_CAPTURE_FULL").is_ok_and(|v| v.trim() == "1")) { 1 } else { 2 };
++    let (w, h) = ((width / step as u32).max(1), (height / step as u32).max(1));
++    // Filter byte 0 per row, then RGB of every `step`th pixel of every `step`th row.
+     let mut raw = Vec::with_capacity((w as usize * 3 + 1) * h as usize);
+     for y in 0..h as usize {
+         raw.push(0);
+-        let row = &rows[(2 * y).min(height as usize - 1) * pitch..];
++        let row = &rows[(step * y).min(height as usize - 1) * pitch..];
+         for x in 0..w as usize {
+-            let p = &row[(2 * x).min(width as usize - 1) * 4..][..3];
++            let p = &row[(step * x).min(width as usize - 1) * 4..][..3];
+             if bgra {
+                 raw.extend([p[2], p[1], p[0]]);
+             } else {

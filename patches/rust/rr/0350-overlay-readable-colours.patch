@@ -1,0 +1,113 @@
+Neo RR: overlay text readable on chips and in colour; the compact line a little larger
+
+Purpose: The user found the overlay's bold coloured texts hard to read. Texts on a filled chip (the compact line's upscaler badge, the memory chip, the menu's lit choice) are drawn without the dark halo (Canvas::halo), which muddied dark letters on teal and amber, and in near-black. Teal and amber texts are drawn in lighter shades (fills keep the base colours) so coloured figures read on the dark panels and over a bright picture. The compact line is drawn 15 % larger.
+Roadmap: none (the Neo RR project, larp-neo-rr/rr-project/PROGRESS.md).
+Switch: none.
+Quality: unchanged (overlay only).
+Cache: none (no shader change).
+Measured: pending.
+Applies-to: release 06c7b857 after Neo's series.release and rr/0301-0349, in this order.
+
+diff --git a/crates/larp-gpu/src/overlay/painted/canvas.rs b/crates/larp-gpu/src/overlay/painted/canvas.rs
+index ee813ab..9802b7e 100755
+--- a/crates/larp-gpu/src/overlay/painted/canvas.rs
++++ b/crates/larp-gpu/src/overlay/painted/canvas.rs
+@@ -18,6 +18,9 @@ pub(crate) struct Canvas {
+     pub face: Face,
+     /// The layout's scale (pixels a reference unit): figures up to 21 units are drawn larger.
+     pub k: f32,
++    /// Whether texts get their dark halo (patches/rust/rr/0350: not on a filled chip, where it
++    /// muddies the letters).
++    pub halo: bool,
+ }
+ 
+ /// A text's face: Segoe UI, or Windows' own Bahnschrift, semibold and a little narrow (Segoe UI
+@@ -56,6 +59,7 @@ impl Canvas {
+             px: vec![0; (w * h * 4) as usize],
+             face: Face::Plain,
+             k: 1.0,
++            halo: true,
+         }
+     }
+ 
+@@ -123,15 +127,23 @@ impl Canvas {
+             0.0
+         };
+         let y0 = (y + lower).round() as i32;
++        // The Neo overlay's teal and amber as text: lighter shades, so that coloured figures read on
++        // the dark panels and over a bright picture (patches/rust/rr/0350); fills keep the base colour.
++        let color = match color {
++            [61, 214, 198] => [130, 238, 225],
++            [245, 165, 36] => [255, 200, 100],
++            c => c,
++        };
+         // A dark halo first (below and to the right, and a lighter one on the other sides), so that
+         // small text reads over a bright picture and over a grey one (no backdrop).
+         let off = (size / 14.0).round().max(1.0) as i32;
++        let halo = if self.halo { 1.0 } else { 0.0 };
+         for (dx, dy, c, a) in [
+-            (off, off, [0u8, 0, 0], 0.80 * alpha),
+-            (off, 0, [0u8, 0, 0], 0.55 * alpha),
+-            (0, off, [0u8, 0, 0], 0.55 * alpha),
+-            (-off, 0, [0u8, 0, 0], 0.30 * alpha),
+-            (0, -off, [0u8, 0, 0], 0.30 * alpha),
++            (off, off, [0u8, 0, 0], 0.80 * alpha * halo),
++            (off, 0, [0u8, 0, 0], 0.55 * alpha * halo),
++            (0, off, [0u8, 0, 0], 0.55 * alpha * halo),
++            (-off, 0, [0u8, 0, 0], 0.30 * alpha * halo),
++            (0, -off, [0u8, 0, 0], 0.30 * alpha * halo),
+             (0, 0, color, alpha),
+         ] {
+             for yy in 0..h {
+diff --git a/crates/larp-gpu/src/overlay/painted/menu.rs b/crates/larp-gpu/src/overlay/painted/menu.rs
+index 759e1c9..45bc621 100644
+--- a/crates/larp-gpu/src/overlay/painted/menu.rs
++++ b/crates/larp-gpu/src/overlay/painted/menu.rs
+@@ -226,8 +226,10 @@ fn row(p: &mut Pen, r: &MenuRow, x: f32, y: f32, w: f32) {
+                 p.rect(sx, cy + 3.0, *sw, chh - 6.0, 7.0, N_TEAL, 1.0);
+             }
+             let tw = p.width(Face::Ui, size, if lit { 700 } else { 400 }, choice);
+-            let colour = if lit { N_PANEL } else { N_SOFT };
++            let colour = if lit { [6, 8, 12] } else { N_SOFT };
++            p.c.halo = !lit;
+             p.text(Face::Ui, sx + (sw - tw) / 2.0, cy + 6.0, size, if lit { 700 } else { 400 }, colour, choice);
++            p.c.halo = true;
+             sx += sw + 2.0;
+         }
+         control_w = segs_w;
+diff --git a/crates/larp-gpu/src/overlay/painted/small.rs b/crates/larp-gpu/src/overlay/painted/small.rs
+index 79fac11..0ebb35d 100755
+--- a/crates/larp-gpu/src/overlay/painted/small.rs
++++ b/crates/larp-gpu/src/overlay/painted/small.rs
+@@ -27,7 +27,8 @@ fn top(mid: f32, size: f32) -> f32 {
+ 
+ /// The compact line, and the chip under it while there is one.
+ pub(super) fn paint(s: &Snapshot, height: u32) -> Canvas {
+-    let k = scale(height) * panels::scale();
++    // (A little larger than the other panels' scale: the line is read at a glance, patches/rust/rr/0350.)
++    let k = scale(height) * panels::scale() * 1.15;
+     let (right, _) = panels::sides();
+     let mut c = Canvas::new((900.0 * k).ceil() as u32, (90.0 * k).ceil() as u32);
+     c.k = k;
+@@ -117,7 +118,9 @@ pub(super) fn paint(s: &Snapshot, height: u32) -> Canvas {
+         x += 1.0 + 12.0;
+         let colour = if b.2 { N_TEAL } else { N_SOFT };
+         c.round_rect(px(x), px(mid - 16.0), px(badge_w), px(15.0), px(5.0), colour, 1.0);
+-        c.text(px(x + 6.0), px(top(mid - 8.5, 9.5)), px(9.5), 700, N_PANEL, 1.0, super::canvas::Align::Left, &b.0);
++        c.halo = false;
++        c.text(px(x + 6.0), px(top(mid - 8.5, 9.5)), px(9.5), 700, [6, 8, 12], 1.0, super::canvas::Align::Left, &b.0);
++        c.halo = true;
+         if mode_w > 0.0 {
+             c.round_rect_line(px(x), px(mid + 1.0), px(mode_w), px(15.0), px(5.0), px(1.0).max(1.0), [255, 255, 255], 0.18);
+             c.text(px(x + 6.0), px(top(mid + 8.5, 9.5)), px(9.5), 600, N_SOFT, 1.0, super::canvas::Align::Left, &b.1);
+@@ -128,7 +131,9 @@ pub(super) fn paint(s: &Snapshot, height: u32) -> Canvas {
+         let cx = if right { total_w - chip_w } else { 0.0 };
+         let cy = box_h + 6.0;
+         c.round_rect(px(cx), px(cy), px(chip_w), px(18.0), px(9.0), N_AMBER, 1.0);
+-        c.text(px(cx + 8.0), px(top(cy + 9.0, 9.5)), px(9.5), 700, N_PANEL, 1.0, super::canvas::Align::Left, t);
++        c.halo = false;
++        c.text(px(cx + 8.0), px(top(cy + 9.0, 9.5)), px(9.5), 700, [6, 8, 12], 1.0, super::canvas::Align::Left, t);
++        c.halo = true;
+     }
+ 
+     c.crop(0, px(total_w).ceil() as u32 + 1, px(total_h).ceil() as u32 + 1)

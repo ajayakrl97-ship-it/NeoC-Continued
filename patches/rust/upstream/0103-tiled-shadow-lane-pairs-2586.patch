@@ -1,0 +1,109 @@
+Upstream larp fix carried by Neo: stair-stepped tiled shadow edges on 32-lane NVIDIA hosts (#2586)
+
+Purpose: Ten shaders run as lane pairs, so tiled shadow edges are no longer stair-stepped on hosts with 32 lanes.
+Roadmap: none (design/LESSONS-FROM-LARP.md part (d), D.1): a fix reviewed and merged upstream after the pin.
+Switch: none (on, as upstream: a correctness fix with no switch of its own).
+Quality: Changes the picture, as intended: the fix of a wrong one.
+Cache: FULL (crates/larp-shader/src/emit/by_hash/whole.rs is hashed into the key). Batched with the other FULL patches.
+Measured: Upstream: visual, none published. Here: applies cleanly, builds, its own test (larp-shader tests/tiled_shadows.rs).
+Upstream: larpcity/larp #2586, commit d0522978 (2026-12-08), taken whole with `git diff d0522978^ d0522978`.
+Applies-to: release 06c7b857, in this order of series.release.
+Moves-to-C++: when the port of the files it changes is brought to a release that has it; then it is dropped.
+
+diff --git a/crates/larp-shader/src/emit/by_hash/whole.rs b/crates/larp-shader/src/emit/by_hash/whole.rs
+index ff77b26d..780fb06b 100644
+--- a/crates/larp-shader/src/emit/by_hash/whole.rs
++++ b/crates/larp-shader/src/emit/by_hash/whole.rs
+@@ -13,6 +13,33 @@
+     // deciding the extra depth samples, the flag-word epilogue at 0x54b4-0x555c) are the
+     // whole console wave's with no exchange.
+     (0x804b342cb4b9d1e9, Rule::LanePairs),
++    // Ten more tiled shadow variants of MiscCB's kind (`CS_ShadowRenderTiledMisc*` and
++    // `CS_ShadowRenderTiledCascadesAlpha*`): two or four console waves to a group, no LDS, no
++    // `s_barrier`, and like MiscCB no code that moves values between lanes (no DPP rows, no
++    // `v_permlanex16_b32`, `v_readlane_b32` or `v_writelane_b32`). Their wave-wide values are
++    // MiscCB's kinds: the first lane's tile word, and `s_bcnt1_i32_b64` counts of the wave's
++    // lanes: "some lane's sample is below 0" before the extra depth samples (`65de` 0x2aac /
++    // 0x4cc0, `31d7` 0x40b4 / 0x788c, `ab54` 0x4ec4, `b4b0` 0x4214 / 0x7fc8 / 0xb840 /
++    // 0xf5e0, `d7db` 0x4f84), "every lane's weights are 1.0" in the see-through ones (`31d7`
++    // 0x16bc / 0x4e94, `ab54` 0x17d0, `d7db` 0x1860), and "some lane has it set" before the
++    // first lane sets bit 14 of the tile's word (`ab54` 0x9c08, `d7db` 0x13308). Without the
++    // rule three of them (`b4b0`, `abd7`, `d7db`) come out as approximate local waves, each
++    // half-wave counting its own 32 lanes, and the other seven in MiscCB's stripped form.
++    // For the three of see-through casters without PPPC (`ab54`, `31d7`, `1d44`) that form
++    // stands on an RTX 4070 SUPER (Proton) as 16 x 16-pixel stair steps where their tiles
++    // meet the others' (an arm against a deck, the edge of a head), gone in lane pairs
++    // (#2549). All ten stay in `STRIPPED_GONE`, as MiscCB does: should lane pairs ever refuse
++    // one, its stripped form keeps its marks.
++    (0x65de113e23fa4fdd, Rule::LanePairs), // CS_ShadowRenderTiledMisc
++    (0x466ec41d3f9d24c0, Rule::LanePairs), // CS_ShadowRenderTiledMiscPPPC
++    (0x56f3bf2d9388e5a7, Rule::LanePairs), // CS_ShadowRenderTiledMiscCBPPPC
++    (0x31d703207b51549a, Rule::LanePairs), // CS_ShadowRenderTiledMiscAlpha
++    (0x240cb516c1af0bc3, Rule::LanePairs), // CS_ShadowRenderTiledMiscHair
++    (0x1d44a723bdebbf27, Rule::LanePairs), // CS_ShadowRenderTiledMiscHairAlpha
++    (0xb4b0427232707598, Rule::LanePairs), // CS_ShadowRenderTiledMiscHairPPPC
++    (0xabd7a22106898c66, Rule::LanePairs), // CS_ShadowRenderTiledMiscHairAlphaPPPC
++    (0xab5455fc6abb804f, Rule::LanePairs), // CS_ShadowRenderTiledCascadesAlpha
++    (0xd7db57731ada919b, Rule::LanePairs), // CS_ShadowRenderTiledCascadesAlphaPPPC
+ 
+     // CS_GenerateShadowMasks_HairOnly (8 x 8 threads: one 8 x 8-pixel tile per console wave).
+     // The wave is the tile, and its 64 lanes are also 64 workers on a list:
+diff --git a/crates/larp-shader/tests/tiled_shadows.rs b/crates/larp-shader/tests/tiled_shadows.rs
+new file mode 100644
+index 00000000..f6fffb57
+--- /dev/null
++++ b/crates/larp-shader/tests/tiled_shadows.rs
+@@ -0,0 +1,53 @@
++//! The rules by hash of the tiled shadow programs, read from their data files as
++//! `emit::by_hash` reads them (`include!`).
++//!
++//! Here, not in `src/emit/by_hash.rs`: that file is among the translator's sources
++//! (`larp_shader::sources`), and a test added to it would change the key of every kept
++//! translation. The data files are not.
++
++/// The names the entries of `WHOLE` give their rule by (`by_hash::Rule`, which is the
++/// crate's own).
++#[allow(dead_code)]
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++enum Rule {
++    WaveWide,
++    LanePairs,
++    ConsoleBranches,
++    WaveWideMade,
++    LocalWaves,
++}
++
++const WHOLE: &[(u64, Rule)] = include!("../src/emit/by_hash/whole.rs");
++const STRIPPED_GONE: &[u64] = include!("../src/emit/by_hash/stripped_gone.rs");
++
++/// The tiled shadow variants with no code that moves values between lanes: on a host of
++/// 32-lane waves, in lane pairs before any other form (`by_hash::rule_of` is `WHOLE`'s
++/// first entry for the hash). Each also stays in `STRIPPED_GONE`: `emit_forms` goes on to
++/// the stripped forms when lane pairs refuse a program, and those keep their marks only
++/// for the programs that list names.
++///
++/// Only these: the form of the other tiled shadow programs is not this test's to decide.
++#[test]
++fn tiled_shadows_without_cross_lane_code_are_lane_pairs() {
++    let programs: [(u64, &str); 11] = [
++        (0x804b342cb4b9d1e9, "CS_ShadowRenderTiledMiscCB"),
++        (0x65de113e23fa4fdd, "CS_ShadowRenderTiledMisc"),
++        (0x466ec41d3f9d24c0, "CS_ShadowRenderTiledMiscPPPC"),
++        (0x56f3bf2d9388e5a7, "CS_ShadowRenderTiledMiscCBPPPC"),
++        (0x31d703207b51549a, "CS_ShadowRenderTiledMiscAlpha"),
++        (0x240cb516c1af0bc3, "CS_ShadowRenderTiledMiscHair"),
++        (0x1d44a723bdebbf27, "CS_ShadowRenderTiledMiscHairAlpha"),
++        (0xb4b0427232707598, "CS_ShadowRenderTiledMiscHairPPPC"),
++        (0xabd7a22106898c66, "CS_ShadowRenderTiledMiscHairAlphaPPPC"),
++        (0xab5455fc6abb804f, "CS_ShadowRenderTiledCascadesAlpha"),
++        (0xd7db57731ada919b, "CS_ShadowRenderTiledCascadesAlphaPPPC"),
++    ];
++    for (hash, name) in programs {
++        let rule = WHOLE.iter().find(|e| e.0 == hash).map(|e| e.1);
++        assert_eq!(rule, Some(Rule::LanePairs), "{name} ({hash:016x})");
++        assert!(
++            STRIPPED_GONE.contains(&hash),
++            "{name} ({hash:016x}): its stripped form would lose its marks"
++        );
++    }
++}

@@ -1,0 +1,25 @@
+Neo RR: the title's fence wait sleeps on the fence value (upstream #4477), the GPU layer's half
+
+Purpose: Upstream larp #4477 (25234f6, merged 2026-12-09) replaces the title's fence spin at +0x4FB0AD0 with WaitOnAddress. In Neo the detour is C++ (apps/larp/fence_wait.cpp); this is the layer's half: fence::set wakes the threads asleep on the value's address (the address the fence's slot 12 returns), so a waiter wakes at once rather than at its 1 ms timeout.
+Roadmap: none (the Neo RR project, task "fence wait #4477").
+Switch: LARP_OPT_FENCE_WAIT=0 (read by the C++ detour); this wake costs one call per fence set either way.
+Quality: none.
+Cache: none.
+Measured: pending: the C++ side's "title fence wait counters" lines.
+Applies-to: release 06c7b857 after Neo's series.release and rr/0301-0325, in this order.
+
+diff --git a/crates/larp-gpu/src/fence.rs b/crates/larp-gpu/src/fence.rs
+index e7e3271..6d801f4 100755
+--- a/crates/larp-gpu/src/fence.rs
++++ b/crates/larp-gpu/src/fence.rs
+@@ -167,6 +167,10 @@ pub(crate) fn set(this: This, value: u64) {
+     let fence = fence(this);
+     let mut waiters = fence.waiters.lock().unwrap_or_else(|e| e.into_inner());
+     fence.value.store(value, Ordering::Release);
++    // Neo RR project (upstream #4477): a title thread asleep on the value's address (the fence wait
++    // detour of apps/larp/fence_wait.cpp, WaitOnAddress) wakes now, not at its 1 ms timeout.
++    // SAFETY: the live value's address is only a key for the threads waiting on it.
++    unsafe { windows_sys::Win32::System::Threading::WakeByAddressAll((&raw const fence.value).cast()) };
+     crate::framewaits::reached(this as usize, value);
+     waiters.retain(|&(wanted, event)| {
+         let reached = wanted <= value;

@@ -1,0 +1,34 @@
+LarpCity Neo - recommended settings for this PC
+Written anew at each start by the system check. Nothing here is applied by itself:
+copy the lines you want. A value you set yourself is never changed.
+
+System check
+  card         NVIDIA GeForce RTX 3060 Ti (NVIDIA), 8 GB (8192 MiB), Windows gives this program 7252 MiB now, driver 32.0.15.6094, hardware ray tracing yes, DLSS and FSR
+  processor    AMD Ryzen 5 5600X 6-Core Processor, 6 cores, 12 threads, 3700 MHz
+  memory       16 GB, 9120 MiB free; page file 4096 MiB (C:\pagefile.sys)
+  game folder  on an SSD
+  display      2560x1440 at 144 Hz
+  Windows      build 26100, GPU scheduling on, Game Mode on
+  this run     graphics_mode default (not chosen), Series X, resolution 2560x1440, upscaler dlss, upscaler_mode quality, frame_generation the title's own, frame_rate 60
+  note         16 GB of memory: close the browser before the first start, which compiles every pipeline
+
+Lines for options.ini (in this folder; replace the line of the same key):
+; a card with 8 GB: the mode for 6 to 8 GB
+graphics_mode = low
+; 16 GB of memory: the program's own count of compile threads uses less (you have high)
+preload_threads = auto
+
+Lines for settings.ini (data\7952987A\settings.ini; or set them in the menu, F10). A key is in the
+file once: replace its line.
+; 8 GB cannot hold the targets of 2560x1440 beside the textures (you have 2560x1440). The graphics mode gives this by itself; the line is only needed to have it without the mode
+resolution = 1920x1080
+; less of the card's memory goes to the render targets (you have quality)
+upscaler_mode = balanced
+; the card fills at full detail
+texture_detail = 1 level down
+
+To do outside the program:
+- Set the page file to 16 GB or more: the first start commits more than this PC's memory and page file hold.
+
+Notes:
+- 16 GB of memory: close the browser before the first start, which compiles every pipeline.

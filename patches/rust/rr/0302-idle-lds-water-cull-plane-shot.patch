@@ -1,0 +1,22 @@
+Neo RR: idle LDS reads guarded in water culling and plane-shot
+
+Purpose: Two programs added to by_hash idle_lds_reads: CS_CullWaterPatchesUsingCalmingInfo and the plane-shot program.
+Roadmap: none (the Neo RR project, larp-neo-rr/rr-project; carried from the cooked v1.3.1-rc.1 build).
+Switch: none (on).
+Quality: Correctness: idle lanes no longer read stale LDS (water patches popping, garbage pixels).
+Cache: FULL (by_hash.rs is in the translator key; only the two programs translate differently). Batched with the other FULL patches.
+Measured: Applies; larp-shader unit tests pass.
+Source: larpcity/larp #2404, #2410.
+Applies-to: release 06c7b857 after Neo's series.release, in this order.
+
+diff --git a/crates/larp-shader/src/emit/by_hash/idle_lds_reads.rs b/crates/larp-shader/src/emit/by_hash/idle_lds_reads.rs
+index 85c6e58..5965901 100644
+--- a/crates/larp-shader/src/emit/by_hash/idle_lds_reads.rs
++++ b/crates/larp-shader/src/emit/by_hash/idle_lds_reads.rs
+@@ -56,4 +56,6 @@
+     0xeae3498e6553afa8, // CS_CalcRasterClassificationListCounts
+     0xe798cc38df9dabc0, // CS_LightMapPropagate
+     0xf8f50ab85e7b10bb, // CS_DrawBatch
++    0xcbf9b65f2249ba96, // CS_CullWaterPatchesUsingCalmingInfo (larp #2404)
++    0xbad01f53f53248e5, // plane-shot idle LDS reads (larp #2410)
+ ]

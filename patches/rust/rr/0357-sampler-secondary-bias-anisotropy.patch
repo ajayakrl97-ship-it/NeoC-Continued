@@ -1,0 +1,142 @@
+Neo RR: the title's secondary LOD bias (its upscaler's) taken, LARP_ANISOTROPY (from larp-amd amd-4.7)
+
+Purpose: The console's sampler description holds two level biases, LOD_BIAS (word 11) and LOD_BIAS_SEC (word 12), each added to the computed level; the title puts its upscaler's bias in the second. sampler.rs took only the first, so while the title upscales (DLSS/FSR at a render size below the output) its textures were sampled a mip level softer than it asks. larp-amd amd-4.7 (iceboerg00/larp-amd 5414ec2, sampler.rs title_bias/level_bias, on by default) sums both, the second clamped to its 6-bit field (-2 .. 1.9375). Ported as is, with its log of each new pair of biases. Also its LARP_ANISOTROPY floor (opt-in; from SousaTrashBin/larp a46b0a1): the title's anisotropic samplers (2x-8x on the console) filter at least at that level.
+Roadmap: none (Neo RR project; rr-project/PROGRESS.md 2026-12-13 morning).
+Switch: LARP_SECONDARY_BIAS=0 (or off) leaves the second bias out, as before (on by default). LARP_ANISOTROPY=2..16 (unset: the title's levels).
+Quality: sharper textures under upscaling, as the title asks (descriptor samplers; static samplers of root signatures and immediate samplers in shader code unchanged). LARP_ANISOTROPY=16: sharper roads and ground at flat angles.
+Cache: none (descriptor samplers are made at run time).
+Measured: pending (log "samplers: the title's level bias" pairs; picture A/B with LARP_SECONDARY_BIAS=0). Not compiled here (larp-gpu needs the Windows target); the tests in sampler.rs run with the PC's cargo test.
+Source: github.com/iceboerg00/larp-amd (GPL-3.0-or-later) amd-4.7 crates/larp-gpu/src/sampler.rs.
+Applies-to: release 06c7b857 after Neo's series.release and rr/0301-0356, in this order.
+
+diff --git a/crates/larp-gpu/src/sampler.rs b/crates/larp-gpu/src/sampler.rs
+index c002e13..d14b287 100755
+--- a/crates/larp-gpu/src/sampler.rs
++++ b/crates/larp-gpu/src/sampler.rs
+@@ -3,6 +3,8 @@
+ //! fields. (Immediate samplers in shader code come decoded with the
+ //! translation.)
+ 
++use std::sync::OnceLock;
++
+ use windows::Win32::Graphics::Direct3D12::*;
+ 
+ /// The fields both forms share.
+@@ -54,7 +56,7 @@ impl Fields {
+             AddressW: D3D12_TEXTURE_ADDRESS_MODE(self.address[2] as i32),
+             MipLODBias: self.bias,
+             MaxAnisotropy: if aniso {
+-                self.anisotropy.clamp(1, 16)
++                raised(self.anisotropy, true, anisotropy_floor()).clamp(1, 16)
+             } else {
+                 1
+             },
+@@ -85,10 +87,107 @@ pub(crate) fn console(words: &[u32; 27]) -> D3D12_SAMPLER_DESC {
+         address: [words[6], words[7], words[8]],
+         min_lod: f(9),
+         max_lod: f(10),
+-        bias: f(11),
++        bias: title_bias(words),
+         anisotropy: words[13],
+         compare: words[16],
+         border: [f(17), f(18), f(19), f(20)],
+     }
+     .host()
+ }
++
++/// The Neo RR project (rr/0357, from larp-amd amd-4.7 `sampler.rs`): the title's level bias as the host takes
++/// it, words 11 and 12: the console's `LOD_BIAS` and `LOD_BIAS_SEC`, each added to the computed level. The
++/// second is where the title puts its upscaler's bias; the layer used to leave it out, so textures were
++/// sampled a level softer than the title asks while it upscales. `LARP_SECONDARY_BIAS=0` (or `off`) leaves
++/// the second out, as before.
++pub(crate) fn title_bias(words: &[u32; 27]) -> f32 {
++    let first = f32::from_bits(words[11]);
++    let second = if secondary_bias_on() { f32::from_bits(words[12]) } else { 0.0 };
++    let bias = level_bias(first, second);
++    note_bias(first, second, bias);
++    bias
++}
++
++fn secondary_bias_on() -> bool {
++    static ON: OnceLock<bool> = OnceLock::new();
++    *ON.get_or_init(|| {
++        let off = std::env::var("LARP_SECONDARY_BIAS")
++            .is_ok_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "0" | "off" | "false" | "no"));
++        tracing::info!(on = !off, "samplers: the title's secondary level bias (its upscaler's) is taken (LARP_SECONDARY_BIAS=0 leaves it out)");
++        !off
++    })
++}
++
++/// Says each new pair of the title's two biases with what the host takes for them (the first 16).
++fn note_bias(first: f32, second: f32, bias: f32) {
++    use std::sync::Mutex;
++    static SEEN: Mutex<Vec<(u32, u32)>> = Mutex::new(Vec::new());
++    let key = (first.to_bits(), second.to_bits());
++    let mut seen = SEEN.lock().unwrap_or_else(|e| e.into_inner());
++    if seen.len() < 16 && !seen.contains(&key) {
++        seen.push(key);
++        tracing::info!(first, second, host = bias, "samplers: the title's level bias (its upscaler's is the second)");
++    }
++}
++
++/// The host's level bias for the console's two: their sum, the second within `LOD_BIAS_SEC`'s range (six
++/// bits, four of them fraction: -2 to 1.9375), the sum within what the host takes. A word that is no number
++/// is no bias.
++fn level_bias(first: f32, second: f32) -> f32 {
++    const SECOND: (f32, f32) = (-2.0, 31.0 / 16.0);
++    let number = |v: f32| if v.is_finite() { v } else { 0.0 };
++    let sum = number(first) + number(second).clamp(SECOND.0, SECOND.1);
++    sum.clamp(D3D12_MIP_LOD_BIAS_MIN, D3D12_MIP_LOD_BIAS_MAX)
++}
++
++/// `LARP_ANISOTROPY=<2..16>` (rr/0357, from larp-amd amd-4.7; SousaTrashBin/larp a46b0a1): samplers the
++/// title made anisotropic filter at this level at least (the console asks for 2x to 8x): sharper ground and
++/// road textures at flat angles. Unset, `0` or `off`: the title's levels.
++fn anisotropy_floor() -> Option<u32> {
++    static FLOOR: OnceLock<Option<u32>> = OnceLock::new();
++    *FLOOR.get_or_init(|| {
++        let floor = parse_floor(std::env::var("LARP_ANISOTROPY").ok().as_deref());
++        if let Some(n) = floor {
++            tracing::info!("samplers: anisotropic ones filter at {n}x at least (LARP_ANISOTROPY)");
++        }
++        floor
++    })
++}
++
++fn parse_floor(text: Option<&str>) -> Option<u32> {
++    let n: u32 = text?.trim().trim_end_matches(['x', 'X']).parse().ok()?;
++    (2..=16).contains(&n).then_some(n)
++}
++
++/// The title's `level`, raised to `floor` when the sampler is anisotropic and its level is over 1.
++fn raised(level: u32, anisotropic: bool, floor: Option<u32>) -> u32 {
++    match floor {
++        Some(n) if anisotropic && level > 1 => level.max(n).min(16),
++        _ => level,
++    }
++}
++
++#[cfg(test)]
++mod neo_bias_tests {
++    use super::*;
++
++    #[test]
++    fn the_two_biases_add_the_second_within_its_field() {
++        assert_eq!(level_bias(0.0, -1.0), -1.0);
++        assert_eq!(level_bias(-0.5, -3.0), -2.5);
++        assert_eq!(level_bias(0.0, 5.0), 31.0 / 16.0);
++        assert_eq!(level_bias(f32::NAN, -1.0), -1.0);
++        assert_eq!(level_bias(-15.0, -2.0), D3D12_MIP_LOD_BIAS_MIN);
++    }
++
++    #[test]
++    fn the_floor_raises_only_anisotropic_samplers() {
++        assert_eq!(parse_floor(Some("16x")), Some(16));
++        assert_eq!(parse_floor(Some("1")), None);
++        assert_eq!(parse_floor(Some("off")), None);
++        assert_eq!(raised(2, true, Some(16)), 16);
++        assert_eq!(raised(8, false, Some(16)), 8);
++        assert_eq!(raised(1, true, Some(16)), 1);
++        assert_eq!(raised(4, true, None), 4);
++    }
++}

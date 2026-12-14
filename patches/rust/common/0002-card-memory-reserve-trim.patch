@@ -1,0 +1,280 @@
+Neo patch: the card's memory reserved with the system, and no kept textures while over the target
+
+Purpose: Hold the card's memory under the budget the system actually gives, by the two means that change
+  no picture. (1) `IDXGIAdapter3::SetVideoMemoryReservation` for the layer's target (or a named number of
+  MB), as far as the system lets a program reserve, set again when the budget moved by 256 MB: the release
+  reserves nothing (host.rs: "the layer reserves none"), and the budget falls 350 to 800 MB during every
+  measured run. (2) While the use is over the target, the streamed-texture store keeps nothing for a later
+  use (the release keeps up to a twenty-fourth of the target and drops only what makes room for the next
+  frames), so whole heaps come free sooner. The live stream budget of the roadmap's item 2 is NOT here: it
+  changes texture detail and needs the pager's refusal path (item 6) first.
+Roadmap: design/PERF-ROADMAP.md item 2, first two steps (the bit-identical part)
+Switch: LARP_NEO_CARD_RESERVE=1 (the layer's target) or a number of MB, default OFF.
+  LARP_NEO_CARD_TRIM=1, default OFF. An explicit LARP_KEPT_MIPS_MB stays as it is.
+Quality: none. A reservation is an accounting request to the system; the figures the layer decides by are
+  the system's as before. A kept texture is a cache of what the title's memory still holds and is read
+  again when next asked for (mips.rs, `Store`), so only the work of reading it again is given up.
+  With the switches unset `cardmem::look` and `Store::trim` do what the release does (unit tests:
+  `neo::card::tests`, 4 tests).
+Cache: none.
+Measured: 4 unit tests (neo::card). Not run with the switch on yet: the reservation the system grants and
+  the effect on the 1% low and the late stalls need the in-game gate: PENDING (gate B of the plan named in
+  design/HYBRID.md).
+Applies-to: release 06c7b857 and amd 15c6efcd (cardmem.rs and mips.rs are the same file in both).
+Moves-to-C++: with the ports of cardmem.rs and mips.rs.
+
+diff --git a/crates/larp-gpu/src/cardmem.rs b/crates/larp-gpu/src/cardmem.rs
+index 6bf7434..2a3c1f4 100644
+--- a/crates/larp-gpu/src/cardmem.rs
++++ b/crates/larp-gpu/src/cardmem.rs
+@@ -172,2 +172,6 @@ fn look() -> (Option<Figures>, u64) {
+     });
++    if let Some(f) = l.figures {
++        // LarpCity Neo: the reservation (LARP_NEO_CARD_RESERVE).
++        crate::neo::card::looked(host, f.system, f.target());
++    }
+     l.heaps = crate::texheap::bytes().map_or(0, |[heaps, _]| heaps);
+diff --git a/crates/larp-gpu/src/mips.rs b/crates/larp-gpu/src/mips.rs
+index 34a7edc..0951bf8 100644
+--- a/crates/larp-gpu/src/mips.rs
++++ b/crates/larp-gpu/src/mips.rs
+@@ -1706,2 +1706,4 @@ impl Store {
+         self.limit = kept_limit(Some(f.target()), kept_cap());
++        // LarpCity Neo: nothing kept while the use is over the target (LARP_NEO_CARD_TRIM).
++        self.limit = crate::neo::card::kept_limit(self.limit, kept_cap().is_some(), f.used, f.target());
+         self.trim_to_limit(frame);
+diff --git a/crates/larp-gpu/src/neo.rs b/crates/larp-gpu/src/neo.rs
+index 51f0ba6..4941c85 100644
+--- a/crates/larp-gpu/src/neo.rs
++++ b/crates/larp-gpu/src/neo.rs
+@@ -11,2 +11,4 @@ use std::sync::OnceLock;
+ 
++pub(crate) mod card;
++
+ /// Whether a switch's value turns it on: `1` or `on`, trimmed (cmd's
+diff --git a/crates/larp-gpu/src/neo/card.rs b/crates/larp-gpu/src/neo/card.rs
+new file mode 100644
+index 0000000..d35c71e
+--- /dev/null
++++ b/crates/larp-gpu/src/neo/card.rs
+@@ -0,0 +1,220 @@
++//! LarpCity Neo: the card's memory held under the budget the system gives
++//! (Neo's performance roadmap, item 2, the part that changes no picture).
++//!
++//! `LARP_NEO_CARD_RESERVE` (off by default): the layer tells the system what
++//! of the card's memory it needs to run (`IDXGIAdapter3::
++//! SetVideoMemoryReservation`), which the release never does ("the layer
++//! reserves none"). The system counts a reservation when it shares the card
++//! out among programs, so the budget falls less far while another program
++//! takes memory. `1`: the layer's own target, as far as the system lets a
++//! program reserve; a number: that many MB. Set again when the budget moved
++//! by 256 MB or more. It asks for nothing the layer would not use and
++//! changes no decision of the layer's: the figures it goes by are the
++//! system's as before.
++//!
++//! `LARP_NEO_CARD_TRIM` (off by default): while the use is over the target,
++//! no streamed texture is kept for a later use (`crate::mips` `Store::trim`
++//! keeps up to a twenty-fourth of the target otherwise, and drops only as
++//! many as make room for the next frames). A kept texture is a cache of
++//! what the title's own memory still holds, read again when it is next
++//! asked for, so the picture is the same; what is given up is the work of
++//! reading it again. An explicit `LARP_KEPT_MIPS_MB` stays as it is.
++
++use std::sync::OnceLock;
++use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
++
++use windows::Win32::Graphics::Dxgi::{
++    CreateDXGIFactory2, DXGI_CREATE_FACTORY_FLAGS, DXGI_MEMORY_SEGMENT_GROUP_LOCAL, DXGI_QUERY_VIDEO_MEMORY_INFO,
++    IDXGIAdapter3, IDXGIFactory4,
++};
++
++/// What `LARP_NEO_CARD_RESERVE` asks for.
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++enum Reserve {
++    Off,
++    /// The layer's target.
++    Target,
++    /// This many bytes.
++    Bytes(u64),
++}
++
++fn parse_reserve(value: Option<&str>) -> Reserve {
++    match value.map(str::trim) {
++        Some(v) if super::asked_on(Some(v)) => Reserve::Target,
++        Some(v) => match super::mib(Some(v)) {
++            Some(mb) if mb > 1 => Reserve::Bytes(mb << 20),
++            _ => Reserve::Off,
++        },
++        None => Reserve::Off,
++    }
++}
++
++fn reserve() -> Reserve {
++    static ASKED: OnceLock<Reserve> = OnceLock::new();
++    *ASKED.get_or_init(|| {
++        let asked = parse_reserve(std::env::var("LARP_NEO_CARD_RESERVE").ok().as_deref());
++        tracing::info!(
++            on = asked != Reserve::Off,
++            "neo: the layer reserves its share of the card's memory with the system (LARP_NEO_CARD_RESERVE, off unless 1 \
++             or a number of MB)"
++        );
++        asked
++    })
++}
++
++/// The bytes to reserve: what is asked, no more than the system lets this
++/// program reserve (`available`, which counts what it reserved already).
++fn reserve_bytes(asked: Reserve, target: u64, available: u64) -> u64 {
++    match asked {
++        Reserve::Off => 0,
++        Reserve::Target => target.min(available),
++        Reserve::Bytes(b) => b.min(available),
++    }
++}
++
++/// Whether the reservation is set again: never set yet, or the budget moved
++/// by 256 MB or more since it was.
++fn sets_again(budget_at_last: u64, budget: u64) -> bool {
++    budget_at_last == 0 || budget_at_last.abs_diff(budget) >= (256 << 20)
++}
++
++/// The host's adapter, asked for once (as `crate::texheap` asks for its own).
++struct Adapter(Option<IDXGIAdapter3>);
++// SAFETY: DXGI adapters are free-threaded.
++unsafe impl Send for Adapter {}
++// SAFETY: as above.
++unsafe impl Sync for Adapter {}
++
++fn adapter(host: &crate::host::Host) -> Option<&'static IDXGIAdapter3> {
++    static ADAPTER: OnceLock<Adapter> = OnceLock::new();
++    ADAPTER
++        .get_or_init(|| {
++            // SAFETY: plain queries and object creation.
++            let found = unsafe {
++                (|| -> windows::core::Result<IDXGIAdapter3> {
++                    CreateDXGIFactory2::<IDXGIFactory4>(DXGI_CREATE_FACTORY_FLAGS(0))?
++                        .EnumAdapterByLuid(host.device.GetAdapterLuid())
++                })()
++            };
++            Adapter(found.inspect_err(|e| tracing::warn!(error = %e, "neo card memory: no adapter to reserve with")).ok())
++        })
++        .0
++        .as_ref()
++}
++
++/// The system's budget when the reservation was last set; 0: never.
++static RESERVED_AT: AtomicU64 = AtomicU64::new(0);
++
++/// The frame's look at the card's memory (`crate::cardmem` `look`): the
++/// system's budget and the layer's target, in bytes.
++pub(crate) fn looked(host: &crate::host::Host, system_budget: u64, target: u64) {
++    let asked = reserve();
++    if asked == Reserve::Off || !sets_again(RESERVED_AT.load(Relaxed), system_budget) {
++        return;
++    }
++    RESERVED_AT.store(system_budget.max(1), Relaxed);
++    let Some(adapter) = adapter(host) else { return };
++    let mut info = DXGI_QUERY_VIDEO_MEMORY_INFO::default();
++    // SAFETY: a plain query that fills our structure.
++    if unsafe { adapter.QueryVideoMemoryInfo(0, DXGI_MEMORY_SEGMENT_GROUP_LOCAL, &mut info) }.is_err() {
++        return;
++    }
++    // What may be reserved in all: what still can be, and what is already.
++    let bytes = reserve_bytes(asked, target, info.AvailableForReservation.max(info.CurrentReservation));
++    // SAFETY: a plain call on a live adapter.
++    let set = unsafe { adapter.SetVideoMemoryReservation(0, DXGI_MEMORY_SEGMENT_GROUP_LOCAL, bytes) };
++    let mut after = DXGI_QUERY_VIDEO_MEMORY_INFO::default();
++    // SAFETY: as above.
++    let _ = unsafe { adapter.QueryVideoMemoryInfo(0, DXGI_MEMORY_SEGMENT_GROUP_LOCAL, &mut after) };
++    tracing::info!(
++        asked_mb = bytes >> 20,
++        ok = set.is_ok(),
++        could_be_reserved_mb = info.AvailableForReservation >> 20,
++        reserved_before_mb = info.CurrentReservation >> 20,
++        reserved_now_mb = after.CurrentReservation >> 20,
++        budget_before_mb = info.Budget >> 20,
++        budget_now_mb = after.Budget >> 20,
++        "neo card memory: reservation set with the system (LARP_NEO_CARD_RESERVE)"
++    );
++}
++
++fn trim_on() -> bool {
++    static ON: OnceLock<bool> = OnceLock::new();
++    super::opt_in(&ON, "LARP_NEO_CARD_TRIM", "no streamed texture is kept for later while the card's use is over the target")
++}
++
++/// Submissions at which the kept textures were given up whole.
++static TRIMMED: AtomicU64 = AtomicU64::new(0);
++
++/// The most bytes of streamed textures kept for a later use
++/// (`crate::mips` `Store::trim`): `limit` as the release has it, or none
++/// while the use is over the target and the switch is on. `explicit`: the
++/// launch named the limit (`LARP_KEPT_MIPS_MB`), which then stands.
++pub(crate) fn kept_limit(limit: u64, explicit: bool, used: u64, target: u64) -> u64 {
++    if explicit || used <= target || limit == 0 || !trim_on() {
++        return limit;
++    }
++    let n = TRIMMED.fetch_add(1, Relaxed) + 1;
++    if n == 1 || n.is_power_of_two() {
++        tracing::info!(
++            used_mb = used >> 20,
++            target_mb = target >> 20,
++            nth = n,
++            "neo card memory: the use is over the target, no streamed texture is kept for later (LARP_NEO_CARD_TRIM; \
++             said at each power of two)"
++        );
++    }
++    kept_limit_over(limit, used, target)
++}
++
++/// [`kept_limit`] with the switch on and no explicit limit.
++fn kept_limit_over(limit: u64, used: u64, target: u64) -> u64 {
++    if used > target { 0 } else { limit }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn the_reservation_is_off_unless_asked() {
++        assert_eq!(parse_reserve(None), Reserve::Off);
++        assert_eq!(parse_reserve(Some("")), Reserve::Off);
++        assert_eq!(parse_reserve(Some("0")), Reserve::Off);
++        assert_eq!(parse_reserve(Some("off")), Reserve::Off);
++        assert_eq!(parse_reserve(Some(" 1 ")), Reserve::Target);
++        assert_eq!(parse_reserve(Some("on")), Reserve::Target);
++        assert_eq!(parse_reserve(Some("3000")), Reserve::Bytes(3000 << 20));
++    }
++
++    #[test]
++    fn no_more_is_reserved_than_the_system_lets() {
++        let mb = |n: u64| n << 20;
++        assert_eq!(reserve_bytes(Reserve::Off, mb(6796), mb(3600)), 0);
++        assert_eq!(reserve_bytes(Reserve::Target, mb(6796), mb(3600)), mb(3600));
++        assert_eq!(reserve_bytes(Reserve::Target, mb(2000), mb(3600)), mb(2000));
++        assert_eq!(reserve_bytes(Reserve::Bytes(mb(9000)), mb(6796), mb(3600)), mb(3600));
++        assert_eq!(reserve_bytes(Reserve::Bytes(mb(1000)), mb(6796), mb(3600)), mb(1000));
++    }
++
++    #[test]
++    fn set_once_and_again_when_the_budget_moved() {
++        let mb = |n: u64| n << 20;
++        assert!(sets_again(0, mb(7249)));
++        assert!(!sets_again(mb(7249), mb(7249)));
++        assert!(!sets_again(mb(7249), mb(7100)));
++        assert!(sets_again(mb(7249), mb(6900)));
++        assert!(sets_again(mb(6900), mb(7249)));
++    }
++
++    #[test]
++    fn nothing_is_kept_only_while_the_use_is_over_the_target() {
++        assert_eq!(kept_limit_over(320 << 20, 6000 << 20, 6796 << 20), 320 << 20);
++        assert_eq!(kept_limit_over(320 << 20, 6796 << 20, 6796 << 20), 320 << 20);
++        assert_eq!(kept_limit_over(320 << 20, 6797 << 20, 6796 << 20), 0);
++        // An explicit limit and a use under the target never reach the switch.
++        assert_eq!(kept_limit(512 << 20, true, 7000 << 20, 6796 << 20), 512 << 20);
++        assert_eq!(kept_limit(320 << 20, false, 6000 << 20, 6796 << 20), 320 << 20);
++        assert_eq!(kept_limit(0, false, 7000 << 20, 6796 << 20), 0);
++    }
++}

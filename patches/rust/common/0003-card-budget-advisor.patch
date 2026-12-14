@@ -1,0 +1,131 @@
+Neo patch: an advisor line when the system lowers the card's memory budget during a run
+
+Purpose: Say in the player's words, at info level, that Windows took back part of the card's memory (the
+  budget is 256 MB or more under its first figure, again at each further 128 MB), with the figures and
+  what to do; and warn once when the use first passes the budget. The release says a budget change at debug
+  level only, and the stalls of the measured 1440p runs come where the use reaches the budget.
+Roadmap: design/PERF-ROADMAP.md quick win Q4
+Switch: LARP_NEO_BUDGET_ADVISOR, default ON (a log line only); 0 or off turns it off.
+Quality: none (two log lines; nothing is decided by them). Unit test: `neo::advisor::tests`.
+Cache: none.
+Measured: not applicable (no run on this PC had the budget fall without the title in its world; the lines
+  are checked by their unit test and will show in the gate's logs).
+Applies-to: release 06c7b857 and amd 15c6efcd.
+Moves-to-C++: with the port of cardmem.rs (or earlier as a reader of the layer's lines at the program's exit).
+
+diff --git a/crates/larp-gpu/src/cardmem.rs b/crates/larp-gpu/src/cardmem.rs
+index 2a3c1f4..7f25aa9 100644
+--- a/crates/larp-gpu/src/cardmem.rs
++++ b/crates/larp-gpu/src/cardmem.rs
+@@ -173,4 +173,5 @@ fn look() -> (Option<Figures>, u64) {
+     if let Some(f) = l.figures {
+-        // LarpCity Neo: the reservation (LARP_NEO_CARD_RESERVE).
++        // LarpCity Neo: the reservation (LARP_NEO_CARD_RESERVE) and the advisor's line.
+         crate::neo::card::looked(host, f.system, f.target());
++        crate::neo::advisor::looked(f.system, f.used);
+     }
+diff --git a/crates/larp-gpu/src/neo.rs b/crates/larp-gpu/src/neo.rs
+index 4941c85..04e3a5d 100644
+--- a/crates/larp-gpu/src/neo.rs
++++ b/crates/larp-gpu/src/neo.rs
+@@ -11,2 +11,3 @@ use std::sync::OnceLock;
+ 
++pub(crate) mod advisor;
+ pub(crate) mod card;
+diff --git a/crates/larp-gpu/src/neo/advisor.rs b/crates/larp-gpu/src/neo/advisor.rs
+new file mode 100644
+index 0000000..f4bbbae
+--- /dev/null
++++ b/crates/larp-gpu/src/neo/advisor.rs
+@@ -0,0 +1,91 @@
++//! LarpCity Neo: a line for the player when the system takes back part of
++//! the card's memory during a run (Neo's performance roadmap, quick win Q4).
++//!
++//! The system's budget for this program falls by 350 to 800 MB in every
++//! measured run on an 8 GB card, as other programs take memory of the card,
++//! and the frames that stall are the ones in which the use is at or over the
++//! budget. The release says the change at debug level only. This says it at
++//! info level, in the player's words, when the budget is 256 MB or more
++//! under its first figure and again at each further 128 MB, and once when
++//! the use first passes the budget. A log line only: nothing is decided by
++//! it. `LARP_NEO_BUDGET_ADVISOR=0` turns it off.
++
++use std::sync::OnceLock;
++use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
++
++fn on() -> bool {
++    static ON: OnceLock<bool> = OnceLock::new();
++    super::opt_out(&ON, "LARP_NEO_BUDGET_ADVISOR", "a line when the system lowers the card's memory budget during the run")
++}
++
++/// The first fall that is said, and the step of the later ones.
++const FIRST: u64 = 256 << 20;
++const STEP: u64 = 128 << 20;
++
++/// The system's first budget, the lowest one said, the highest use, and
++/// whether the use passing the budget was said (0 or 1).
++static START: AtomicU64 = AtomicU64::new(0);
++static SAID_AT: AtomicU64 = AtomicU64::new(0);
++static PEAK: AtomicU64 = AtomicU64::new(0);
++static OVER_SAID: AtomicU64 = AtomicU64::new(0);
++
++/// Whether a budget of `budget` is said: it is [`FIRST`] under `start` and
++/// [`STEP`] under the last one said (`said_at`; 0: none said yet).
++fn says(start: u64, said_at: u64, budget: u64) -> bool {
++    budget + FIRST <= start && (said_at == 0 || budget + STEP <= said_at)
++}
++
++/// The frame's look at the card's memory (`crate::cardmem` `look`): the
++/// system's budget and the use, in bytes.
++pub(crate) fn looked(system_budget: u64, used: u64) {
++    if system_budget == 0 || !on() {
++        return;
++    }
++    let start = match START.compare_exchange(0, system_budget, Relaxed, Relaxed) {
++        Ok(_) => system_budget,
++        Err(start) => start,
++    };
++    let peak = PEAK.fetch_max(used, Relaxed).max(used);
++    let said_at = SAID_AT.load(Relaxed);
++    if says(start, said_at, system_budget) {
++        SAID_AT.store(system_budget, Relaxed);
++        tracing::info!(
++            "card memory advisor: Windows lowered this game's share of the graphics card's memory from {} MB at the \
++             start to {} MB; it uses {} MB now, {} MB at most so far. Other programs are using the card: closing \
++             browsers, video players, recorders and overlays gives it back. If it stutters, lower the texture detail \
++             or the stream budget.",
++            start >> 20,
++            system_budget >> 20,
++            used >> 20,
++            peak >> 20
++        );
++    }
++    if used > system_budget && OVER_SAID.swap(1, Relaxed) == 0 {
++        tracing::warn!(
++            "card memory advisor: the game uses {} MB of the graphics card's memory, more than the {} MB Windows gives \
++             it ({} MB at the start). Windows moves the rest to the PC's memory, which shows as long stutters. Close \
++             other programs that use the card, or lower the texture detail or the stream budget.",
++            used >> 20,
++            system_budget >> 20,
++            start >> 20
++        );
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::says;
++
++    #[test]
++    fn a_fall_is_said_at_256_mb_and_then_at_each_128_more() {
++        let mb = |n: u64| n << 20;
++        assert!(!says(mb(7249), 0, mb(7249)));
++        assert!(!says(mb(7249), 0, mb(7000)));
++        assert!(says(mb(7249), 0, mb(6993)));
++        assert!(!says(mb(7249), mb(6993), mb(6900)));
++        assert!(says(mb(7249), mb(6993), mb(6865)));
++        // A budget that rose again is not said, and neither is the same fall twice.
++        assert!(!says(mb(7249), mb(6541), mb(6900)));
++        assert!(!says(mb(7249), mb(6541), mb(6541)));
++    }
++}

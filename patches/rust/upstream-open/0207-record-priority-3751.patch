@@ -1,0 +1,208 @@
+Open upstream larp change carried by Neo behind a switch: recording threads at highest priority on CPUs with 8 or fewer cores (#3751)
+
+Purpose: The title's recording threads can run at highest priority.
+Roadmap: none (design/LESSONS-FROM-LARP.md D.4: open upstream changes with measured gains and no cache change).
+Switch: LARP_OPT_RECORD_PRIORITY (upstream's own, opt-in: 1, or ab to alternate), default OFF.
+Quality: none.
+Cache: none.
+Measured: Upstream: 3.6 ms less a frame on 8 cores, 6.1 ms on 6 cores; untested on 12 or more. Taken with one line less of context in host.rs. Here: not measured; default OFF until its in-game gate. PENDING.
+Upstream: larpcity/larp #3751, OPEN (not merged) when taken on 2026-12-09, head 14d2bfb0, from `gh pr diff 3751`; its docs/ and apps/ hunks are left out (the bridge builds neither), and the switch is Neo's addition (marked `LarpCity Neo` in the code).
+Applies-to: release 06c7b857, in the order of its series (series.release, or series.release-open-extra after it). Not in series.amd.
+Moves-to-C++: dropped when upstream merges it and the pin moves, or when its module is ported.
+
+diff --git a/crates/larp-gpu/src/host.rs b/crates/larp-gpu/src/host.rs
+index 83b5fe0..cac8e61 100644
+--- a/crates/larp-gpu/src/host.rs
++++ b/crates/larp-gpu/src/host.rs
+@@ -15119,4 +15119,5 @@ impl Meter {
+             }
+             crate::reflex::line();
++            crate::list::record_priority_line();
+             crate::cardzones::report();
+             crate::shadow::memory_line();
+diff --git a/crates/larp-gpu/src/list.rs b/crates/larp-gpu/src/list.rs
+index 9a021f8..ca999ee 100644
+--- a/crates/larp-gpu/src/list.rs
++++ b/crates/larp-gpu/src/list.rs
+@@ -972,4 +972,5 @@ extern "system" fn reset(this: This, allocator: This, pipeline: This) -> HRESULT
+     }
+     larp_tracy::title_thread_name("title: records lists");
++    recording_priority();
+     let _zone = larp_tracy::zone!("list: reset");
+     crate::dlssfg::discard_recording(this);
+@@ -1003,4 +1004,110 @@ extern "system" fn reset(this: This, allocator: This, pipeline: This) -> HRESULT
+ }
+ 
++/// The title's recording threads (`LARP_OPT_RECORD_PRIORITY`, opt-in): a
++/// thread that resets one of the title's lists, below
++/// `THREAD_PRIORITY_HIGHEST`, is raised to it for as long as the setting
++/// asks, and put back to the priority it had when it no longer does.
++///
++/// The title runs its fourteen job threads at `HIGHEST` and the threads
++/// that record its lists at `NORMAL`. On the console each has a processor
++/// of its own; on a host with fewer cores than the title keeps busy (an
++/// 8-core Ryzen 7 3700X: the process held ~92% of all 16 hardware threads
++/// in the city) the scheduler lets any ready job thread go first, and the
++/// long recording tasks at the end of a frame wait. Measured there
++/// (RTX 3080, A/B/A/B, frame time against draws): 2.3 ms less a frame
++/// (+-0.45). Only the recording threads are touched: a thread already at
++/// `HIGHEST` or above (the render thread) is left as it is, and nothing is
++/// ever lowered below where it was.
++///
++/// `1` (or `on`) raises them for the run; `ab` switches the setting at
++/// every frame-rate line of the log, which then says which way the frames
++/// above it ran, for an A/B measurement in one run; unset, `0` or anything
++/// else leaves every thread as the title made it.
++fn recording_priority() {
++    if crate::perf_flags::opt_record_priority() == 0 {
++        return;
++    }
++    let want = record_priority_wanted();
++    #[cfg(not(windows))]
++    let _ = want;
++    #[cfg(windows)]
++    {
++        use std::cell::Cell;
++        use windows::Win32::System::Threading::{
++            GetCurrentThread, GetCurrentThreadId, GetThreadPriority, SetThreadPriority, THREAD_PRIORITY,
++            THREAD_PRIORITY_HIGHEST,
++        };
++        /// Not looked at yet.
++        const UNSEEN: i32 = i32::MIN;
++        /// At `HIGHEST` or above already, or its priority unreadable: left
++        /// as it is for the run.
++        const LEFT: i32 = i32::MAX;
++        thread_local! {
++            /// `UNSEEN`, `LEFT`, or the priority the thread had when it was
++            /// raised.
++            static RAISED_FROM: Cell<i32> = const { Cell::new(UNSEEN) };
++            /// Whether this thread was named in the log yet.
++            static NAMED: Cell<bool> = const { Cell::new(false) };
++        }
++        RAISED_FROM.with(|from| {
++            let was = from.get();
++            if was == LEFT || (!want && was == UNSEEN) {
++                return;
++            }
++            // SAFETY: the pseudo-handle of this thread.
++            unsafe {
++                let thread = GetCurrentThread();
++                if want && was == UNSEEN {
++                    // `THREAD_PRIORITY_ERROR_RETURN` is i32::MAX: left alone.
++                    let now = GetThreadPriority(thread);
++                    let raised = now < THREAD_PRIORITY_HIGHEST.0
++                        && SetThreadPriority(thread, THREAD_PRIORITY_HIGHEST).is_ok();
++                    from.set(if raised { now } else { LEFT });
++                    // Once a thread (eight at most): which threads these
++                    // are, for a trace of the scheduler beside the log.
++                    if !NAMED.with(|n| n.replace(true)) {
++                        tracing::info!(
++                            thread = GetCurrentThreadId(),
++                            priority = now,
++                            "recording threads: a thread that records the title's lists {}",
++                            if raised { "raised to HIGHEST" } else { "left as it is" },
++                        );
++                    }
++                } else if !want && was != UNSEEN && SetThreadPriority(thread, THREAD_PRIORITY(was)).is_ok() {
++                    from.set(UNSEEN);
++                }
++            }
++        });
++    }
++}
++
++/// `LARP_OPT_RECORD_PRIORITY=ab`: whether the recording threads run raised
++/// until the next frame-rate line.
++static RECORD_PRIORITY_PHASE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
++
++/// Whether the recording threads are to run raised now ([`recording_priority`]).
++fn record_priority_wanted() -> bool {
++    match crate::perf_flags::opt_record_priority() {
++        0 => false,
++        1 => true,
++        _ => RECORD_PRIORITY_PHASE.load(std::sync::atomic::Ordering::Relaxed),
++    }
++}
++
++/// At each frame-rate line of the log: with `LARP_OPT_RECORD_PRIORITY=ab`,
++/// says how the recording threads ran over its frames and switches for the
++/// next ones (each thread follows at its next list reset).
++pub(crate) fn record_priority_line() {
++    if crate::perf_flags::record_priority_if_read() != 2 {
++        return;
++    }
++    let was = RECORD_PRIORITY_PHASE.fetch_xor(true, std::sync::atomic::Ordering::Relaxed);
++    tracing::info!(
++        "recording threads (LARP_OPT_RECORD_PRIORITY=ab): {} over the frames of the line above, {} from now",
++        if was { "raised" } else { "as the title made them" },
++        if was { "as the title made them" } else { "raised" },
++    );
++}
++
+ /// A resource barrier as titles pass it: type, flags, then a resource and
+ /// either a subresource and two states (transition) or a second resource
+diff --git a/crates/larp-gpu/src/perf_flags.rs b/crates/larp-gpu/src/perf_flags.rs
+index 9598fd2..c94a931 100644
+--- a/crates/larp-gpu/src/perf_flags.rs
++++ b/crates/larp-gpu/src/perf_flags.rs
+@@ -68,4 +68,37 @@ pub(crate) fn opt_skip_untouched_lists() -> bool {
+ }
+ 
++/// `LARP_OPT_RECORD_PRIORITY` (opt-in, unlike the flags above): 1 (`1` or
++/// `on`) raises the title's recording threads to `THREAD_PRIORITY_HIGHEST`
++/// (`crate::list`'s `recording_priority`); 2 (`ab`) switches that at every
++/// frame-rate line, for a measurement in one run; 0 (unset or anything
++/// else) leaves them as the title made them.
++pub(crate) fn opt_record_priority() -> u8 {
++    *RECORD_PRIORITY.get_or_init(|| {
++        let mode = record_priority_mode(std::env::var("LARP_OPT_RECORD_PRIORITY").ok().as_deref());
++        tracing::info!(mode, "perf: title recording threads at HIGHEST priority (LARP_OPT_RECORD_PRIORITY)");
++        mode
++    })
++}
++
++/// [`opt_record_priority`]'s mode, read once.
++static RECORD_PRIORITY: OnceLock<u8> = OnceLock::new();
++
++/// [`opt_record_priority`]'s mode if it has been read (at the first reset of
++/// a title list), else 0, without reading it: a report line asks this and
++/// says nothing of the setting before the title has recorded anything.
++pub(crate) fn record_priority_if_read() -> u8 {
++    RECORD_PRIORITY.get().copied().unwrap_or(0)
++}
++
++/// The mode a value of `LARP_OPT_RECORD_PRIORITY` asks for: see
++/// [`opt_record_priority`].
++fn record_priority_mode(value: Option<&str>) -> u8 {
++    match value.map(str::trim) {
++        Some(v) if v == "1" || v.eq_ignore_ascii_case("on") => 1,
++        Some(v) if v.eq_ignore_ascii_case("ab") => 2,
++        _ => 0,
++    }
++}
++
+ #[cfg(test)]
+ mod tests {
+@@ -90,3 +123,22 @@ mod tests {
+         }
+     }
++
++    #[test]
++    fn record_priority_is_opt_in() {
++        use super::record_priority_mode;
++        for (v, mode) in [
++            (None, 0),
++            (Some(""), 0),
++            (Some("0"), 0),
++            (Some("off"), 0),
++            (Some("yes"), 0),
++            (Some("1"), 1),
++            (Some(" on "), 1),
++            (Some("ON"), 1),
++            (Some("ab"), 2),
++            (Some("AB\r\n"), 2),
++        ] {
++            assert_eq!(record_priority_mode(v), mode, "{v:?}");
++        }
++    }
+ }

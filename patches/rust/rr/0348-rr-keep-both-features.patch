@@ -1,0 +1,136 @@
+Purpose: Neo RR rr/0348: no DLSS feature made at a fall from Ray Reconstruction to Super Resolution and back.
+  The user's mission run (12-12 21:35): in the ending cutscene the C++ module had no guides 5 times in 22 s,
+  and each fall and each return (rr/0317, rr/0320) made a new NGX feature (a hitch and its memory each time;
+  10 features in the run). Now the context keeps the feature of the other kind beside the active one and a
+  fall or return swaps them (as VODKA keeps its SR and RR features). The swapped-in feature's history
+  restarts (History::needs_reset: its next dispatch is not this one). The spare Ray Reconstruction feature is
+  let go once RR is no longer asked (F10 off, RR broken); a spare Super Resolution one after 3600 RR
+  evaluations in a row. Logs "Neo RR: the kept feature swapped in" (20 times at most).
+Roadmap: Neo RR: smoothness fixes after the Neo/VODKA mission comparison (rr-project/PROGRESS.md).
+Switch: none (the old path made a feature at each switch; nothing else changes).
+Quality: None (the same features; history restarts at a switch as before).
+Cache: None.
+Measured: (pending)
+Applies-to: release 06c7b857 after Neo's series.release and rr/0301-0347. larp-gpu dlss.rs.
+
+diff --git a/crates/larp-gpu/src/dlss.rs b/crates/larp-gpu/src/dlss.rs
+index b542180..b9c5287 100755
+--- a/crates/larp-gpu/src/dlss.rs
++++ b/crates/larp-gpu/src/dlss.rs
+@@ -1163,6 +1163,16 @@ struct Context {
+     max_render: [u32; 2],
+     max_upscale: [u32; 2],
+     feature: Mutex<Option<Arc<Feature>>>,
++    /// The Neo RR project (rr/0348): the feature of the other kind (Ray Reconstruction or Super
++    /// Resolution) last evaluated, kept beside `feature`, so a fall from Ray Reconstruction to Super
++    /// Resolution and back (a frame without guides, `rrbridge::guides_for_evaluation`) swaps the two
++    /// instead of making a feature each way (a hitch and a feature's memory each time). Its history
++    /// restarts at the swap (`History::needs_reset`: its next dispatch is not this one).
++    /// Let go when Ray Reconstruction is no longer asked, and a spare Super Resolution feature
++    /// after [`SPARE_KEPT`] evaluations in a row without needing it.
++    spare: Mutex<Option<Arc<Feature>>>,
++    /// Evaluations since the last swap or creation (for [`SPARE_KEPT`]).
++    since_swap: AtomicU64,
+     /// Includes dispatches for which the title's list or inputs were unavailable.
+     dispatches: AtomicU64,
+     /// What the last feature that could not be made was asked for (render
+@@ -1178,6 +1188,11 @@ struct Context {
+ static CREATED: AtomicU64 = AtomicU64::new(0);
+ static RELEASED: AtomicU64 = AtomicU64::new(0);
+ static FORCED: AtomicU64 = AtomicU64::new(0);
++/// The Neo RR project (rr/0348): swaps of a context's feature with its spare (no feature made).
++static SWAPPED: AtomicU64 = AtomicU64::new(0);
++/// Evaluations in a row of Ray Reconstruction after which a spare Super Resolution feature is let go
++/// (about 2 minutes at 30 fps): a cutscene's falls come seconds apart.
++const SPARE_KEPT: u64 = 3600;
+ /// Since the last report: evaluations, failed evaluations or creations,
+ /// resets asked, dispatches with nothing recorded (no host list or
+ /// resource), dispatches without an exposure texture, queries by type
+@@ -1297,6 +1312,8 @@ pub extern "system" fn create_context(context: *mut *mut c_void, desc: *const u8
+         max_render: [read(desc, 0x14), read(desc, 0x18)],
+         max_upscale: [read(desc, 0x1C), read(desc, 0x20)],
+         feature: Mutex::new(None),
++        spare: Mutex::new(None),
++        since_swap: AtomicU64::new(0),
+         dispatches: AtomicU64::new(0),
+         refused: Mutex::new(None),
+         fsr,
+@@ -1748,9 +1765,8 @@ pub extern "system" fn dispatch(context: *mut *mut c_void, desc: *const u8) -> u
+             }
+         }
+         // The Neo RR project: Ray Reconstruction where asked, there and given its guides this dispatch.
+-        let guides = crate::rrbridge::guides_for_evaluation(
+-            ngx.rr && crate::rrbridge::ray_reconstruction_asked() && !RR_BROKEN.load(Relaxed),
+-        );
++        let rr_asked = ngx.rr && crate::rrbridge::ray_reconstruction_asked() && !RR_BROKEN.load(Relaxed);
++        let guides = crate::rrbridge::guides_for_evaluation(rr_asked);
+         let rr = guides.is_some();
+         if exposure.is_none() {
+             NO_EXPOSURE.fetch_add(1, Relaxed);
+@@ -1761,17 +1777,39 @@ pub extern "system" fn dispatch(context: *mut *mut c_void, desc: *const u8) -> u
+         // NGX's creation records into the list (`make_feature`), failed or
+         // not: the list's state is NGX's from then on.
+         let mut made_here = false;
++        let mut spare_gone: Option<Arc<Feature>> = None;
+         let (feature, old) = {
+             let mut slot = ctx.feature.lock().unwrap_or_else(|e| e.into_inner());
+             // With no exposure texture the feature finds the exposure.
+             let auto_exposure = ctx.flags & FFX_AUTO_EXPOSURE != 0 || exposure.is_none();
+-            let fits = slot.as_ref().is_some_and(|f| {
++            let suits = |f: &Arc<Feature>| {
+                 f.output == upscale
+                     && render[0] <= f.render[0]
+                     && render[1] <= f.render[1]
+                     && (f.auto_exposure || !auto_exposure)
+                     && f.rr == rr
+-            });
++            };
++            // The Neo RR project (rr/0348): the spare of the other kind, swapped in when it suits.
++            let mut spare = ctx.spare.lock().unwrap_or_else(|e| e.into_inner());
++            if !slot.as_ref().is_some_and(suits) && spare.as_ref().is_some_and(suits) {
++                std::mem::swap(&mut *slot, &mut *spare);
++                ctx.since_swap.store(0, Relaxed);
++                let n = SWAPPED.fetch_add(1, Relaxed) + 1;
++                if n <= 20 {
++                    tracing::info!(
++                        to = if rr { "Ray Reconstruction" } else { "Super Resolution" },
++                        swaps = n,
++                        "Neo RR: the kept feature swapped in, none made (rr/0348; said 20 times at most)"
++                    );
++                }
++            }
++            // No spare Ray Reconstruction once it is not asked; no spare Super Resolution after a long
++            // run of Ray Reconstruction.
++            let since = ctx.since_swap.fetch_add(1, Relaxed);
++            if spare.as_ref().is_some_and(|f| (f.rr && !rr_asked) || (!f.rr && rr && since >= SPARE_KEPT)) {
++                spare_gone = spare.take();
++            }
++            let fits = slot.as_ref().is_some_and(suits);
+             let asked = (wanted_render, upscale, auto_exposure);
+             let mut refused = ctx.refused.lock().unwrap_or_else(|e| e.into_inner());
+             if fits {
+@@ -1792,12 +1830,22 @@ pub extern "system" fn dispatch(context: *mut *mut c_void, desc: *const u8) -> u
+                     *refused = made.is_none().then_some(asked);
+                 }
+                 let feature = made.map(Arc::new);
+-                let old = std::mem::replace(&mut *slot, feature.clone());
++                let mut old = std::mem::replace(&mut *slot, feature.clone());
++                ctx.since_swap.store(0, Relaxed);
++                // The Neo RR project (rr/0348): a feature of the other kind for the same output is kept
++                // as the spare (Ray Reconstruction only while it is asked), not let go.
++                if feature.is_some()
++                    && old.as_ref().is_some_and(|o| o.rr != rr && o.output == upscale && (!o.rr || rr_asked))
++                {
++                    let displaced = std::mem::replace(&mut *spare, old.take());
++                    spare_gone = spare_gone.or(displaced);
++                }
+                 (feature, old)
+             }
+         };
+-        // The context's share of a feature replaced goes outside the lock.
++        // The context's shares of features replaced go outside the lock.
+         drop(old);
++        drop(spare_gone);
+         let Some(feature) = feature else {
+             if made_here {
+                 // A failed creation may have set heaps, a root signature or

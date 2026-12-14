@@ -1,0 +1,58 @@
+# The Rust GPU layer (ref/src/crates/larp-gpu, unchanged) as a static
+# library behind a C ABI, for the C++ larp.exe (design/HYBRID.md).
+#
+# Built by CMake (LARP_RUST_GPU=ON), or by hand:
+#   RUSTUP_TOOLCHAIN=1.98.1 CARGO_TARGET_DIR=<build root>/ffi-target \
+#     cargo build --release --offline -j 4
+[package]
+name = "larp-gpu-ffi"
+description = "C ABI over larp-gpu for the C++ runtime."
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "GPL-3.0-or-later"
+publish = false
+
+[lib]
+name = "larp_gpu_ffi"
+crate-type = ["staticlib"]
+
+[dependencies]
+larp-gpu = { path = "../../ref/src/crates/larp-gpu" }
+# What the start tells the layer through larp-core (the feature `native-output`).
+larp-core = { path = "../../ref/src/crates/larp-core", optional = true }
+tracing = "0.1.44"
+# Opus decoding for the C++ runtime's xapu.dll (src/opus.rs), as larp-hle's.
+opus-pure = "0.2.4"
+# The allocator of the released larp.exe (its apps/larp main.rs), for this library's Rust allocations and
+# for larp_rs_alloc (src/heap.rs; the feature `mimalloc`). The version of the released Cargo.lock.
+mimalloc = { version = "0.1.52", default-features = false, optional = true }
+
+[features]
+# The Rust layer's debugging switches (frame capture, pass recorder, counters).
+diagnostics = ["larp-gpu/diagnostics"]
+# The start tells the layer its native output through larp-core (larp_core::NATIVE_OUTPUT), which the
+# released source and the AMD line have; cmake/RustGpu.cmake turns this on with LARP_RUST_SRC=release and amd.
+native-output = ["dep:larp-core"]
+# mimalloc as the Rust global allocator, as the released program has it, and behind larp_rs_alloc
+# (src/heap.rs). It replaces no malloc: the C++ runtime's malloc and new stay the CRT's. On by default;
+# LARP_SYSTEM_HEAP=1 at run time keeps the process heap, and cmake/RustGpu.cmake's
+# -DLARP_RUST_MIMALLOC=OFF builds without it.
+default = ["mimalloc"]
+mimalloc = ["dep:mimalloc"]
+# larp-gpu is the released source (cmake/RustGpu.cmake, LARP_RUST_SRC=release,
+# which writes a manifest with that path): the wrappers follow its interface.
+release-src = []
+# larp-gpu is the released AMD source (LARP_RUST_SRC=amd; the commit of v1.2.4-amd): the release's
+# interface where the two agree, and src/amd.rs for what only the AMD line has.
+amd-src = ["release-src"]
+
+# Not a member of ref/src's workspace: its own root, with that workspace's
+# release profile (and its Cargo.lock, copied, so the same versions build).
+[workspace]
+
+[profile.release]
+debug = "line-tables-only"
+# Neo RR: as VODKA builds its release (whole-program fat LTO), and one code unit for the best inlining.
+lto = "fat"
+codegen-units = 1

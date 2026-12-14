@@ -1,0 +1,97 @@
+Neo RR: no switching back and forth where the guides come and go (fall back once, come back when steady)
+
+Purpose: In a night drive (rr-project/PROGRESS.md, 2026-12-11) the C++ module decoded only some frames for a while (48 of 145, then 17 of 151: the game drew another G-buffer then), so rr/0317's rule (Ray Reconstruction with the last guides for up to 8 evaluations, then Super Resolution, then Ray Reconstruction again at the next guides) made NGX switch models 11 times in 8 s, each starting DLSS's history over. rrbridge::guides_for_evaluation now stays with Super Resolution after a fall until 60 evaluations in a row (about 2 s) have guides. The log says each fall and each return (rr-hold).
+Roadmap: none (the Neo RR project, larp-neo-rr/rr-project/PROGRESS.md).
+Switch: none of its own (with the F10 menu's DLSS Ray Reconstruction on, rr/0319).
+Quality: where the guides come and go, one switch to Super Resolution and one back once steady, instead of a flicker at each switch. Elsewhere unchanged.
+Cache: none (no shader change).
+Measured: a model of the drive's pattern (guides 5 frames of 20): 30 switches before, 2 after. In the game: pending.
+Applies-to: release 06c7b857 after Neo's series.release and rr/0301-0319, in this order.
+
+diff --git a/crates/larp-gpu/src/rrbridge.rs b/crates/larp-gpu/src/rrbridge.rs
+index 7badc1c..91708ca 100644
+--- a/crates/larp-gpu/src/rrbridge.rs
++++ b/crates/larp-gpu/src/rrbridge.rs
+@@ -256,33 +256,75 @@ pub(crate) fn take_guides() -> Option<Guides> {
+ // SAFETY: D3D12 resources are free-threaded, and the C++ module's guides live for the run.
+ unsafe impl Send for Guides {}
+ 
+-/// The last guides given, and for how many evaluations in a row since none came (patches/rust/rr/0317).
+-static LAST_GUIDES: std::sync::Mutex<Option<(Guides, u32)>> = std::sync::Mutex::new(None);
++/// The guides' state across evaluations (patches/rust/rr/0317, 0320).
++struct Hold {
++    /// The last guides given, and for how many evaluations in a row since none came.
++    last: Option<(Guides, u32)>,
++    /// Ray Reconstruction given up for Super Resolution after more than [`KEEP_GUIDES_FOR`] evaluations
++    /// without guides, until [`RESUME_AFTER`] in a row have them again.
++    fallen: bool,
++    /// Evaluations in a row with fresh guides while fallen.
++    streak: u32,
++    /// Falls to Super Resolution in the run, for the log.
++    falls: u32,
++}
++
++static HOLD: std::sync::Mutex<Hold> = std::sync::Mutex::new(Hold { last: None, fallen: false, streak: 0, falls: 0 });
+ 
+ /// Evaluations in a row that keep Ray Reconstruction with the last guides when the C++ module gave none
+ /// (a frame it did not decode, such as a reset or a load): switching to Super Resolution and back makes
+-/// NGX make two features, a hitch each.
++/// NGX make two features and starts DLSS's history over each time.
+ const KEEP_GUIDES_FOR: u32 = 8;
+ 
++/// Evaluations in a row with fresh guides before Ray Reconstruction comes back after a fall to Super
++/// Resolution (about 2 s at 30 fps): where the C++ module decodes only some frames (a drive at night,
++/// 2026-12-11: 48 of 145, then 17 of 151) the model switched 11 times in 8 s without it; with it, a scene
++/// like that falls once and comes back once it is steady.
++const RESUME_AFTER: u32 = 60;
++
+ /// The guides for this evaluation where Ray Reconstruction may run (`rr`): this dispatch's, else the last
+-/// ones for up to [`KEEP_GUIDES_FOR`] evaluations in a row; none where it may not.
++/// ones for up to [`KEEP_GUIDES_FOR`] evaluations in a row; none where it may not, or while fallen back to
++/// Super Resolution until [`RESUME_AFTER`] evaluations in a row had guides.
+ pub(crate) fn guides_for_evaluation(rr: bool) -> Option<Guides> {
+     let fresh = take_guides();
+     if !rr {
+         return None;
+     }
+-    let mut last = LAST_GUIDES.lock().unwrap_or_else(|e| e.into_inner());
++    let mut h = HOLD.lock().unwrap_or_else(|e| e.into_inner());
+     if let Some(g) = fresh {
+-        *last = Some((g, 0));
++        h.last = Some((g, 0));
++        if !h.fallen {
++            return Some(g);
++        }
++        h.streak += 1;
++        if h.streak < RESUME_AFTER {
++            return None;
++        }
++        h.fallen = false;
++        h.streak = 0;
++        tracing::info!("Neo RR: Ray Reconstruction back after {RESUME_AFTER} evaluations in a row with guides");
++        println!("rr-hold        Ray Reconstruction back: guides for {RESUME_AFTER} frames in a row");
+         return Some(g);
+     }
+-    match last.as_mut() {
++    h.streak = 0;
++    if h.fallen {
++        return None;
++    }
++    let kept = match h.last.as_mut() {
+         Some((g, missed)) if *missed < KEEP_GUIDES_FOR => {
+             *missed += 1;
+             Some(*g)
+         }
+         _ => None,
++    };
++    if kept.is_none() && h.last.is_some() {
++        h.fallen = true;
++        h.falls += 1;
++        let falls = h.falls;
++        tracing::info!("Neo RR: no guides for more than {KEEP_GUIDES_FOR} evaluations: Super Resolution until {RESUME_AFTER} in a row have them (fall {falls})");
++        println!("rr-hold        no guides for {KEEP_GUIDES_FOR}+ frames: Super Resolution until {RESUME_AFTER} frames in a row have them (fall {falls} of the run)");
+     }
++    kept
+ }
+ 
+ /// The menu's answer (F10, `ray_reconstruction`; patches/rust/rr/0319): 0 none yet, 1 off, 2 on, 3 the

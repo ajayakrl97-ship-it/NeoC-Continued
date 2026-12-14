@@ -1,0 +1,184 @@
+Neo RR: the bridge to the C++ Ray Reconstruction module, port step 2 (buffer ranges, title copies, title memory)
+
+Purpose: The port of larp-rr's Ray Reconstruction into C++ (rr-project/PORT-MAP.md, step 2) needs three things only this layer can give. (1) The dispatch hook (0313) also hands, per watched view, the title memory a buffer or constant-buffer view covers (address, length): the reflections' ray buffer (SRV s1+8) and camera constants (CBV s1+152) of 71883e40620a567a, from which the C++ module rebuilds the GPU camera. (2) rrbridge::copy_title: inside a hook's call, a copy of a title texture into a texture of the C++ module's, with this layer's barrier tracking moving the title's texture (the scene colour before transparency is in a render-target layout). (3) rrbridge::read_title: title memory, if committed. The targets hook (0312) is also called for one colour target and depth (the scene colour's bind).
+Roadmap: none (the Neo RR project, larp-neo-rr/rr-project/PORT-MAP.md step 2).
+Switch: none here: nothing runs until the C++ module sets its hooks (LARP_NEO_RR=0 keeps it from setting them).
+Quality: none (copies and reads only; nothing on screen changes).
+Cache: none (no shader change).
+Measured: pending: the first run's rr-cam and rr-trans log lines.
+Source: the copy follows larp-rr's snapshot_before_transparency, the ranges its parse_gpu_camera inputs (rickestrickster/larp 92d655d, GPL-3.0).
+Applies-to: release 06c7b857 after Neo's series.release and rr/0301-0313, in this order.
+
+diff --git a/crates/larp-gpu/src/draw.rs b/crates/larp-gpu/src/draw.rs
+index 96e152e..10d2b6c 100755
+--- a/crates/larp-gpu/src/draw.rs
++++ b/crates/larp-gpu/src/draw.rs
+@@ -2909,7 +2909,8 @@ impl State {
+         });
+         self.targets_key = self.targets.iter().fold(self.depth as u64, |key, &t| key.rotate_left(17) ^ t as u64) << 2 | 2;
+         // The Neo RR project's C++ module watches the title's G-buffer pass (`crate::rrbridge`).
+-        if self.targets.len() == 6
++        // Six targets: the G-buffer; one: the scene's colour (before transparency, among others).
++        if (self.targets.len() == 6 || self.targets.len() == 1)
+             && self.depth != 0
+             && let Some(hook) = crate::rrbridge::targets_hook()
+         {
+@@ -2929,7 +2930,9 @@ impl State {
+             }
+             let depth_host = crate::resource::host_resource(self.depth as crate::object::This)
+                 .map_or(std::ptr::null_mut(), |t| t.as_raw());
+-            hook(list.list.as_raw(), n as u32, title.as_ptr(), hosts.as_ptr(), formats.as_ptr(), self.depth, depth_host);
++            crate::rrbridge::with_list(list, || {
++                hook(list.list.as_raw(), n as u32, title.as_ptr(), hosts.as_ptr(), formats.as_ptr(), self.depth, depth_host)
++            });
+         }
+         // SAFETY: an open list; the views were just made.
+         unsafe {
+@@ -5290,17 +5293,31 @@ impl State {
+         let Some((hook, watch)) = hash.and_then(crate::rrbridge::watched) else { return };
+         let mut title = [0usize; 8];
+         let mut hosts = [std::ptr::null_mut::<std::ffi::c_void>(); 8];
++        let mut ranges = [0u64; 16];
+         let count = (watch.count as usize).min(8);
+         for (i, [slot, dword]) in watch.views.iter().take(count).enumerate() {
+             let Some(&Root::Table(base)) = self.roots_ref(true).get(*slot as usize) else { continue };
+-            let resource = match crate::descriptor::view(base + u64::from(*dword) * 4) {
+-                Some(crate::descriptor::View::Shader(r, _) | crate::descriptor::View::Unordered(r, _, _)) => r,
++            let Some(view) = crate::descriptor::view(base + u64::from(*dword) * 4) else { continue };
++            // Buffer and constant-buffer views: the title memory they cover.
++            let range = match &view {
++                crate::descriptor::View::Constant(at, len) => Some((*at, u64::from(*len))),
++                other => crate::descriptor::host::buffer_range(other),
++            };
++            if let Some((at, len)) = range {
++                ranges[2 * i] = at;
++                ranges[2 * i + 1] = len;
++            }
++            let resource = match view {
++                crate::descriptor::View::Shader(r, _) | crate::descriptor::View::Unordered(r, _, _) => r,
+                 _ => continue,
+             };
+             title[i] = resource;
+             hosts[i] = crate::resource::host_resource(resource as This).map_or(std::ptr::null_mut(), |t| t.as_raw());
+         }
+-        if hook(list.list.as_raw(), watch.hash, count as u32, title.as_ptr(), hosts.as_ptr()) {
++        let recorded = crate::rrbridge::with_list(list, || {
++            hook(list.list.as_raw(), watch.hash, count as u32, title.as_ptr(), hosts.as_ptr(), ranges.as_ptr())
++        });
++        if recorded {
+             self.after_foreign(list);
+         }
+     }
+diff --git a/crates/larp-gpu/src/rrbridge.rs b/crates/larp-gpu/src/rrbridge.rs
+index a077a1b..a458a11 100644
+--- a/crates/larp-gpu/src/rrbridge.rs
++++ b/crates/larp-gpu/src/rrbridge.rs
+@@ -7,7 +7,8 @@ use std::sync::OnceLock;
+ use std::sync::atomic::{AtomicPtr, Ordering::Relaxed};
+ 
+ /// A draw's targets were set with six colour targets and a depth target (the shape of the title's
+-/// G-buffer pass): the host list they were set on, how many colour targets had a host copy (up to
++/// G-buffer pass), or with one colour target and a depth target (the scene's colour, among others;
++/// [`copy_title`] may copy it during the call): the host list they were set on, how many colour targets had a host copy (up to
+ /// eight), the title's resources, their host textures and their views' DXGI formats (eight entries each,
+ /// zero past `count`), and the depth target's title resource and host texture.
+ pub type TargetsHook = extern "C" fn(
+@@ -25,7 +26,7 @@ static TARGETS: OnceLock<TargetsHook> = OnceLock::new();
+ /// Sets the hook for the G-buffer pass's targets; the first call wins.
+ pub fn set_targets_hook(hook: TargetsHook) {
+     if TARGETS.set(hook).is_ok() {
+-        tracing::info!("Neo RR: the C++ module watches draws with six colour targets and depth");
++        tracing::info!("Neo RR: the C++ module watches draws with six or one colour targets and depth");
+     }
+ }
+ 
+@@ -45,7 +46,9 @@ pub struct Watch {
+ 
+ /// A watched compute program was dispatched (right after it was recorded): the host list, its hash, how
+ /// many views were asked, and for each the title resource and its host texture (0 and null where the
+-/// table entry holds no shader-resource or unordered view). True if the hook recorded work of its own
++/// table entry holds no shader-resource or unordered view), and in `ranges` two numbers a view: the title
++/// memory a buffer or constant-buffer view covers, address and length (0, 0 for a texture or none);
++/// [`read_title`] reads it. True if the hook recorded work of its own
+ /// on the list (heaps, root signature, pipeline): the title's next draw or dispatch then sets its own.
+ pub type DispatchHook = extern "C" fn(
+     list: *mut c_void,
+@@ -53,6 +56,7 @@ pub type DispatchHook = extern "C" fn(
+     count: u32,
+     title: *const usize,
+     host: *const *mut c_void,
++    ranges: *const u64,
+ ) -> bool;
+ 
+ static DISPATCHES: OnceLock<(DispatchHook, Vec<Watch>)> = OnceLock::new();
+@@ -84,3 +88,70 @@ pub fn set_hit_view(texture: *mut c_void) {
+ pub(crate) fn hit_view() -> *mut c_void {
+     HIT_VIEW.load(Relaxed)
+ }
++
++thread_local! {
++    /// The host list a hook is being called on (draw.rs sets it around the call), for [`copy_title`].
++    static CURRENT: std::cell::Cell<*const crate::host::HostList> = const { std::cell::Cell::new(std::ptr::null()) };
++}
++
++/// Calls `f` (a hook's call) with `list` as the list [`copy_title`] records on.
++pub(crate) fn with_list<R>(list: &crate::host::HostList, f: impl FnOnce() -> R) -> R {
++    let before = CURRENT.replace(list);
++    let result = f();
++    CURRENT.set(before);
++    result
++}
++
++/// Inside a hook's call: copies title texture `title` (its host copy, one subresource) into `dst`, a
++/// texture of the C++ module's of the same size and format that rests in legacy state `dst_state`, on
++/// the list the hook was called on. The title's texture is taken from the layout it is in at this point
++/// of the list to the copy's and back, as this layer's barrier tracking has it; `dst` to COPY_DEST and
++/// back. False outside a hook, without a host copy or a known layout, or for another size or format.
++pub fn copy_title(title: usize, dst: *mut c_void, dst_state: u32) -> bool {
++    use windows::Win32::Graphics::Direct3D12::*;
++    use windows::core::Interface;
++    let list = CURRENT.get();
++    if list.is_null() || title == 0 || dst.is_null() {
++        return false;
++    }
++    // SAFETY: set by `with_list` for the length of the hook's call, on this thread.
++    let list = unsafe { &*list };
++    let this = title as crate::object::This;
++    let (Some(texture), Some(copy)) = (crate::resource::host_resource(this), crate::resource::host_copy(this)) else {
++        return false;
++    };
++    let Some(layout) = list.layout_now(&copy) else { return false };
++    // SAFETY: the C++ module's live texture, through this call.
++    let Some(dst) = (unsafe { ID3D12Resource::from_raw_borrowed(&dst) }) else { return false };
++    // SAFETY: live resources.
++    let (a, b) = unsafe { (texture.GetDesc(), dst.GetDesc()) };
++    if (a.Width, a.Height, a.Format, a.DepthOrArraySize, a.MipLevels) != (b.Width, b.Height, b.Format, 1, 1)
++        || a.SampleDesc.Count != 1
++    {
++        return false;
++    }
++    let state = D3D12_RESOURCE_STATES(dst_state as i32);
++    let [to, back] =
++        crate::barriers::around(texture, crate::barriers::WHOLE, layout, crate::barriers::ACCESS_COPY_SOURCE);
++    // SAFETY: an open list; live textures, the title's kept by the list below.
++    unsafe {
++        list.list.ResourceBarrier(&[crate::host::transition(dst, state, D3D12_RESOURCE_STATE_COPY_DEST)]);
++        crate::barriers::record_textures(&list.list, std::slice::from_ref(&to));
++        list.list.CopyResource(dst, texture);
++        crate::barriers::record_textures(&list.list, std::slice::from_ref(&back));
++        list.list.ResourceBarrier(&[crate::host::transition(dst, D3D12_RESOURCE_STATE_COPY_DEST, state)]);
++    }
++    list.hold(Box::new(copy));
++    true
++}
++
++/// Reads `len` bytes of title memory at `at` into `out` (the C++ module's buffer), if all of it is
++/// committed; false if not.
++pub fn read_title(at: u64, out: *mut u8, len: usize) -> bool {
++    if out.is_null() || len == 0 || !crate::texture::committed(at as *const u8, len) {
++        return false;
++    }
++    // SAFETY: the caller's buffer of `len` bytes.
++    let dst = unsafe { std::slice::from_raw_parts_mut(out, len) };
++    crate::host::read_into(at as *const u8, dst)
++}

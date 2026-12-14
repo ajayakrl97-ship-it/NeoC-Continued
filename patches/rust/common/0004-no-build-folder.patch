@@ -1,0 +1,36 @@
+Neo patch: the folder the layer was compiled in is not written into the program
+
+Purpose: larp-core's policy.rs keeps `env!("CARGO_MANIFEST_DIR")`, the folder of the source on the build
+  machine, for the first of its two checks that a cache or output folder is not inside the source tree. That
+  string is in every program built from the layer, and a published program then names a folder of the PC
+  that built it (rustc's --remap-path-prefix, which cmake/RustGpu.cmake sets for every other path, does not
+  reach `env!`). The function now gives no folder, so the first check finds nothing and the second, a
+  `.larp-root` in any folder above the destination, is the one that refuses a folder inside a source tree.
+Roadmap: none (a privacy fix of the published packages; cmake/RustGpu.cmake has the other half).
+Switch: none (nothing changes for a user: the first check only ever matched on the build machine itself).
+Quality: none.
+Cache: none (crates/larp-core is not in the shader cache's key).
+Measured: not applicable. The program is searched for paths of the build machine when a release is made.
+Applies-to: release 06c7b857 and amd 15c6efcd.
+Moves-to-C++: nothing to port: the C++ start has the same two checks and leaves the first out of a test release.
+
+diff --git a/crates/larp-core/src/policy.rs b/crates/larp-core/src/policy.rs
+index dc01e2b..85dcd09 100644
+--- a/crates/larp-core/src/policy.rs
++++ b/crates/larp-core/src/policy.rs
+@@ -10,10 +10,12 @@ use std::path::{Component, Path, PathBuf};
+ /// Marker file at the root of the source tree.
+ pub const ROOT_MARKER: &str = ".larp-root";
+ 
+-/// The source tree this binary was compiled from.
++/// The source tree this binary was compiled from: none in Neo. The folder a
++/// program was compiled in is a path of the build machine, and it does not
++/// go into a published program; check 2 of [`ensure_outside_repo`] (a
++/// [`ROOT_MARKER`] in any folder above) is the one that holds.
+ fn compiled_workspace_root() -> PathBuf {
+-    // crates/larp-core -> workspace root
+-    Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..")
++    PathBuf::new()
+ }
+ 
+ #[derive(Debug, thiserror::Error)]

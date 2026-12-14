@@ -1,0 +1,96 @@
+Neo RR: the bridge to the C++ Ray Reconstruction module, step A (the G-buffer pass's targets)
+
+Purpose: The Neo RR project's Phase 2 is written in C++ (apps/larp/rr_cpp.cpp); only this layer sees the title's draws. New crates/larp-gpu/src/rrbridge.rs holds hooks the C++ side sets through Neo's FFI (larp_rs_rr_set_targets_hook); draw.rs targets_viewed calls the targets hook when six colour targets and depth are set (the G-buffer pass's shape, per larp-rr's findings, rr-project/AUDIT.md), with the host list, the title resources, host textures and view formats.
+Roadmap: none (the Neo RR project, larp-neo-rr/rr-project/PROGRESS.md, Phase 2 step A).
+Switch: none here: nothing runs until the C++ module sets the hook (LARP_NEO_RR=0 keeps it from setting it).
+Quality: none (it only reports what is bound).
+Cache: none (no shader change).
+Measured: pending: the first run's rr-inputs log lines.
+Applies-to: release 06c7b857 after Neo's series.release and rr/0301-0311, in this order.
+
+diff --git a/crates/larp-gpu/src/draw.rs b/crates/larp-gpu/src/draw.rs
+index 832ec3e..4eeae7b 100755
+--- a/crates/larp-gpu/src/draw.rs
++++ b/crates/larp-gpu/src/draw.rs
+@@ -2908,6 +2908,29 @@ impl State {
+             Some(host.dsv(texture, record.depth_desc().as_ref()))
+         });
+         self.targets_key = self.targets.iter().fold(self.depth as u64, |key, &t| key.rotate_left(17) ^ t as u64) << 2 | 2;
++        // The Neo RR project's C++ module watches the title's G-buffer pass (`crate::rrbridge`).
++        if self.targets.len() == 6
++            && self.depth != 0
++            && let Some(hook) = crate::rrbridge::targets_hook()
++        {
++            let mut title = [0usize; 8];
++            let mut hosts = [std::ptr::null_mut::<std::ffi::c_void>(); 8];
++            let mut formats = [0u32; 8];
++            let mut n = 0;
++            for record in &self.target_views {
++                let Some(texture) = crate::resource::host_resource(record.resource) else { continue };
++                if n == 8 {
++                    break;
++                }
++                title[n] = record.resource as usize;
++                hosts[n] = texture.as_raw();
++                formats[n] = record.desc().map_or(0, |d| d.Format.0 as u32);
++                n += 1;
++            }
++            let depth_host = crate::resource::host_resource(self.depth as crate::object::This)
++                .map_or(std::ptr::null_mut(), |t| t.as_raw());
++            hook(list.list.as_raw(), n as u32, title.as_ptr(), hosts.as_ptr(), formats.as_ptr(), self.depth, depth_host);
++        }
+         // SAFETY: an open list; the views were just made.
+         unsafe {
+             list.list.OMSetRenderTargets(
+diff --git a/crates/larp-gpu/src/lib.rs b/crates/larp-gpu/src/lib.rs
+index e6eb26c..9694c18 100755
+--- a/crates/larp-gpu/src/lib.rs
++++ b/crates/larp-gpu/src/lib.rs
+@@ -115,6 +115,8 @@ pub mod shader_replace;
+ pub mod sharpen;
+ // The Neo RR project's debug views of DLSS's inputs (larp-neo-rr, patches/rust/rr/0311).
+ mod rrview;
++// The Neo RR project's hooks for its C++ Ray Reconstruction module (patches/rust/rr/0312).
++pub mod rrbridge;
+ mod memory;
+ mod shadow;
+ mod safecopy;
+diff --git a/crates/larp-gpu/src/rrbridge.rs b/crates/larp-gpu/src/rrbridge.rs
+new file mode 100644
+index 0000000..608b259
+--- /dev/null
++++ b/crates/larp-gpu/src/rrbridge.rs
+@@ -0,0 +1,33 @@
++//! The Neo RR project's bridge to its C++ Ray Reconstruction module (larp-neo-rr `apps/larp/rr_cpp.cpp`):
++//! hooks the C++ side sets, called where only this layer sees the title's work. Nothing is called until
++//! a hook is set.
++
++use std::ffi::c_void;
++use std::sync::OnceLock;
++
++/// A draw's targets were set with six colour targets and a depth target (the shape of the title's
++/// G-buffer pass): the host list they were set on, how many colour targets had a host copy (up to
++/// eight), the title's resources, their host textures and their views' DXGI formats (eight entries each,
++/// zero past `count`), and the depth target's title resource and host texture.
++pub type TargetsHook = extern "C" fn(
++    list: *mut c_void,
++    count: u32,
++    title: *const usize,
++    host: *const *mut c_void,
++    formats: *const u32,
++    depth_title: usize,
++    depth_host: *mut c_void,
++);
++
++static TARGETS: OnceLock<TargetsHook> = OnceLock::new();
++
++/// Sets the hook for the G-buffer pass's targets; the first call wins.
++pub fn set_targets_hook(hook: TargetsHook) {
++    if TARGETS.set(hook).is_ok() {
++        tracing::info!("Neo RR: the C++ module watches draws with six colour targets and depth");
++    }
++}
++
++pub(crate) fn targets_hook() -> Option<TargetsHook> {
++    TARGETS.get().copied()
++}

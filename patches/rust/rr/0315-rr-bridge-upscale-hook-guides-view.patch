@@ -1,0 +1,189 @@
+Neo RR: the bridge to the C++ Ray Reconstruction module, port step 3 (the upscale hook, the guides view)
+
+Purpose: Port step 3 (rr-project/PORT-MAP.md): the C++ module decodes the title's G-buffer and the copies of steps B and 2 into Ray Reconstruction's guides with larp-rr's unpack shader, recorded on the upscale dispatch's host list right before DLSS evaluates, as larp-rr does. rrbridge gets an upscale hook, called from dlss.rs dispatch with the dispatch's host textures and numbers (and the title's state set again if the hook recorded work), and `readable`, which inside a hook makes a title texture shader-readable on the list as an upscaler input is (the G-buffer's targets). rrview gets a sixth view, "guides": a texture of the C++ module's with its outputs as tiles (rrbridge::set_guides_view).
+Roadmap: none (the Neo RR project, larp-neo-rr/rr-project/PORT-MAP.md step 3).
+Switch: none here: nothing runs until the C++ module sets the hook (LARP_NEO_RR=0). The view: F11 / LARP_NEO_DLSS_VIEW=guides.
+Quality: none (the guides are not used yet; the view only when asked).
+Cache: none (no translated shader changes).
+Measured: pending: the guides view in game.
+Source: the hook's place follows larp-rr's dlssrr::unpack call in dlss.rs (rickestrickster/larp 92d655d, GPL-3.0).
+Applies-to: release 06c7b857 after Neo's series.release and rr/0301-0314, in this order.
+
+diff --git a/crates/larp-gpu/src/dlss.rs b/crates/larp-gpu/src/dlss.rs
+index ddc3723..2a03e0d 100755
+--- a/crates/larp-gpu/src/dlss.rs
++++ b/crates/larp-gpu/src/dlss.rs
+@@ -1651,6 +1651,7 @@ pub extern "system" fn dispatch(context: *mut *mut c_void, desc: *const u8) -> u
+     let mut code = FFX_ERROR;
+     let mut ran = false;
+     let (title_depth, title_vectors) = (depth, vectors);
++    let title_colour = color;
+     crate::list::with_state(title_list, |list, state| {
+         ran = true;
+         let found = (input(list, color), input(list, depth), input(list, vectors), output(list, out));
+@@ -1670,6 +1671,27 @@ pub extern "system" fn dispatch(context: *mut *mut c_void, desc: *const u8) -> u
+             return;
+         };
+         let exposure = input(list, exposure);
++        // The Neo RR project's C++ module (`crate::rrbridge`): its passes, right before the evaluation.
++        if let Some(hook) = crate::rrbridge::upscale_hook() {
++            let upscale = crate::rrbridge::Upscale {
++                colour: color,
++                depth,
++                vectors,
++                output: out,
++                title_colour: title_colour as usize,
++                title_depth: title_depth as usize,
++                title_vectors: title_vectors as usize,
++                render,
++                vectors_scale: scale,
++                planes: [read(desc, 0x19C), read(desc, 0x1A0)],
++                fov: read(desc, 0x1A4),
++                depth_inverted: u32::from(ctx.flags & FFX_DEPTH_INVERTED != 0),
++                reset: u32::from(reset),
++            };
++            if crate::rrbridge::with_list(list, || hook(list.list.as_raw(), &upscale)) {
++                state.after_foreign(list);
++            }
++        }
+         if exposure.is_none() {
+             NO_EXPOSURE.fetch_add(1, Relaxed);
+         }
+diff --git a/crates/larp-gpu/src/rrbridge.rs b/crates/larp-gpu/src/rrbridge.rs
+index a458a11..b1868e4 100644
+--- a/crates/larp-gpu/src/rrbridge.rs
++++ b/crates/larp-gpu/src/rrbridge.rs
+@@ -155,3 +155,67 @@ pub fn read_title(at: u64, out: *mut u8, len: usize) -> bool {
+     let dst = unsafe { std::slice::from_raw_parts_mut(out, len) };
+     crate::host::read_into(at as *const u8, dst)
+ }
++
++/// The title's upscale dispatch, as the C++ module's upscale hook gets it: the host textures of its
++/// colour, depth, motion vectors and output (shader-readable, the output in the unordered access state),
++/// the title's own resources for them, and the dispatch's numbers.
++#[repr(C)]
++pub struct Upscale {
++    pub colour: *mut c_void,
++    pub depth: *mut c_void,
++    pub vectors: *mut c_void,
++    pub output: *mut c_void,
++    pub title_colour: usize,
++    pub title_depth: usize,
++    pub title_vectors: usize,
++    pub render: [u32; 2],
++    pub vectors_scale: [f32; 2],
++    /// Near and far as the dispatch has them (swapped when the depth is inverted).
++    pub planes: [f32; 2],
++    /// Vertical field of view, radians.
++    pub fov: f32,
++    pub depth_inverted: u32,
++    pub reset: u32,
++}
++
++/// Called right before DLSS evaluates a dispatch, on its host list (`dlss.rs` dispatch). True if the hook
++/// recorded work of its own (heaps, root signature, pipeline): the title's state is then set again.
++pub type UpscaleHook = extern "C" fn(list: *mut c_void, upscale: *const Upscale) -> bool;
++
++static UPSCALE: OnceLock<UpscaleHook> = OnceLock::new();
++
++/// Sets the hook for the upscale dispatch; the first call wins.
++pub fn set_upscale_hook(hook: UpscaleHook) {
++    if UPSCALE.set(hook).is_ok() {
++        tracing::info!("Neo RR: the C++ module records its passes before each DLSS evaluation");
++    }
++}
++
++pub(crate) fn upscale_hook() -> Option<UpscaleHook> {
++    UPSCALE.get().copied()
++}
++
++/// Inside a hook's call: the host texture of title texture `title`, made shader-readable on the hook's
++/// list as an upscaler input is (`crate::dlss::input_resource`); null outside a hook or without one.
++pub fn readable(title: usize) -> *mut c_void {
++    use windows::core::Interface;
++    let list = CURRENT.get();
++    if list.is_null() || title == 0 {
++        return std::ptr::null_mut();
++    }
++    // SAFETY: set by `with_list` for the length of the hook's call, on this thread.
++    let list = unsafe { &*list };
++    crate::dlss::input_resource(list, title as crate::object::This).map_or(std::ptr::null_mut(), |t| t.as_raw())
++}
++
++/// A texture of the C++ module's at render size (in the unordered access state, alive for the run): its
++/// guides laid out as tiles, shown by the debug view "guides"; null while there is none.
++static GUIDES_VIEW: AtomicPtr<c_void> = AtomicPtr::new(std::ptr::null_mut());
++
++pub fn set_guides_view(texture: *mut c_void) {
++    GUIDES_VIEW.store(texture, Relaxed);
++}
++
++pub(crate) fn guides_view() -> *mut c_void {
++    GUIDES_VIEW.load(Relaxed)
++}
+diff --git a/crates/larp-gpu/src/rrview.rs b/crates/larp-gpu/src/rrview.rs
+index fef3fe7..afea296 100644
+--- a/crates/larp-gpu/src/rrview.rs
++++ b/crates/larp-gpu/src/rrview.rs
+@@ -46,9 +46,10 @@ enum View {
+     Motion = 2,
+     Colour = 3,
+     Hit = 4,
++    Guides = 5,
+ }
+ 
+-const VIEWS_IN_TURN: u32 = 5;
++const VIEWS_IN_TURN: u32 = 6;
+ 
+ impl View {
+     fn of(n: u32) -> View {
+@@ -57,6 +58,7 @@ impl View {
+             2 => View::Motion,
+             3 => View::Colour,
+             4 => View::Hit,
++            5 => View::Guides,
+             _ => View::Off,
+         }
+     }
+@@ -68,6 +70,8 @@ impl View {
+             View::Motion => "motion vectors (hue: direction, saturation: length; grey: none)",
+             View::Colour => "input colour (what DLSS gets, nearest pixel)",
+             View::Hit => "hit distance (C++ module's copy; near red, far blue, 0 black, negative magenta)",
++            View::Guides => "Ray Reconstruction guides (C++ module's tiles: albedo, specular, normals / roughness, hit \
++                             distance, reactive)",
+         }
+     }
+ 
+@@ -78,6 +82,7 @@ impl View {
+             "motion" | "mv" | "vectors" | "2" => Some(View::Motion),
+             "colour" | "color" | "input" | "3" => Some(View::Colour),
+             "hit" | "hitdistance" | "4" => Some(View::Hit),
++            "guides" | "5" => Some(View::Guides),
+             _ => None,
+         }
+     }
+@@ -196,6 +201,12 @@ void main(uint3 id : SV_DispatchThreadID) {
+         output[id.xy] = float4(colour_in.Load(int3(at, 0)).rgb, 1.0);
+         return;
+     }
++    if (view == 5) {
++        uint w, h;
++        hit_in.GetDimensions(w, h);
++        output[id.xy] = float4(hit_in[min(at, uint2(w, h) - 1)].rgb * gain, 1.0);
++        return;
++    }
+     if (view == 4) {
+         uint w, h;
+         hit_in.GetDimensions(w, h);
+@@ -389,8 +400,9 @@ pub(crate) fn record(list: &HostList, state: &mut crate::draw::State, inputs: &I
+     if view == View::Off || GIVEN_UP.get().is_some() {
+         return;
+     }
+-    let hit = crate::rrbridge::hit_view();
+-    if view == View::Hit && hit.is_null() {
++    // The C++ module's texture the view shows: its hit distance, or its guides.
++    let hit = if view == View::Guides { crate::rrbridge::guides_view() } else { crate::rrbridge::hit_view() };
++    if matches!(view, View::Hit | View::Guides) && hit.is_null() {
+         return;
+     }
+     let (Some(colour), Some(depth), Some(vectors), Some(output)) =

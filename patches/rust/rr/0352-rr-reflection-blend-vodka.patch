@@ -1,0 +1,291 @@
+Neo RR: the reflection denoiser blend again, on VODKA's translator (re-port of rr/0318 + rr/0328)
+
+Purpose: rr/0331 put VODKA's larp-shader in place of ours, and rr/0318 (cap the history weight of the reflections' opaque temporal resolve 71883e40620a567a, larp-rr's cap_rt_temporal_resolve) and rr/0328 (LARP_NEO_RR_BLEND_MASK) were not carried, so LARP_NEO_RR_BLEND did nothing. This puts both back on the current translator: bitcode/opt.rs cap_rt_temporal_resolve(cap, mask), by_hash.rs the program, the switches, set_neo_rr (rrbridge.rs calls it) and the rules digest (tag 18: cap and mask), mod.rs/shader.rs the thread-local cap around the lowering and the cap after the module passes, with the `rr-blend` line in play.log (how many blends were capped).
+Roadmap: none (the Neo RR project, handover item "RR #2: rawer signal").
+Switch: LARP_NEO_RR_BLEND (unset: the title's own; any value in (0, 1), e.g. 0.75 or 0.5), only while Ray Reconstruction is on: rrbridge::ask_ray_reconstruction tells the translator (larp_shader::emit::set_neo_rr, the run's first answer kept). LARP_NEO_RR_BLEND_MASK picks which of the blends found are capped (bit 0 the first; unset all).
+Quality: none while unset. Set: reflections keep less of the title's history (less ghosting and smear, more noise for RR). Known: with 0.5 a street scene once showed ~18 px black side columns (2026-12-11); the mask finds which blend.
+Cache: FULL (it changes crates/larp-shader/src: every shader is translated again at the first start of a build with it; pipeline blobs of unchanged shaders are reused, ~2.5 min).
+Measured: pending (build + test run).
+Source: larp-rr (rickestrickster/larp 92d655d, GPL-3.0): crates/larp-shader/src/emit/bitcode/opt.rs cap_rt_temporal_resolve, by_hash.rs, shader.rs.
+Applies-to: release 06c7b857 after Neo's series.release and rr/0301-0351, in this order.
+
+diff --git a/crates/larp-gpu/src/rrbridge.rs b/crates/larp-gpu/src/rrbridge.rs
+index 41cd095..a0175fe 100644
+--- a/crates/larp-gpu/src/rrbridge.rs
++++ b/crates/larp-gpu/src/rrbridge.rs
+@@ -354,6 +354,8 @@ static ASKED: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+ /// for the other model, its history starts over.
+ pub fn ask_ray_reconstruction(has: bool, on: bool) {
+     let v = if !has { 3 } else if on { 2 } else { 1 };
++    // rr/0352: the translator keeps the first answer (the reflections' history cap follows it).
++    larp_shader::emit::set_neo_rr(v != 1);
+     let was = ASKED.swap(v, Relaxed);
+     if was != v {
+         let now = v != 1;
+diff --git a/crates/larp-shader/src/emit/bitcode/opt.rs b/crates/larp-shader/src/emit/bitcode/opt.rs
+index 43e7b2c..6da4a10 100644
+--- a/crates/larp-shader/src/emit/bitcode/opt.rs
++++ b/crates/larp-shader/src/emit/bitcode/opt.rs
+@@ -8054,6 +8054,107 @@ impl Module {
+     }
+ }
+ 
++impl Module {
++    /// The Neo RR project (rr/0351, re-port of rr/0318 + rr/0328 onto VODKA's translator): larp-rr's
++    /// `cap_rt_temporal_resolve` (rickestrickster/larp 92d655d, GPL-3.0) for a cap in (0, 1). In the
++    /// reflections' opaque temporal resolve, the history blend `FMad(history - current, weight, current)`
++    /// takes `FMin(weight, cap)` in place of `weight`, where the weight is what derives from
++    /// `FMax(0.25, ...)` (binary op 35 with 0.25), through selects, bitcasts and phis. Bit k of `mask` keeps
++    /// the k-th blend found capped (later ones are always capped). The number of blends capped (0: the
++    /// program is not that shape and is left as it is).
++    pub(crate) fn cap_rt_temporal_resolve(&mut self, cap: f32, mask: u32) -> usize {
++        if !(cap > 0.0 && cap < 1.0) {
++            return 0;
++        }
++        let (Some(&bin_f32), Some(&ter_f32)) =
++            (self.func_ids.get("dx.op.binary.f32"), self.func_ids.get("dx.op.tertiary.f32"))
++        else {
++            return 0;
++        };
++        let is_i32 = |consts: &[(Ty, Const)], v: V, want: i64| {
++            matches!(v, V::Const(c) if matches!(consts.get(c as usize), Some((_, Const::Int(k))) if *k == want))
++        };
++        let is_f32_bits = |consts: &[(Ty, Const)], v: V, want: u32| {
++            matches!(v, V::Const(c) if matches!(consts.get(c as usize), Some((_, Const::Float(b))) if *b == want))
++        };
++        let mut weights = HashSet::new();
++        for (i, inst) in self.insts.iter().enumerate() {
++            if let Op::Call(f, args) = &inst.op
++                && *f == bin_f32
++                && args.len() == 3
++                && is_i32(&self.consts, args[0], 35)
++                && (is_f32_bits(&self.consts, args[1], 0x3E80_0000) || is_f32_bits(&self.consts, args[2], 0x3E80_0000))
++            {
++                weights.insert(V::Inst(i as u32));
++            }
++        }
++        if weights.is_empty() {
++            return 0;
++        }
++        loop {
++            let before = weights.len();
++            for (i, inst) in self.insts.iter().enumerate() {
++                let propagate = match &inst.op {
++                    Op::Select(_, a, b) => weights.contains(a) || weights.contains(b),
++                    Op::Cast(Cast::Bitcast, x) => weights.contains(x),
++                    Op::Phi(arms) => arms.iter().any(|(v, _)| weights.contains(v)),
++                    _ => false,
++                };
++                if propagate {
++                    weights.insert(V::Inst(i as u32));
++                }
++            }
++            if weights.len() == before {
++                break;
++            }
++        }
++        let op_fmin = self.i32(36);
++        let c_cap = self.f32(cap.to_bits());
++        let f32t = self.float();
++        let mut clamped = 0usize;
++        let mut found = 0u32;
++        for b in 0..self.blocks.len() {
++            let mut new_body = Vec::with_capacity(self.blocks[b].body.len() + 2);
++            let mut in_block: HashMap<V, V> = HashMap::new();
++            let old_body = std::mem::take(&mut self.blocks[b].body);
++            for inst_id in old_body {
++                let matched = match &self.insts[inst_id as usize].op {
++                    Op::Call(f, args) if *f == ter_f32 && args.len() == 4 && is_i32(&self.consts, args[0], 46) => {
++                        if weights.contains(&args[1]) {
++                            Some((1usize, args[1]))
++                        } else if weights.contains(&args[2]) {
++                            Some((2usize, args[2]))
++                        } else {
++                            None
++                        }
++                    }
++                    _ => None,
++                };
++                let matched = matched.filter(|_| {
++                    let k = found;
++                    found += 1;
++                    k >= 32 || mask & (1u32 << k) != 0
++                });
++                if let Some((slot, w)) = matched {
++                    let capped = *in_block.entry(w).or_insert_with(|| {
++                        let new_id = self.insts.len() as u32;
++                        self.insts.push(Inst { ty: f32t, op: Op::Call(bin_f32, vec![op_fmin, w, c_cap]) });
++                        new_body.push(new_id);
++                        V::Inst(new_id)
++                    });
++                    if let Op::Call(_, args) = &mut self.insts[inst_id as usize].op {
++                        args[slot] = capped;
++                    }
++                    clamped += 1;
++                }
++                new_body.push(inst_id);
++            }
++            self.blocks[b].body = new_body;
++        }
++        clamped
++    }
++}
++
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+diff --git a/crates/larp-shader/src/emit/by_hash.rs b/crates/larp-shader/src/emit/by_hash.rs
+index 450ac7f..fcafeef 100644
+--- a/crates/larp-shader/src/emit/by_hash.rs
++++ b/crates/larp-shader/src/emit/by_hash.rs
+@@ -253,6 +253,62 @@ const WHOLE: &[(u64, Rule)] = include!("by_hash/whole.rs");
+ const IDLE_LDS_READS: &[u64] = include!("by_hash/idle_lds_reads.rs");
+ 
+ /// Whether the program in `c` is one of [`IDLE_LDS_READS`].
++/// The Neo RR project (rr/0351, re-port of rr/0318): `CS_TemporalResolve2_Opaque_FrameStatistics`, the
++/// reflections' opaque temporal resolve (larp-rr's findings).
++const RT_OPAQUE_TEMPORAL_RESOLVE: u64 = 0x71883e40620a567a;
++
++/// `LARP_NEO_RR_BLEND` (0.75, 0.50, any value in (0, 1)) while Ray Reconstruction is on (the F10 setting; [`set_neo_rr`]): the cap on the
++/// reflections' temporal history weight that larp-rr's "Reflection Denoiser Blend" sets, so DLSS Ray
++/// Reconstruction gets more of each frame; unset, out of range, `0`/`off`, or without Ray Reconstruction:
++/// the title's own resolve. Never 0 ("raw"): larp-rr found Ray Reconstruction starved without the history.
++fn neo_rr_blend_cap() -> Option<f32> {
++    static CAP: std::sync::OnceLock<Option<f32>> = std::sync::OnceLock::new();
++    let cap = *CAP.get_or_init(|| {
++        let cap = std::env::var("LARP_NEO_RR_BLEND").ok()?.trim().parse::<f32>().ok()?;
++        (cap.is_finite() && cap > 0.0 && cap < 0.999).then(|| cap.clamp(0.05, 0.99))
++    });
++    cap.filter(|_| neo_rr_on())
++}
++
++/// rr/0351: Ray Reconstruction at the start, as the layer's settings answer said it first
++/// ([`set_neo_rr`]): 0 none yet, 1 off, 2 on.
++static NEO_RR: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
++
++/// The layer (`rrbridge::ask_ray_reconstruction`) tells the translator whether Ray Reconstruction is on;
++/// the first answer of the run is kept (it comes before the first translation), so a switch in the F10
++/// menu mid-run changes no translation and no rules digest.
++pub fn set_neo_rr(on: bool) {
++    let _ = NEO_RR.compare_exchange(0, if on { 2 } else { 1 }, std::sync::atomic::Ordering::Relaxed, std::sync::atomic::Ordering::Relaxed);
++}
++
++/// Whether Ray Reconstruction is on for this run's translations: the layer's first answer; before any,
++/// `LARP_NEO_RR_ON` (on unless 0, off or false), as the layer decides then.
++fn neo_rr_on() -> bool {
++    match NEO_RR.load(std::sync::atomic::Ordering::Relaxed) {
++        1 => false,
++        2 => true,
++        _ => std::env::var("LARP_NEO_RR_ON").map_or(true, |v| !matches!(v.trim(), "0" | "off" | "false")),
++    }
++}
++
++/// rr/0351 (rr/0328): `LARP_NEO_RR_BLEND_MASK`, which of the history blends the cap finds are capped, by
++/// the order the cap finds them (bit 0 the first); every one when unset.
++pub(super) fn neo_rr_blend_mask() -> u32 {
++    static MASK: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
++    *MASK.get_or_init(|| {
++        std::env::var("LARP_NEO_RR_BLEND_MASK").ok().and_then(|v| v.trim().parse::<u32>().ok()).unwrap_or(u32::MAX)
++    })
++}
++
++/// The cap for program `c`, if it is the reflections' temporal resolve and a cap is asked.
++pub(super) fn rt_temporal_blend_cap(c: &Container) -> Option<f32> {
++    rt_temporal_blend_cap_of(hash(c))
++}
++
++fn rt_temporal_blend_cap_of(h: u64) -> Option<f32> {
++    (h == RT_OPAQUE_TEMPORAL_RESOLVE).then(neo_rr_blend_cap).flatten()
++}
++
+ pub(super) fn idle_lds_reads(c: &Container) -> bool {
+     idle_lds_reads_of(hash(c))
+ }
+@@ -585,6 +641,13 @@ pub fn rules_for(container: &[u8]) -> [u8; 32] {
+     }
+     // (tag 7)
+     any |= super::sites::feed(h, &mut f);
++    // The Neo RR project (rr/0351): the reflections' temporal resolve translated with a history cap.
++    if let Some(cap) = rt_temporal_blend_cap_of(h) {
++        f.u64(18);
++        f.u32(cap.to_bits());
++        f.u32(neo_rr_blend_mask());
++        any = true;
++    }
+     if any { *f.0.finalize().as_bytes() } else { NO_RULES }
+ }
+ 
+diff --git a/crates/larp-shader/src/emit/mod.rs b/crates/larp-shader/src/emit/mod.rs
+index ecbf0c6..1102ae5 100644
+--- a/crates/larp-shader/src/emit/mod.rs
++++ b/crates/larp-shader/src/emit/mod.rs
+@@ -102,7 +102,7 @@ mod bitcode;
+ #[cfg(test)]
+ mod widen_tests;
+ pub(crate) mod by_hash;
+-pub use by_hash::{code_key, rules_for};
++pub use by_hash::{code_key, rules_for, set_neo_rr};
+ pub mod sites;
+ mod container;
+ mod counted;
+@@ -1248,7 +1248,9 @@ fn emit_program(
+         prims,
+         mesh_stride,
+     };
+-    let mut l = lower::with_idle_lds_reads(by_hash::idle_lds_reads(c), || lower::lower(&parts))?;
++    let mut l = shader::with_rt_temporal_cap(by_hash::rt_temporal_blend_cap(c), || {
++        lower::with_idle_lds_reads(by_hash::idle_lds_reads(c), || lower::lower(&parts))
++    })?;
+     f16native::attempt(&l.dxil, std::mem::take(&mut l.f16_sites));
+     let wave_size = l.wave_size;
+     let shader = HostShader {
+diff --git a/crates/larp-shader/src/emit/shader.rs b/crates/larp-shader/src/emit/shader.rs
+index 1f4b215..7b9fd09 100644
+--- a/crates/larp-shader/src/emit/shader.rs
++++ b/crates/larp-shader/src/emit/shader.rs
+@@ -5,6 +5,19 @@
+ use super::bitcode::{Attr, Md, Module, Ty, V};
+ use super::container::{self, Binding, Psv, SigElement};
+ 
++thread_local! {
++    /// The Neo RR project (rr/0351): the history cap for the program being translated.
++    static RT_TEMPORAL_CAP: std::cell::Cell<Option<f32>> = const { std::cell::Cell::new(None) };
++}
++
++/// Runs `f` (a translation) with `cap` as the reflections' temporal-resolve history cap.
++pub(super) fn with_rt_temporal_cap<R>(cap: Option<f32>, f: impl FnOnce() -> R) -> R {
++    let before = RT_TEMPORAL_CAP.replace(cap);
++    let out = f();
++    RT_TEMPORAL_CAP.set(before);
++    out
++}
++
+ #[cfg(test)]
+ thread_local! {
+     /// `(sampler, nonuniform)` of each view-heap handle made on this thread
+@@ -869,6 +882,25 @@ impl Shader {
+         let passes = super::shader_opt() & super::bitcode::opt::MODULE;
+         if passes != 0 {
+             self.m.optimise(passes);
++        }
++        // The Neo RR project (rr/0351): the reflections' temporal resolve with its history cap, said once
++        // into play.log (beside the C++ module's lines): how many history blends the cap found.
++        let capped = RT_TEMPORAL_CAP.get().map_or(0, |cap| {
++            let capped = self.m.cap_rt_temporal_resolve(cap, super::by_hash::neo_rr_blend_mask());
++            static SAID: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
++            if !SAID.swap(true, std::sync::atomic::Ordering::Relaxed) {
++                println!(
++                    "rr-blend       the reflections' temporal resolve translated with the history cap {cap}: {capped} \
++                     blends capped{}",
++                    if capped == 0 { " (its code is not the shape larp-rr found: the cap does nothing)" } else { "" }
++                );
++            }
++            capped
++        });
++        if capped > 0 && passes != 0 {
++            self.m.optimise(passes);
++        }
++        if passes != 0 || capped > 0 {
+             let used = self.m.usage();
+             for (flag, used) in [
+                 (flags::ROVS, used.rovs),

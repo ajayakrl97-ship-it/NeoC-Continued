@@ -1,0 +1,308 @@
+Neo RR: glass watch, which programs draw into the scene colour and what they read (diagnostics switch)
+
+Purpose: Phase 4 found that the stair-stepped reflection in window glass is the title's own low-resolution reflection, composited in the transparency pass. To fix it the pass and the texture must be named. With LARP_NEO_RR_GLASS_WATCH=1, every draw into one RGBA16F target with depth (the scene colour after opaque lighting: glass, water, particles) has its pipeline said once (at most 400), with its target and viewport size and every texture its shaders read with size and format (rr-glass lines).
+Roadmap: none (the Neo RR project, larp-neo-rr/rr-project/PROGRESS.md, Phase 4).
+Switch: LARP_NEO_RR_GLASS_WATCH=1 (off by default: one OnceLock read per draw). LARP_NEO_RR_WATCH_HASHES=<file of shader hashes>: the draws of those programs, any target, with target/depth sizes, viewport and scissor (rr-watch lines; found the mirror-reflection pass).
+Quality: none (it only reports what is bound).
+Cache: none (no shader change).
+Measured: pending: a TEST-RUN on the balcony save with the switch.
+Applies-to: release 06c7b857 after Neo's series.release and rr/0301-0320, in this order.
+
+diff --git a/crates/larp-gpu/src/draw.rs b/crates/larp-gpu/src/draw.rs
+index 10d2b6c..98b8e4e 100644
+--- a/crates/larp-gpu/src/draw.rs
++++ b/crates/larp-gpu/src/draw.rs
+@@ -4420,6 +4420,7 @@ impl State {
+         }
+         let asked = [x, y, z];
+         let [x, y, z] = if threads { groups_of(p, asked) } else { asked };
++        self.rr_dispatch_watch(p, [x, y, z]);
+         #[cfg(feature = "diagnostics")]
+         if threads {
+             let all = |n: [u32; 3]| n.iter().map(|n| u64::from(*n)).product();
+@@ -6594,6 +6595,253 @@ impl State {
+         }
+     }
+ 
++    /// The Neo RR project (rr/0321, `LARP_NEO_RR_GLASS_WATCH=1`): which programs draw into the scene's
++    /// colour (one RGBA16F target with depth: glass, water, particles, after the opaque lighting), and the
++    /// textures they read with their sizes, so the glass reflection's texture and resolution can be named.
++    /// Each pipeline is said once (at most 400), with how many such draws came before it.
++    fn rr_glass_watch(&self) {
++        use std::collections::HashSet;
++        use std::sync::atomic::AtomicBool;
++        static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
++        // `LARP_NEO_RR_WATCH_HASHES=<file>`: also any draw whose program is one of the file's hashes (one a
++        // line), whatever it draws into; its targets and depth are said with their sizes.
++        static HASHES: std::sync::OnceLock<HashSet<String>> = std::sync::OnceLock::new();
++        let hashes = HASHES.get_or_init(|| {
++            std::env::var_os("LARP_NEO_RR_WATCH_HASHES")
++                .and_then(|p| std::fs::read_to_string(p).ok())
++                .map(|t| t.lines().map(|l| l.trim().to_ascii_lowercase()).filter(|l| !l.is_empty()).collect())
++                .unwrap_or_default()
++        });
++        let on = *ON.get_or_init(|| std::env::var("LARP_NEO_RR_GLASS_WATCH").is_ok_and(|v| v.trim() == "1"));
++        if !on && hashes.is_empty() {
++            return;
++        }
++        if !hashes.is_empty() {
++            self.rr_hash_watch(hashes);
++        }
++        if !on {
++            return;
++        }
++        static DRAWS: AtomicU64 = AtomicU64::new(0);
++        static SEEN: Mutex<Option<HashSet<u64>>> = Mutex::new(None);
++        static FULL: AtomicBool = AtomicBool::new(false);
++        let &[target] = self.targets.as_slice() else {
++            return;
++        };
++        if self.depth == 0 || FULL.load(Ordering::Relaxed) {
++            return;
++        }
++        let size = |r: This| {
++            crate::resource::host_made(r).map(|t| {
++                // SAFETY: a live resource.
++                let d = unsafe { t.GetDesc() };
++                (d.Width, d.Height, d.Format.0)
++            })
++        };
++        let Some((w, h, f)) = size(target as This) else {
++            return;
++        };
++        if f != 10 {
++            return; // DXGI_FORMAT_R16G16B16A16_FLOAT
++        }
++        let n = DRAWS.fetch_add(1, Ordering::Relaxed);
++        {
++            let mut seen = SEEN.lock().unwrap_or_else(|e| e.into_inner());
++            let seen = seen.get_or_insert_with(HashSet::new);
++            if !seen.insert(self.pipeline as u64) {
++                return;
++            }
++            if seen.len() >= 400 {
++                FULL.store(true, Ordering::Relaxed);
++            }
++        }
++        let Some(p) = crate::pipeline::host_pipeline(self.pipeline as This) else {
++            return;
++        };
++        let reads = self.rr_reads(&p, false);
++        let viewport = self.viewports.first().map(|v| (v.Width, v.Height));
++        tracing::info!(
++            "rr-glass draw {n} frame {}: pipeline {} target {w}x{h} viewport {viewport:?} reads {reads:?}",
++            crate::frame::current(),
++            p.name
++        );
++    }
++
++    /// rr/0321: the textures a draw's shaders read by table, with size and format.
++    fn rr_reads(&self, p: &crate::pipeline::host::HostPipeline, compute: bool) -> Vec<String> {
++        let size = |r: This| {
++            crate::resource::host_made(r).map(|t| {
++                // SAFETY: a live resource.
++                let d = unsafe { t.GetDesc() };
++                (d.Width, d.Height, d.Format.0)
++            })
++        };
++        let mut reads = Vec::new();
++        for stage in &p.stages {
++            let t = stage.translated();
++            for u in &t.used {
++                let what = match (u.root, self.roots_ref(compute).get(usize::from(u.slot))) {
++                    (RootType::Table, Some(Root::Table(table))) => {
++                        let handle = table + u64::from(u.table_offset_dwords) * 4;
++                        match crate::descriptor::view(handle) {
++                            Some(View::Shader(r, _)) => match size(r as This) {
++                                Some((tw, th, tf)) => format!("{tw}x{th} f{tf}"),
++                                None => "buffer".to_owned(),
++                            },
++                            Some(View::Unordered(r, ..)) => match size(r as This) {
++                                Some((tw, th, tf)) => format!("uav {tw}x{th} f{tf}"),
++                                None => "uav buffer".to_owned(),
++                            },
++                            Some(View::Placed(u, r, _)) => format!(
++                                "placed{} dim {} {}x{} f{}",
++                                if u { " uav" } else { "" },
++                                r[0],
++                                u64::from(r[4]) | u64::from(r[5]) << 32,
++                                r[6],
++                                r[8]
++                            ),
++                            Some(View::Constant(..)) => "cbv".to_owned(),
++                            Some(_) => "sampler".to_owned(),
++                            None => "none".to_owned(),
++                        }
++                    }
++                    (root, _) => format!("{root:?}"),
++                };
++                reads.push(format!("{} {:?} s{}+{}: {what}", &stage.shader.hash[..8.min(stage.shader.hash.len())], u.kind, u.slot, u.table_offset_dwords));
++            }
++        }
++        reads
++    }
++
++    /// rr/0321: a dispatch of a program in `LARP_NEO_RR_WATCH_HASHES`, said for its first 3 dispatches a
++    /// pipeline (at most 900 lines), with its group counts and the textures it reads and writes.
++    fn rr_dispatch_watch(&self, p: &crate::pipeline::host::HostPipeline, groups: [u32; 3]) {
++        use std::collections::HashMap;
++        // `LARP_NEO_RR_RAY_FRAME=<hash>`: before each dispatch of that program (CS_GenerateRayCoords,
++        // 022eb4531da1421b), the float at 0x180 of its table constant buffer (the number its ray picks
++        // rotate by, read back as a constant 0xa0009 here) is written as the frame number, in title memory.
++        static RAY_HASH: std::sync::OnceLock<String> = std::sync::OnceLock::new();
++        let ray_hash = RAY_HASH.get_or_init(|| std::env::var("LARP_NEO_RR_RAY_FRAME").unwrap_or_default().trim().to_ascii_lowercase());
++        if !ray_hash.is_empty() && p.stages.iter().any(|s| s.shader.hash.eq_ignore_ascii_case(ray_hash)) {
++            for stage in &p.stages {
++                for u in &stage.translated().used {
++                    if !matches!(u.kind, ResourceType::Cbv) || !matches!(u.root, RootType::Table) {
++                        continue;
++                    }
++                    if let Some(Root::Table(table)) = self.roots_ref(true).get(usize::from(u.slot)) {
++                        let handle = table + u64::from(u.table_offset_dwords) * 4;
++                        if let Some(View::Constant(at, size)) = crate::descriptor::view(handle)
++                            && size >= 0x184
++                            && crate::texture::committed((at + 0x180) as *const u8, 4)
++                        {
++                            let frame = (crate::frame::current() % 4096) as f32;
++                            // SAFETY: committed title memory, four bytes inside the constant buffer.
++                            unsafe { std::ptr::write_unaligned((at + 0x180) as *mut u32, frame.to_bits()) };
++                            once!("Neo RR: ray picks rotate by the frame number (LARP_NEO_RR_RAY_FRAME)");
++                        }
++                    }
++                }
++            }
++        }
++        static HASHES: std::sync::OnceLock<std::collections::HashSet<String>> = std::sync::OnceLock::new();
++        let hashes = HASHES.get_or_init(|| {
++            std::env::var_os("LARP_NEO_RR_WATCH_HASHES")
++                .and_then(|p| std::fs::read_to_string(p).ok())
++                .map(|t| t.lines().map(|l| l.trim().to_ascii_lowercase()).filter(|l| !l.is_empty()).collect())
++                .unwrap_or_default()
++        });
++        if hashes.is_empty() || !p.stages.iter().any(|s| hashes.contains(&s.shader.hash.to_ascii_lowercase())) {
++            return;
++        }
++        // `LARP_NEO_RR_WATCH_CB=<hash>`: every dispatch of that program for 120 dispatches, with the
++        // dwords at 0x180 and 0x1b0 of its table constant buffers (the frame number the ray picks rotate by).
++        static CB_HASH: std::sync::OnceLock<String> = std::sync::OnceLock::new();
++        let cb_hash = CB_HASH.get_or_init(|| std::env::var("LARP_NEO_RR_WATCH_CB").unwrap_or_default().trim().to_ascii_lowercase());
++        if !cb_hash.is_empty() && p.stages.iter().any(|s| s.shader.hash.eq_ignore_ascii_case(cb_hash)) {
++            static CB_LINES: AtomicU64 = AtomicU64::new(0);
++            if CB_LINES.fetch_add(1, Ordering::Relaxed) < 120 {
++                let mut words = Vec::new();
++                for stage in &p.stages {
++                    for u in &stage.translated().used {
++                        if !matches!(u.kind, ResourceType::Cbv) || !matches!(u.root, RootType::Table) {
++                            continue;
++                        }
++                        if let Some(Root::Table(table)) = self.roots_ref(true).get(usize::from(u.slot)) {
++                            let handle = table + u64::from(u.table_offset_dwords) * 4;
++                            if let Some(View::Constant(at, size)) = crate::descriptor::view(handle) {
++                                let mut b = [0u8; 0x1c0];
++                                let n = (size as usize).min(b.len());
++                                if crate::rrbridge::read_title(at, b.as_mut_ptr(), n) && n >= 0x1b8 {
++                                    let w = |o: usize| u32::from_le_bytes([b[o], b[o + 1], b[o + 2], b[o + 3]]);
++                                    words.push(format!(
++                                        "cb {at:#x}+{size}: 0x180 {:?} ({:#x}) 0x1b0 {:?} {:?}",
++                                        f32::from_bits(w(0x180)), w(0x180), f32::from_bits(w(0x1b0)), f32::from_bits(w(0x1b4))
++                                    ));
++                                }
++                            }
++                        }
++                    }
++                }
++                tracing::info!("rr-watch cb frame {}: groups {groups:?} {words:?}", crate::frame::current());
++            }
++        }
++        static SEEN: Mutex<Option<HashMap<u64, u32>>> = Mutex::new(None);
++        static LINES: AtomicU64 = AtomicU64::new(0);
++        {
++            let mut seen = SEEN.lock().unwrap_or_else(|e| e.into_inner());
++            let n = seen.get_or_insert_with(HashMap::new).entry(self.pipeline as u64).or_insert(0);
++            *n += 1;
++            if *n > 2 || LINES.fetch_add(1, Ordering::Relaxed) >= 4000 {
++                return;
++            }
++        }
++        let reads = self.rr_reads(p, true);
++        tracing::info!(
++            "rr-watch dispatch frame {}: pipeline {} groups {groups:?} reads {reads:?}",
++            crate::frame::current(),
++            p.name
++        );
++    }
++
++    /// rr/0321: a draw of a program in `LARP_NEO_RR_WATCH_HASHES`, said once per pipeline (at most 300), with
++    /// its targets and depth (sizes and formats) and the first viewport and scissor.
++    fn rr_hash_watch(&self, hashes: &std::collections::HashSet<String>) {
++        use std::collections::HashSet;
++        static SEEN: Mutex<Option<HashSet<u64>>> = Mutex::new(None);
++        static DRAWS: AtomicU64 = AtomicU64::new(0);
++        let Some(p) = crate::pipeline::host_pipeline(self.pipeline as This) else {
++            return;
++        };
++        if !p.stages.iter().any(|s| hashes.contains(&s.shader.hash.to_ascii_lowercase())) {
++            return;
++        }
++        let n = DRAWS.fetch_add(1, Ordering::Relaxed);
++        {
++            let mut seen = SEEN.lock().unwrap_or_else(|e| e.into_inner());
++            let seen = seen.get_or_insert_with(HashSet::new);
++            if seen.len() >= 300 || !seen.insert(self.pipeline as u64) {
++                return;
++            }
++        }
++        let size = |r: usize| {
++            crate::resource::host_made(r as This).map(|t| {
++                // SAFETY: a live resource.
++                let d = unsafe { t.GetDesc() };
++                format!("{}x{} f{}", d.Width, d.Height, d.Format.0)
++            })
++        };
++        let targets: Vec<Option<String>> = self.targets.iter().map(|&t| size(t)).collect();
++        let viewport = self.viewports.first().map(|v| (v.TopLeftX, v.TopLeftY, v.Width, v.Height));
++        let scissor = self.scissors.first().map(|r| (r.left, r.top, r.right, r.bottom));
++        let reads = self.rr_reads(&p, false);
++        tracing::info!(
++            "rr-watch draw {n} frame {}: pipeline {} targets {targets:?} depth {:?} viewport {viewport:?} scissor {scissor:?} reads {reads:?}",
++            crate::frame::current(),
++            p.name,
++            size(self.depth)
++        );
++    }
++
+     /// What a draw's shaders read, one line per used resource (diagnostics
+     /// builds).
+     #[cfg(feature = "diagnostics")]
+@@ -6661,6 +6909,9 @@ impl State {
+             self.before_shown_target(list, vertices == 3 && instances == 1);
+         }
+         let ready = self.prepare(list, false);
++        if ready {
++            self.rr_glass_watch();
++        }
+         // A pipeline with the rectangle geometry stage draws the title's
+         // vertices as they are; any other gets its rectangles expanded.
+         let rects = self.topology == RECTANGLES && !self.completes_rects();
+@@ -6976,6 +7227,7 @@ impl State {
+         }
+         let ran = !lost && self.prepare(list, true);
+         if ran {
++            self.rr_glass_watch();
+             #[cfg(feature = "diagnostics")]
+             list.note_op(|| self.op_text(format!("indexed {indices}x{instances}"), false));
+             #[cfg(not(feature = "diagnostics"))]
+diff --git a/crates/larp-gpu/src/resource.rs b/crates/larp-gpu/src/resource.rs
+index 27b7111..99305ba 100644
+--- a/crates/larp-gpu/src/resource.rs
++++ b/crates/larp-gpu/src/resource.rs
+@@ -1768,8 +1768,7 @@ pub(crate) fn host_copy_stated(resource: This) -> bool {
+ }
+ 
+ /// The host copy of title texture `this` if it is made, without making it
+-/// (for diagnostics, which must not count as a use).
+-#[cfg(feature = "diagnostics")]
++/// (for diagnostics, which must not count as a use; also the Neo RR glass watch, rr/0321).
+ pub(crate) fn host_made<'a>(
+     this: This,
+ ) -> Option<&'a windows::Win32::Graphics::Direct3D12::ID3D12Resource> {

@@ -1,0 +1,262 @@
+Neo RR: the bridge to the C++ Ray Reconstruction module, step B (watched compute programs, hit-distance view)
+
+Purpose: Step B of the C++ module (apps/larp/rr_cpp.cpp): the reflections' specular hit distance lives in a texture the title reads in CS_TemporalResolve2_Opaque_FrameStatistics (71883e40620a567a, SRV table s1+16, per larp-rr's findings) and aliases later in the frame, so it must be copied right there. rrbridge.rs gets a dispatch hook for the compute programs the C++ side names, with the views it asks for (root parameter, dword in the table) resolved to title resources and host textures; draw.rs calls it right after a watched program's dispatch, direct or indirect, and lets the title set its state again if the hook recorded work of its own. rrview.rs gets a fifth view, "hit distance", of a texture the C++ module hands over (rrbridge::set_hit_view).
+Roadmap: none (the Neo RR project, larp-neo-rr/rr-project/PROGRESS.md, Phase 2 step B).
+Switch: none here: nothing runs until the C++ module sets the hook (LARP_NEO_RR=0 keeps it from setting it). The view: F11 / LARP_NEO_DLSS_VIEW=hit.
+Quality: none (the C++ module's copy changes nothing on screen; the view only when asked).
+Cache: none (no translated shader changes).
+Measured: pending: the first run's rr-hit log lines and the hit view.
+Applies-to: release 06c7b857 after Neo's series.release and rr/0301-0312, in this order.
+
+diff --git a/crates/larp-gpu/src/draw.rs b/crates/larp-gpu/src/draw.rs
+index 4eeae7b..96e152e 100755
+--- a/crates/larp-gpu/src/draw.rs
++++ b/crates/larp-gpu/src/draw.rs
+@@ -4447,6 +4447,7 @@ impl State {
+             // SAFETY: an open list with everything set.
+             _ => unsafe { list.list.Dispatch(x, y, z) },
+         }
++        self.rr_dispatched(list, p.stages.first().map(|s| s.shader.hash.as_str()));
+         #[cfg(feature = "diagnostics")]
+         crate::passrec::after(list, recorded);
+         #[cfg(feature = "diagnostics")]
+@@ -5283,6 +5284,27 @@ impl State {
+         }
+     }
+ 
++    /// The Neo RR project: right after a compute dispatch of program `hash`, the C++ module's hook if it
++    /// watches the program (`crate::rrbridge`), with the views it asked for resolved.
++    fn rr_dispatched(&mut self, list: &HostList, hash: Option<&str>) {
++        let Some((hook, watch)) = hash.and_then(crate::rrbridge::watched) else { return };
++        let mut title = [0usize; 8];
++        let mut hosts = [std::ptr::null_mut::<std::ffi::c_void>(); 8];
++        let count = (watch.count as usize).min(8);
++        for (i, [slot, dword]) in watch.views.iter().take(count).enumerate() {
++            let Some(&Root::Table(base)) = self.roots_ref(true).get(*slot as usize) else { continue };
++            let resource = match crate::descriptor::view(base + u64::from(*dword) * 4) {
++                Some(crate::descriptor::View::Shader(r, _) | crate::descriptor::View::Unordered(r, _, _)) => r,
++                _ => continue,
++            };
++            title[i] = resource;
++            hosts[i] = crate::resource::host_resource(resource as This).map_or(std::ptr::null_mut(), |t| t.as_raw());
++        }
++        if hook(list.list.as_raw(), watch.hash, count as u32, title.as_ptr(), hosts.as_ptr()) {
++            self.after_foreign(list);
++        }
++    }
++
+     fn roots_ref(&self, compute: bool) -> &Vec<Root> {
+         if compute {
+             &self.compute
+@@ -7202,6 +7224,7 @@ impl State {
+         self.note_views(list, kind == DISPATCH, Some(if parts.is_some() { None } else { Some((arguments, len)) }));
+         if kind == DISPATCH {
+             DISPATCHED.fetch_add(1, Ordering::Relaxed);
++            self.rr_dispatched(list, p.stages.first().map(|s| s.shader.hash.as_str()));
+         } else {
+             DRAWN.fetch_add(1, Ordering::Relaxed);
+         }
+diff --git a/crates/larp-gpu/src/rrbridge.rs b/crates/larp-gpu/src/rrbridge.rs
+index 608b259..a077a1b 100644
+--- a/crates/larp-gpu/src/rrbridge.rs
++++ b/crates/larp-gpu/src/rrbridge.rs
+@@ -4,6 +4,7 @@
+ 
+ use std::ffi::c_void;
+ use std::sync::OnceLock;
++use std::sync::atomic::{AtomicPtr, Ordering::Relaxed};
+ 
+ /// A draw's targets were set with six colour targets and a depth target (the shape of the title's
+ /// G-buffer pass): the host list they were set on, how many colour targets had a host copy (up to
+@@ -31,3 +32,55 @@ pub fn set_targets_hook(hook: TargetsHook) {
+ pub(crate) fn targets_hook() -> Option<TargetsHook> {
+     TARGETS.get().copied()
+ }
++
++/// A compute program the C++ module watches: its shader hash and up to eight views to resolve when it is
++/// dispatched, each a (root parameter, dword offset in its descriptor table) pair.
++#[repr(C)]
++#[derive(Clone, Copy, Debug)]
++pub struct Watch {
++    pub hash: u64,
++    pub count: u32,
++    pub views: [[u32; 2]; 8],
++}
++
++/// A watched compute program was dispatched (right after it was recorded): the host list, its hash, how
++/// many views were asked, and for each the title resource and its host texture (0 and null where the
++/// table entry holds no shader-resource or unordered view). True if the hook recorded work of its own
++/// on the list (heaps, root signature, pipeline): the title's next draw or dispatch then sets its own.
++pub type DispatchHook = extern "C" fn(
++    list: *mut c_void,
++    hash: u64,
++    count: u32,
++    title: *const usize,
++    host: *const *mut c_void,
++) -> bool;
++
++static DISPATCHES: OnceLock<(DispatchHook, Vec<Watch>)> = OnceLock::new();
++
++/// Sets the hook for compute dispatches of the programs `watches` names; the first call wins.
++pub fn set_dispatch_hook(hook: DispatchHook, watches: &[Watch]) {
++    if DISPATCHES.set((hook, watches.to_vec())).is_ok() {
++        let hashes: Vec<String> = watches.iter().map(|w| format!("{:016x}", w.hash)).collect();
++        tracing::info!(programs = ?hashes, "Neo RR: the C++ module watches these compute programs");
++    }
++}
++
++/// The hook and the views to resolve for a dispatch of program `hash` (its shader hash as text), if
++/// watched.
++pub(crate) fn watched(hash: &str) -> Option<(DispatchHook, &'static Watch)> {
++    let (hook, watches) = DISPATCHES.get()?;
++    let hash = u64::from_str_radix(hash, 16).ok()?;
++    watches.iter().find(|w| w.hash == hash).map(|w| (*hook, w))
++}
++
++/// A texture of the C++ module's (kept in the unordered access state, alive for the run) for the debug
++/// view `crate::rrview` shows as "hit distance"; null while there is none.
++static HIT_VIEW: AtomicPtr<c_void> = AtomicPtr::new(std::ptr::null_mut());
++
++pub fn set_hit_view(texture: *mut c_void) {
++    HIT_VIEW.store(texture, Relaxed);
++}
++
++pub(crate) fn hit_view() -> *mut c_void {
++    HIT_VIEW.load(Relaxed)
++}
+diff --git a/crates/larp-gpu/src/rrview.rs b/crates/larp-gpu/src/rrview.rs
+index e9bd08f..fef3fe7 100644
+--- a/crates/larp-gpu/src/rrview.rs
++++ b/crates/larp-gpu/src/rrview.rs
+@@ -8,7 +8,10 @@
+ //! - **motion vectors**: a colour wheel, the hue the direction and the saturation the length (full at
+ //!   `LARP_NEO_DLSS_VIEW_MV_PX` render pixels, 16 by default); no motion at all is mid grey;
+ //! - **input colour**: the colour DLSS gets, at render size, each output pixel the nearest input pixel
+-//!   (the aliasing and the jitter DLSS takes out).
++//!   (the aliasing and the jitter DLSS takes out);
++//! - **hit distance**: the C++ Ray Reconstruction module's copy of the reflections' specular hit distance
++//!   (`crate::rrbridge::set_hit_view`; skipped while it has none): its first channel, half render size,
++//!   as a hue on a log scale from 1 cm (red) to 1 km (blue); zero black, negative magenta, not finite white.
+ //!
+ //! The title's post-processing (tone mapping, bloom, grading, the HUD) still runs after the upscaler, so
+ //! the colours are the title's grading of the view's values: `LARP_NEO_DLSS_VIEW_GAIN` (1 by default)
+@@ -42,9 +45,10 @@ enum View {
+     Depth = 1,
+     Motion = 2,
+     Colour = 3,
++    Hit = 4,
+ }
+ 
+-const VIEWS_IN_TURN: u32 = 4;
++const VIEWS_IN_TURN: u32 = 5;
+ 
+ impl View {
+     fn of(n: u32) -> View {
+@@ -52,6 +56,7 @@ impl View {
+             1 => View::Depth,
+             2 => View::Motion,
+             3 => View::Colour,
++            4 => View::Hit,
+             _ => View::Off,
+         }
+     }
+@@ -62,6 +67,7 @@ impl View {
+             View::Depth => "depth (near red, yellow, green, cyan, far blue; sky black)",
+             View::Motion => "motion vectors (hue: direction, saturation: length; grey: none)",
+             View::Colour => "input colour (what DLSS gets, nearest pixel)",
++            View::Hit => "hit distance (C++ module's copy; near red, far blue, 0 black, negative magenta)",
+         }
+     }
+ 
+@@ -71,6 +77,7 @@ impl View {
+             "depth" | "1" => Some(View::Depth),
+             "motion" | "mv" | "vectors" | "2" => Some(View::Motion),
+             "colour" | "color" | "input" | "3" => Some(View::Colour),
++            "hit" | "hitdistance" | "4" => Some(View::Hit),
+             _ => None,
+         }
+     }
+@@ -175,6 +182,7 @@ Texture2D<float4> depth_in : register(t0);
+ Texture2D<float4> vectors_in : register(t1);
+ Texture2D<float4> colour_in : register(t2);
+ RWTexture2D<float4> output : register(u0);
++RWTexture2D<float4> hit_in : register(u1);
+ 
+ float3 hue(float h) {
+     return saturate(abs(frac(h + float3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0);
+@@ -188,6 +196,18 @@ void main(uint3 id : SV_DispatchThreadID) {
+         output[id.xy] = float4(colour_in.Load(int3(at, 0)).rgb, 1.0);
+         return;
+     }
++    if (view == 4) {
++        uint w, h;
++        hit_in.GetDimensions(w, h);
++        float v = hit_in[min(at / 2, uint2(w, h) - 1)].x;
++        float3 hc;
++        if (!(abs(v) <= 3.0e38)) hc = (1.0).xxx;
++        else if (v == 0.0) hc = (0.0).xxx;
++        else if (v < 0.0) hc = float3(1.0, 0.0, 1.0);
++        else hc = hue(saturate((log2(v) + 6.64) / 16.6) * 0.66);
++        output[id.xy] = float4(hc * gain, 1.0);
++        return;
++    }
+     float3 c;
+     if (view == 1) {
+         float d = depth_in.Load(int3(at, 0)).r;
+@@ -215,10 +235,10 @@ void main(uint3 id : SV_DispatchThreadID) {
+ }
+ ";
+ 
+-/// Views in our heap, used as a ring: a pass writes four (three inputs, the output), which last until
+-/// its list has run.
+-const VIEWS: u32 = 256;
+-const PER_PASS: u32 = 4;
++/// Views in our heap, used as a ring: a pass writes five (three inputs, the output, the hit distance),
++/// which last until its list has run.
++const VIEWS: u32 = 320;
++const PER_PASS: u32 = 5;
+ 
+ struct Pass {
+     views: ID3D12DescriptorHeap,
+@@ -244,7 +264,7 @@ fn pass(device: &ID3D12Device) -> Option<&'static Pass> {
+ impl Pass {
+     fn new(device: &ID3D12Device) -> windows::core::Result<Pass> {
+         let kind = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
+-        // t0..t2, then u0.
++        // t0..t2, then u0 (the output) and u1 (the hit distance).
+         let ranges = [
+             D3D12_DESCRIPTOR_RANGE {
+                 RangeType: D3D12_DESCRIPTOR_RANGE_TYPE_SRV,
+@@ -255,7 +275,7 @@ impl Pass {
+             },
+             D3D12_DESCRIPTOR_RANGE {
+                 RangeType: D3D12_DESCRIPTOR_RANGE_TYPE_UAV,
+-                NumDescriptors: 1,
++                NumDescriptors: 2,
+                 BaseShaderRegister: 0,
+                 RegisterSpace: 0,
+                 OffsetInDescriptorsFromTableStart: 3,
+@@ -369,6 +389,10 @@ pub(crate) fn record(list: &HostList, state: &mut crate::draw::State, inputs: &I
+     if view == View::Off || GIVEN_UP.get().is_some() {
+         return;
+     }
++    let hit = crate::rrbridge::hit_view();
++    if view == View::Hit && hit.is_null() {
++        return;
++    }
+     let (Some(colour), Some(depth), Some(vectors), Some(output)) =
+         (borrow(&inputs.colour), borrow(&inputs.depth), borrow(&inputs.vectors), borrow(&inputs.output))
+     else {
+@@ -440,6 +464,12 @@ pub(crate) fn record(list: &HostList, state: &mut crate::draw::State, inputs: &I
+         crate::shows::wrote(cpu(2), Some(colour), "as the DLSS view's view of the input colour");
+         host.device.CreateUnorderedAccessView(output, None::<&ID3D12Resource>, Some(&write), cpu(3));
+         crate::shows::wrote(cpu(3), Some(output), "as the DLSS view's view of the upscaled picture");
++        // The hit distance (the C++ module's texture, in the unordered access state), or a null view.
++        let hit_texture = borrow(&hit);
++        let hit_format = hit_texture.map_or(DXGI_FORMAT_R32_FLOAT, |t| t.GetDesc().Format);
++        let hit_write = D3D12_UNORDERED_ACCESS_VIEW_DESC { Format: hit_format, ..write };
++        host.device.CreateUnorderedAccessView(hit_texture, None::<&ID3D12Resource>, Some(&hit_write), cpu(4));
++        crate::shows::wrote(cpu(4), hit_texture, "as the DLSS view's view of the hit distance");
+         // Behind DLSS's and NIS's writes of the output.
+         l.ResourceBarrier(&[D3D12_RESOURCE_BARRIER { Type: D3D12_RESOURCE_BARRIER_TYPE_UAV, ..Default::default() }]);
+         l.SetDescriptorHeaps(&[Some(pass.views.clone())]);

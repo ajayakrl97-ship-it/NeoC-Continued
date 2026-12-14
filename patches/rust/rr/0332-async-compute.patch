@@ -1,0 +1,1260 @@
+Neo RR project: async compute (from VODKA 0.5.5), with every list and barrier made legal for a compute queue
+
+Purpose: The title's compute queues run on a true D3D12 compute queue (D3D12_COMMAND_LIST_TYPE_COMPUTE) instead of a second direct queue, so their work overlaps the graphics queue's on the card as on the console (VODKA: +14% city 1% lows on an RTX 3070). Taken from VODKA 0.5.5 (skuza-oss/vodka fb9c548 queues/allocators/host, 79a6612 barrier sanitizing, GPL-3.0) and made complete for this tree: the title's compute lists, their preludes and lists behind, the waits recorded again, the card copies' compare and the lists reused after a cut or a submission are all made of the queue's type (lists of one type never stand in for the other: list.rs keeps them apart, unlike VODKA's shared pool); every legacy ResourceBarrier the layer records goes through crate::barriers::legacy, which keeps on a compute list only the states it may name (VODKA issue #206), and enhanced barriers are sanitized as VODKA's; draw state put back after a cut or a foreign pass sets no graphics state on a compute list; a depth twin's plane pass (a draw) on a compute list is left out with an error line; and as a last check a list of the other type is never sent to a queue (left out, with an error line). Off while the C++ RR module is on (it records graphics states into the title's lists).
+Roadmap: none (the Neo RR project: GPU speed from VODKA, 2026-12-11).
+Switch: on (LARP_ASYNC_COMPUTE=0 or off: as before, a direct queue for the compute queues); off by itself with LARP_ONE_QUEUE=1 or the RR module on (LARP_NEO_RR not 0).
+Quality: none intended (the same work, overlapped). Watch the log for "async compute:" error lines.
+Cache: none (no shader changes).
+Measured: see PROGRESS.md 2026-12-11 night.
+Applies-to: release 06c7b857 after Neo's series.release and rr/0301-0331, in this order.
+
+diff --git a/crates/larp-gpu/src/allocators.rs b/crates/larp-gpu/src/allocators.rs
+index 0fc9491..5048c30 100755
+--- a/crates/larp-gpu/src/allocators.rs
++++ b/crates/larp-gpu/src/allocators.rs
+@@ -26,11 +26,15 @@ use std::sync::{Arc, Mutex};
+ 
+ use windows::Win32::Graphics::Direct3D12::*;
+ 
+-/// The kinds of allocator: for direct lists (both host queues run them,
+-/// `crate::queues::COMPUTE_TYPE`) and for the copy queue's.
++/// The kinds of allocator: direct lists, copy queue lists, and compute queue lists.
+ pub(crate) const DIRECT: usize = 0;
+ pub(crate) const COPY: usize = 1;
+-const KINDS: [D3D12_COMMAND_LIST_TYPE; 2] = [D3D12_COMMAND_LIST_TYPE_DIRECT, D3D12_COMMAND_LIST_TYPE_COPY];
++pub(crate) const COMPUTE: usize = 2;
++const KINDS: [D3D12_COMMAND_LIST_TYPE; 3] = [
++    D3D12_COMMAND_LIST_TYPE_DIRECT,
++    D3D12_COMMAND_LIST_TYPE_COPY,
++    D3D12_COMMAND_LIST_TYPE_COMPUTE,
++];
+ 
+ /// One allocator and what it is used for.
+ struct Pooled {
+@@ -102,7 +106,7 @@ fn lock(pooled: &Pooled) -> std::sync::MutexGuard<'_, State> {
+ }
+ 
+ /// Allocators reset, with no list recorded from them, by kind.
+-static FREE: Mutex<[Vec<Arc<Pooled>>; 2]> = Mutex::new([Vec::new(), Vec::new()]);
++static FREE: Mutex<[Vec<Arc<Pooled>>; 3]> = Mutex::new([Vec::new(), Vec::new(), Vec::new()]);
+ 
+ /// Resets an allocator no lease and no thread holds and keeps it for reuse.
+ /// (Nothing else can reach it: no thread takes it, no list is on it.)
+@@ -120,7 +124,7 @@ fn free(pooled: Arc<Pooled>) {
+ /// A thread's allocators for the frame, by kind.
+ struct Taken {
+     frame: u64,
+-    by_kind: [Vec<Arc<Pooled>>; 2],
++    by_kind: [Vec<Arc<Pooled>>; 3],
+ }
+ 
+ fn drain_preserving_capacity<T>(items: &mut Vec<T>, mut consume: impl FnMut(T)) {
+@@ -174,7 +178,7 @@ impl Drop for Taken {
+ }
+ 
+ thread_local! {
+-    static TAKEN: RefCell<Taken> = const { RefCell::new(Taken { frame: 0, by_kind: [Vec::new(), Vec::new()] }) };
++    static TAKEN: RefCell<Taken> = const { RefCell::new(Taken { frame: 0, by_kind: [Vec::new(), Vec::new(), Vec::new()] }) };
+ }
+ 
+ /// Opens a list on an allocator of `kind` of this thread's (`with` resets a
+diff --git a/crates/larp-gpu/src/barriers.rs b/crates/larp-gpu/src/barriers.rs
+index 6023185..2683ae0 100755
+--- a/crates/larp-gpu/src/barriers.rs
++++ b/crates/larp-gpu/src/barriers.rs
+@@ -992,9 +992,153 @@ pub(crate) fn wait(list: &HostList, wait: Wait) {
+     record(&list.list7, &[wait.global()], &[]);
+ }
+ 
++/// Sanitizes an enhanced-barrier `D3D12_BARRIER_SYNC` mask for a
++/// `D3D12_COMMAND_LIST_TYPE_COMPUTE` command list (`LARP_ASYNC_COMPUTE=1`).
++fn compute_sync(sync: u32) -> u32 {
++    // Valid on COMPUTE: ALL, COMPUTE_SHADING, COPY, EXECUTE_INDIRECT,
++    // BUILD/COPY/EMIT_POSTBUILD_INFO RTAS, CLEAR_UAV, SPLIT.
++    const VALID: u32 = 0x1 | 0x80 | 0x200 | 0x800 | 0x80_0000 | 0x100_0000 | 0x200_0000 | 0x400_0000 | 0x8000_0000;
++    if sync == SYNC_NONE || sync == SYNC_ALL {
++        return sync;
++    }
++    let kept = sync & VALID;
++    if kept & SYNC_ALL != 0 {
++        return SYNC_ALL;
++    }
++    if sync & !VALID != 0 {
++        kept | SYNC_COMPUTE_SHADING
++    } else {
++        kept
++    }
++}
++
++/// Sanitizes one `(sync, access)` side of a global barrier for a
++/// `D3D12_COMMAND_LIST_TYPE_COMPUTE` command list (`LARP_ASYNC_COMPUTE=1`).
++fn compute_global_side(sync: u32, access: u32) -> (u32, u32) {
++    let sync = compute_sync(sync);
++    if sync == SYNC_NONE || access == ACCESS_NO_ACCESS {
++        return (sync, ACCESS_NO_ACCESS);
++    }
++    // Valid on COMPUTE global barriers: COMMON(0), CONSTANT_BUFFER(0x2), UAV(0x10),
++    // SRV(0x80), INDIRECT_ARGUMENT(0x200), COPY_DEST(0x400), COPY_SOURCE(0x800),
++    // RTAS_READ(0x100000), RTAS_WRITE(0x200000).
++    const VALID: u32 = 0x2 | 0x10 | 0x80 | 0x200 | 0x400 | 0x800 | 0x10_0000 | 0x20_0000;
++    if access == ACCESS_COMMON {
++        return (sync, ACCESS_COMMON);
++    }
++    let kept = access & VALID;
++    if kept == 0 {
++        // Purely graphics-stage access (e.g. RENDER_TARGET / DEPTH_STENCIL): do not
++        // accidentally turn it into ACCESS_COMMON on a compute queue (#206).
++        (SYNC_NONE, ACCESS_NO_ACCESS)
++    } else {
++        (sync, kept)
++    }
++}
++
++/// Sanitizes an enhanced-barrier `D3D12_BARRIER_LAYOUT` value for a
++/// `D3D12_COMMAND_LIST_TYPE_COMPUTE` command list.
++fn compute_layout(layout: u32) -> u32 {
++    match layout {
++        LAYOUT_UNDEFINED
++        | LAYOUT_COMMON
++        | LAYOUT_GENERIC_READ
++        | LAYOUT_UNORDERED_ACCESS
++        | LAYOUT_SHADER_RESOURCE
++        | LAYOUT_COPY_SOURCE
++        | LAYOUT_COPY_DEST
++        | 24..=29 => layout,
++        // DIRECT_QUEUE_* (16..=21) -> COMPUTE_QUEUE_* (24..=29)
++        16..=21 => layout + 8,
++        // Graphics-only layouts (RENDER_TARGET, DEPTH_STENCIL_*, RESOLVE_*, etc.)
++        _ => LAYOUT_COMMON,
++    }
++}
++
++/// Sanitizes one `(sync, access, layout)` side of a texture barrier for a
++/// `D3D12_COMMAND_LIST_TYPE_COMPUTE` command list so every `(sync, access, layout)`
++/// combination satisfies D3D12 Enhanced Barrier validation rules (#206).
++fn compute_texture_side(sync: u32, access: u32, layout: u32) -> (u32, u32, u32) {
++    let layout = compute_layout(layout);
++    if layout == LAYOUT_UNDEFINED {
++        return (SYNC_NONE, ACCESS_NO_ACCESS, LAYOUT_UNDEFINED);
++    }
++    let sync = compute_sync(sync);
++    if sync == SYNC_NONE || access == ACCESS_NO_ACCESS {
++        return (sync, ACCESS_NO_ACCESS, layout);
++    }
++    // Valid compute-queue texture accesses per layout.
++    let layout_mask = match layout {
++        LAYOUT_COMMON | 24 => ACCESS_UNORDERED_ACCESS | ACCESS_SHADER_RESOURCE | ACCESS_COPY_DEST | ACCESS_COPY_SOURCE,
++        LAYOUT_GENERIC_READ | 27 => ACCESS_SHADER_RESOURCE | ACCESS_COPY_SOURCE,
++        LAYOUT_UNORDERED_ACCESS | 29 => ACCESS_UNORDERED_ACCESS,
++        LAYOUT_SHADER_RESOURCE | 28 => ACCESS_SHADER_RESOURCE,
++        LAYOUT_COPY_SOURCE | 25 => ACCESS_COPY_SOURCE,
++        LAYOUT_COPY_DEST | 26 => ACCESS_COPY_DEST,
++        _ => 0,
++    };
++    let is_common_layout = matches!(layout, LAYOUT_COMMON | 24);
++    if access == ACCESS_COMMON {
++        return if is_common_layout {
++            (sync, ACCESS_COMMON, layout)
++        } else {
++            (sync, layout_mask, layout)
++        };
++    }
++    let kept = access & layout_mask;
++    if kept != 0 {
++        (sync, kept, layout)
++    } else if is_common_layout {
++        (sync, ACCESS_COMMON, layout)
++    } else {
++        // Never emit ACCESS_COMMON (0) with a non-COMMON layout on COMPUTE (#206).
++        (SYNC_NONE, ACCESS_NO_ACCESS, layout)
++    }
++}
++
++fn sanitize_compute_global(b: &Global) -> Global {
++    let (sb, ab) = compute_global_side(b.sync[0], b.access[0]);
++    let (sa, aa) = compute_global_side(b.sync[1], b.access[1]);
++    Global { sync: [sb, sa], access: [ab, aa] }
++}
++
++fn sanitize_compute_texture(b: &Texture) -> Texture {
++    let (sb, ab, lb) = compute_texture_side(b.sync[0], b.access[0], b.layout[0]);
++    let (sa, aa, la) = compute_texture_side(b.sync[1], b.access[1], b.layout[1]);
++    Texture { sync: [sb, sa], access: [ab, aa], layout: [lb, la], ..*b }
++}
++
+ /// One `Barrier` call of the global barriers `globals` and the texture
+ /// barriers `textures` (not both empty), a group of each kind there is.
+ fn record(list7: &ID3D12GraphicsCommandList7, globals: &[Global], textures: &[Texture]) {
++    let on_compute = crate::queues::async_compute()
++        && unsafe { list7.GetType() }
++            == windows::Win32::Graphics::Direct3D12::D3D12_COMMAND_LIST_TYPE_COMPUTE;
++    if on_compute {
++        let g: Vec<Global> = globals.iter().map(sanitize_compute_global).collect();
++        let t: Vec<Texture> = textures.iter().map(sanitize_compute_texture).collect();
++        let mut groups = [D3D12_BARRIER_GROUP::default(), D3D12_BARRIER_GROUP::default()];
++        let mut count = 0;
++        if !g.is_empty() {
++            groups[count] = D3D12_BARRIER_GROUP {
++                Type: D3D12_BARRIER_TYPE_GLOBAL,
++                NumBarriers: g.len() as u32,
++                Anonymous: D3D12_BARRIER_GROUP_0 { pGlobalBarriers: g.as_ptr().cast() },
++            };
++            count += 1;
++        }
++        if !t.is_empty() {
++            groups[count] = D3D12_BARRIER_GROUP {
++                Type: D3D12_BARRIER_TYPE_TEXTURE,
++                NumBarriers: t.len() as u32,
++                Anonymous: D3D12_BARRIER_GROUP_0 { pTextureBarriers: t.as_ptr().cast() },
++            };
++            count += 1;
++        }
++        // SAFETY: an open compute list; `g` and `t` outlive the call.
++        unsafe { list7.Barrier(&groups[..count]) };
++        return;
++    }
+     let mut groups = [D3D12_BARRIER_GROUP::default(), D3D12_BARRIER_GROUP::default()];
+     let mut count = 0;
+     if !globals.is_empty() {
+@@ -1659,3 +1803,65 @@ mod tests {
+         assert_eq!(sync, SYNC_ALL);
+     }
+ }
++
++/// The legacy (`D3D12_RESOURCE_STATES`) states a `D3D12_COMMAND_LIST_TYPE_COMPUTE` list may name in
++/// a transition: VERTEX_AND_CONSTANT_BUFFER, UNORDERED_ACCESS, NON_PIXEL_SHADER_RESOURCE,
++/// INDIRECT_ARGUMENT, COPY_DEST, COPY_SOURCE, RAYTRACING_ACCELERATION_STRUCTURE (and COMMON, 0).
++/// (VODKA 0.5.3, issue #206.)
++const COMPUTE_LEGACY_STATES: u32 = 0x1 | 0x8 | 0x40 | 0x200 | 0x400 | 0x800 | 0x40_0000;
++
++/// Neo RR (async compute, `LARP_ASYNC_COMPUTE`): `ResourceBarrier` on `list`, through which every
++/// legacy barrier call the layer records into a list that may be the compute queue's goes. On a
++/// `D3D12_COMMAND_LIST_TYPE_COMPUTE` list each transition keeps only the states a compute list may
++/// name (a graphics state there is an invalid call that removes the device); a transition left with
++/// the same state on both sides is dropped, and a call left with no barrier is not made. On any
++/// other list (and with async compute off) the barriers go as they are.
++///
++/// # Safety
++/// As `ResourceBarrier`: an open list, and resources alive for the call.
++pub(crate) unsafe fn legacy(
++    list: &ID3D12GraphicsCommandList,
++    barriers: &[windows::Win32::Graphics::Direct3D12::D3D12_RESOURCE_BARRIER],
++) {
++    use windows::Win32::Graphics::Direct3D12::{
++        D3D12_COMMAND_LIST_TYPE_COMPUTE, D3D12_RESOURCE_BARRIER, D3D12_RESOURCE_BARRIER_TYPE_TRANSITION,
++        D3D12_RESOURCE_STATES,
++    };
++    // SAFETY: a plain query of an open list.
++    let compute = crate::queues::async_compute() && unsafe { list.GetType() } == D3D12_COMMAND_LIST_TYPE_COMPUTE;
++    if !compute {
++        // SAFETY: the caller's.
++        unsafe { list.ResourceBarrier(barriers) };
++        return;
++    }
++    let mut kept: Vec<D3D12_RESOURCE_BARRIER> = Vec::with_capacity(barriers.len());
++    for b in barriers {
++        if b.Type != D3D12_RESOURCE_BARRIER_TYPE_TRANSITION {
++            // SAFETY: a bitwise copy that borrows the caller's resource pointer for this call only
++            // (no reference is added or released: the copy is not dropped as an owner, below).
++            kept.push(unsafe { std::mem::transmute_copy(b) });
++            continue;
++        }
++        // SAFETY: a transition barrier's union member.
++        let t = unsafe { &b.Anonymous.Transition };
++        let before = (t.StateBefore.0 as u32) & COMPUTE_LEGACY_STATES;
++        let after = (t.StateAfter.0 as u32) & COMPUTE_LEGACY_STATES;
++        if before == after {
++            continue;
++        }
++        // SAFETY: as above, a bitwise copy of the caller's barrier with its states changed.
++        let mut copy: D3D12_RESOURCE_BARRIER = unsafe { std::mem::transmute_copy(b) };
++        // SAFETY: the copy's transition member, as the original's.
++        unsafe {
++            (*copy.Anonymous.Transition).StateBefore = D3D12_RESOURCE_STATES(before as i32);
++            (*copy.Anonymous.Transition).StateAfter = D3D12_RESOURCE_STATES(after as i32);
++        }
++        kept.push(copy);
++    }
++    if !kept.is_empty() {
++        // SAFETY: the caller's; the copies point at the caller's live resources.
++        unsafe { list.ResourceBarrier(&kept) };
++    }
++    // The copies borrowed the caller's references: forget them, never release them.
++    std::mem::forget(kept);
++}
+diff --git a/crates/larp-gpu/src/copyback/readbacks.rs b/crates/larp-gpu/src/copyback/readbacks.rs
+index 4b276b2..e95b09a 100755
+--- a/crates/larp-gpu/src/copyback/readbacks.rs
++++ b/crates/larp-gpu/src/copyback/readbacks.rs
+@@ -496,7 +496,7 @@ pub(super) fn record(list: &ID3D12GraphicsCommandList, copies: &[Copy]) {
+     // (the copies hold them); each range lies inside both (the read-back
+     // buffer has the object's size, the card buffer at least that).
+     unsafe {
+-        list.ResourceBarrier(&[D3D12_RESOURCE_BARRIER { Type: D3D12_RESOURCE_BARRIER_TYPE_UAV, ..Default::default() }]);
++        crate::barriers::legacy(&list, &[D3D12_RESOURCE_BARRIER { Type: D3D12_RESOURCE_BARRIER_TYPE_UAV, ..Default::default() }]);
+         for c in copies {
+             for &(from, to) in &c.ranges {
+                 list.CopyBufferRegion(&c.buffer, from as u64, &c.shadow.buffer, from as u64, (to - from) as u64);
+diff --git a/crates/larp-gpu/src/draw.rs b/crates/larp-gpu/src/draw.rs
+index 3bd4729..d9c588d 100755
+--- a/crates/larp-gpu/src/draw.rs
++++ b/crates/larp-gpu/src/draw.rs
+@@ -3104,6 +3104,11 @@ impl State {
+         self.host_heaps = [0; 2];
+         self.input_vertex = None;
+         self.input_index = None;
++        // Neo RR (async compute): a compute queue's list takes no graphics state (targets,
++        // topology, viewports, blend, stencil, depth bounds): each is an invalid call there.
++        if list.compute {
++            return;
++        }
+         if self.targets_set {
+             self.targets_viewed(list);
+         } else {
+diff --git a/crates/larp-gpu/src/host.rs b/crates/larp-gpu/src/host.rs
+index 8a60c47..a44f611 100755
+--- a/crates/larp-gpu/src/host.rs
++++ b/crates/larp-gpu/src/host.rs
+@@ -505,6 +505,7 @@ type SmallList = (
+     Vec<std::sync::Arc<crate::shadow::Shadow>>,
+ );
+ static SMALL_LISTS: Mutex<Vec<SmallList>> = Mutex::new(Vec::new());
++static SMALL_COMPUTE_LISTS: Mutex<Vec<SmallList>> = Mutex::new(Vec::new());
+ 
+ /// The copy queue's lists ([`Host::copy_send`]), each with the submission
+ /// it went ahead of and the lease of the allocator it was recorded from:
+@@ -515,9 +516,19 @@ static COPY_LISTS: Mutex<Vec<CopyList>> = Mutex::new(Vec::new());
+ 
+ /// Keeps `small`, closed and sent ahead of submission `number`, with the
+ /// copies it names ([`SMALL_LISTS`]).
+-fn keep_small(number: u64, (lease, list): Small, held: Vec<std::sync::Arc<crate::shadow::Shadow>>) {
++fn keep_small(number: u64, small: Small, held: Vec<std::sync::Arc<crate::shadow::Shadow>>) {
++    keep_small_for(false, number, small, held);
++}
++
++fn keep_small_for(
++    compute: bool,
++    number: u64,
++    (lease, list): Small,
++    held: Vec<std::sync::Arc<crate::shadow::Shadow>>,
++) {
+     lease.closed();
+-    SMALL_LISTS.lock().unwrap_or_else(|e| e.into_inner()).push((number, Some(lease), list, held));
++    let pool = if compute { &SMALL_COMPUTE_LISTS } else { &SMALL_LISTS };
++    pool.lock().unwrap_or_else(|e| e.into_inner()).push((number, Some(lease), list, held));
+ }
+ 
+ /// Keeps `copy`, closed and sent ahead of submission `number` on the copy
+@@ -3193,7 +3204,7 @@ fn create() -> windows::core::Result<Host> {
+             })?,
+         };
+         let compute: ID3D12CommandQueue = device.CreateCommandQueue(&D3D12_COMMAND_QUEUE_DESC {
+-            Type: crate::queues::COMPUTE_TYPE,
++            Type: crate::queues::compute_type(),
+             ..Default::default()
+         })?;
+         let fence: ID3D12Fence = device.CreateFence(0, D3D12_FENCE_FLAG_NONE)?;
+@@ -3376,6 +3387,9 @@ pub(crate) struct HostList {
+     /// The same list as `ID3D12GraphicsCommandList7`, for its `Barrier`
+     /// (`crate::barriers`): cast once when the list is made.
+     pub(crate) list7: ID3D12GraphicsCommandList7,
++    /// True when this host list is backed by a `D3D12_COMMAND_LIST_TYPE_COMPUTE`
++    /// allocator (`LARP_ASYNC_COMPUTE=1`).
++    pub(crate) compute: bool,
+     /// Work for submission time, in recorded order.
+     deferred: Mutex<Deferred>,
+     /// Copies the list holds (`Deferred::copies_held`), each at the place
+@@ -3995,17 +4009,17 @@ fn record_twin_copy(
+     // SAFETY: an open list and live resources; the buffer was made as big
+     // as these footprints, and rests in the common state between copies.
+     unsafe {
+-        list.ResourceBarrier(&[transition(through, common, dest)]);
++        crate::barriers::legacy(&list, &[transition(through, common, dest)]);
+         for (i, row) in rows.iter().enumerate() {
+             let index = first_from + i as u32;
+             list.CopyTextureRegion(&placed(row), 0, 0, 0, &subresource(from, index), None);
+         }
+-        list.ResourceBarrier(&[transition(through, dest, source)]);
++        crate::barriers::legacy(&list, &[transition(through, dest, source)]);
+         for (i, row) in rows.iter().enumerate() {
+             let index = first_to + i as u32;
+             list.CopyTextureRegion(&subresource(to, index), 0, 0, 0, &placed(row), None);
+         }
+-        list.ResourceBarrier(&[transition(through, source, common)]);
++        crate::barriers::legacy(&list, &[transition(through, source, common)]);
+     }
+ }
+ 
+@@ -7810,24 +7824,36 @@ impl Host {
+     /// A new list, open for recording on one of this thread's allocators.
+     #[track_caller]
+     pub(crate) fn new_list(&self) -> windows::core::Result<HostList> {
+-        self.counted_list(true)
++        self.counted_list(true, false)
++    }
++
++    /// A new list for either graphics (`compute = false`) or compute (`compute = true`).
++    #[track_caller]
++    pub(crate) fn new_list_for(&self, compute: bool) -> windows::core::Result<HostList> {
++        self.counted_list(true, compute)
+     }
+ 
+     /// A new list, closed and on no allocator, as one given back is
+     /// ([`HostList::release`]): [`HostList::reset`] opens it.
+     #[track_caller]
+     pub(crate) fn new_closed_list(&self) -> windows::core::Result<HostList> {
+-        self.counted_list(false)
++        self.counted_list(false, false)
++    }
++
++    /// [`Host::new_closed_list`] of the type asked (`compute`: a compute queue's, async compute).
++    #[track_caller]
++    pub(crate) fn new_closed_list_for(&self, compute: bool) -> windows::core::Result<HostList> {
++        self.counted_list(false, compute)
+     }
+ 
+     #[track_caller]
+-    fn counted_list(&self, open: bool) -> windows::core::Result<HostList> {
++    fn counted_list(&self, open: bool, compute: bool) -> windows::core::Result<HostList> {
+         crate::made::at("host list", 0);
+         #[cfg(feature = "diagnostics")]
+         let started = std::time::Instant::now();
+         #[cfg(feature = "diagnostics")]
+         let before = private_bytes();
+-        let list = self.make_list(open);
++        let list = self.make_list(open, compute);
+         LISTS[0].fetch_add(1, Ordering::Relaxed);
+         // (May shrink while a list is made, on another thread's account:
+         // added as it is, the sum is what counts.)
+@@ -7847,15 +7873,23 @@ impl Host {
+     /// of their own, they keep their allocators.
+     #[track_caller]
+     fn own_pair(&self) -> Option<Prelude> {
++        self.own_pair_for(false)
++    }
++
++    /// [`Host::own_pair`] of the type of the compute queue's lists where `compute` (async compute).
++    #[track_caller]
++    fn own_pair_for(&self, compute: bool) -> Option<Prelude> {
+         crate::made::at("allocator and list", 0);
++        let kind = if compute && crate::queues::async_compute() {
++            D3D12_COMMAND_LIST_TYPE_COMPUTE
++        } else {
++            D3D12_COMMAND_LIST_TYPE_DIRECT
++        };
+         // SAFETY: plain object creation.
+         let made: windows::core::Result<Prelude> = unsafe {
+             (|| {
+-                let allocator: ID3D12CommandAllocator =
+-                    self.device.CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT)?;
+-                let list: ID3D12GraphicsCommandList =
+-                    self.device
+-                        .CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, &allocator, None)?;
++                let allocator: ID3D12CommandAllocator = self.device.CreateCommandAllocator(kind)?;
++                let list: ID3D12GraphicsCommandList = self.device.CreateCommandList(0, kind, &allocator, None)?;
+                 list.Close()?;
+                 Ok((allocator, list))
+             })()
+@@ -7887,20 +7921,22 @@ impl Host {
+     /// [`Host::closed_list`] for a host list's prelude or list behind,
+     /// counted as a prelude ([`LISTS`]).
+     #[track_caller]
+-    fn prelude_list(&self) -> Option<ID3D12GraphicsCommandList> {
++    fn prelude_list(&self, compute: bool) -> Option<ID3D12GraphicsCommandList> {
+         LISTS[1].fetch_add(1, Ordering::Relaxed);
+-        self.closed_list(crate::allocators::DIRECT)
++        self.closed_list(crate::queues::allocator_kind(compute))
+     }
+ 
+     /// A host list, open on one of this thread's allocators or closed on
+     /// none.
+-    fn make_list(&self, open: bool) -> windows::core::Result<HostList> {
++    fn make_list(&self, open: bool, compute: bool) -> windows::core::Result<HostList> {
+         let _zone = larp_tracy::zone!("host list made");
++        let kind = crate::queues::allocator_kind(compute);
++        let is_compute = kind == crate::allocators::COMPUTE;
+         let (lease, list) = if open {
+-            let (lease, list) = crate::allocators::create(crate::allocators::DIRECT, &self.device)?;
++            let (lease, list) = crate::allocators::create(kind, &self.device)?;
+             (Some(lease), list)
+         } else {
+-            (None, crate::allocators::closed_list(crate::allocators::DIRECT, &self.device)?)
++            (None, crate::allocators::closed_list(kind, &self.device)?)
+         };
+         {
+             let prelude = OnceLock::new();
+@@ -7910,6 +7946,7 @@ impl Host {
+             Ok(HostList {
+                 list,
+                 list7,
++                compute: is_compute,
+                 deferred: Mutex::default(),
+                 held_lately: Default::default(),
+                 scratch: Mutex::default(),
+@@ -7998,9 +8035,16 @@ impl Host {
+     /// submission has finished, or a new one. [`keep_small`] keeps it once
+     /// it is closed and sent.
+     fn small_list(&self) -> Option<Small> {
++        self.small_list_for(false)
++    }
++
++    fn small_list_for(&self, compute: bool) -> Option<Small> {
++        let kind = crate::queues::allocator_kind(compute);
++        let is_compute = kind == crate::allocators::COMPUTE;
+         let finished = FINISHED.load(Ordering::Acquire);
+         let kept = {
+-            let mut pool = SMALL_LISTS.lock().unwrap_or_else(|e| e.into_inner());
++            let pool_lock = if is_compute { &SMALL_COMPUTE_LISTS } else { &SMALL_LISTS };
++            let mut pool = pool_lock.lock().unwrap_or_else(|e| e.into_inner());
+             // Those whose submission has finished give their allocators back.
+             for (_, lease, ..) in pool.iter_mut().filter(|(n, ..)| *n <= finished) {
+                 *lease = None;
+@@ -8009,9 +8053,9 @@ impl Host {
+         };
+         let list = match kept {
+             Some(list) => list,
+-            None => self.closed_list(crate::allocators::DIRECT)?,
++            None => self.closed_list(kind)?,
+         };
+-        match crate::submitzones::host(|| crate::allocators::open(crate::allocators::DIRECT, &list)) {
++        match crate::submitzones::host(|| crate::allocators::open(kind, &list)) {
+             Ok(lease) => Some((lease, list)),
+             Err(e) => {
+                 tracing::warn!(error = %e, "submissions: a list sent ahead of one did not open");
+@@ -8026,8 +8070,8 @@ impl Host {
+     /// until submission `number` has finished, so that no list is sent
+     /// again while it may be on the card. `None` where no list could be
+     /// had, the wait not be recorded or the list not be closed.
+-    fn sync_list(&self, number: u64) -> Option<ID3D12CommandList> {
+-        let (lease, list) = self.small_list()?;
++    fn sync_list(&self, number: u64, compute: bool) -> Option<ID3D12CommandList> {
++        let (lease, list) = self.small_list_for(compute)?;
+         crate::cardzones::layer(&list, false, "layer: title's waits for earlier work, recorded again");
+         let recorded = crate::barriers::sync_on(&list).is_ok();
+         // (A list not sent is not closed for the card's times: they are
+@@ -8039,7 +8083,7 @@ impl Host {
+         // recorded, as a list kept is.
+         let closed = unsafe { list.Close() }.is_ok();
+         let out = if recorded && closed { list.cast().ok() } else { None };
+-        keep_small(number, (lease, list), Vec::new());
++        keep_small_for(compute, number, (lease, list), Vec::new());
+         out
+     }
+ 
+@@ -8173,7 +8217,7 @@ impl Host {
+         // with the list until this one has).
+         let sent = unsafe {
+             (|| -> windows::core::Result<()> {
+-                list.ResourceBarrier(&[D3D12_RESOURCE_BARRIER {
++                crate::barriers::legacy(&list, &[D3D12_RESOURCE_BARRIER {
+                     Type: D3D12_RESOURCE_BARRIER_TYPE_UAV,
+                     ..Default::default()
+                 }]);
+@@ -8253,7 +8297,7 @@ impl Host {
+         let sent = unsafe {
+             (|| -> windows::core::Result<()> {
+                 // What shaders of submissions before wrote, first.
+-                list.ResourceBarrier(&[D3D12_RESOURCE_BARRIER { Type: D3D12_RESOURCE_BARRIER_TYPE_UAV, ..Default::default() }]);
++                crate::barriers::legacy(&list, &[D3D12_RESOURCE_BARRIER { Type: D3D12_RESOURCE_BARRIER_TYPE_UAV, ..Default::default() }]);
+                 // In the order they were made: a later one holds later bytes.
+                 for send in &owned {
+                     list.CopyBufferRegion(&send.copy.buffer, 0, &send.upload, send.offset, send.len);
+@@ -8620,7 +8664,7 @@ impl Host {
+             let sent = unsafe {
+                 (|| -> windows::core::Result<()> {
+                     if !to_copy.is_empty() {
+-                        list.ResourceBarrier(&to_copy);
++                        crate::barriers::legacy(&list, &to_copy);
+                     }
+                     for upload in &drained.uploads {
+                         let Some((buffer, copies)) = upload.copies() else { continue };
+@@ -8640,7 +8684,7 @@ impl Host {
+                         }
+                     }
+                     if !to_read.is_empty() {
+-                        list.ResourceBarrier(&to_read);
++                        crate::barriers::legacy(&list, &to_read);
+                     }
+                     crate::cardzones::layer_close(&list);
+                     crate::submitzones::host(|| -> windows::core::Result<()> {
+@@ -8735,7 +8779,7 @@ impl Host {
+                             let Some(i) = find(&mut seen, into) else { continue };
+                             move_to(&mut seen, i, D3D12_RESOURCE_STATE_COPY_DEST, &mut barriers);
+                             if !barriers.is_empty() {
+-                                list.ResourceBarrier(&std::mem::take(&mut barriers));
++                                crate::barriers::legacy(&list, &std::mem::take(&mut barriers));
+                             }
+                             for &(subresource, footprint) in copies {
+                                 let to = D3D12_TEXTURE_COPY_LOCATION {
+@@ -8758,7 +8802,7 @@ impl Host {
+                             move_to(&mut seen, f, D3D12_RESOURCE_STATE_COPY_SOURCE, &mut barriers);
+                             move_to(&mut seen, i, D3D12_RESOURCE_STATE_COPY_DEST, &mut barriers);
+                             if !barriers.is_empty() {
+-                                list.ResourceBarrier(&std::mem::take(&mut barriers));
++                                crate::barriers::legacy(&list, &std::mem::take(&mut barriers));
+                             }
+                             for &(source, destination) in subresources {
+                                 let to = D3D12_TEXTURE_COPY_LOCATION {
+@@ -8785,7 +8829,7 @@ impl Host {
+                     move_to(&mut seen, i, rest, &mut barriers);
+                 }
+                 if !barriers.is_empty() {
+-                    list.ResourceBarrier(&barriers);
++                    crate::barriers::legacy(&list, &barriers);
+                 }
+                 crate::cardzones::layer_close(&list);
+                 crate::submitzones::host(|| -> windows::core::Result<()> {
+@@ -9091,7 +9135,7 @@ impl Host {
+     /// `flown`: the submission is sent ahead with [`late`]. Its compare
+     /// then stores the hashes it makes (see [`flagged_pieces`] and
+     /// `crate::shadow`'s notes on the relay).
+-    fn card_before(&self, _runs: &[&HostList], back: &[Declared], flown: bool) -> Option<CardPlan> {
++    fn card_before(&self, _runs: &[&HostList], back: &[Declared], flown: bool, compute: bool) -> Option<CardPlan> {
+         let _zone = larp_tracy::zone!("card_before: copies in the card's memory up");
+         use std::sync::Arc;
+         // The ranges this submission's shaders may write, per copy in card memory.
+@@ -9214,7 +9258,7 @@ impl Host {
+                         }
+                     }
+                     if !barriers.is_empty() {
+-                        list.ResourceBarrier(&barriers);
++                        crate::barriers::legacy(&list, &barriers);
+                     }
+                     for (shadow, ranges) in &dirty {
+                         let Some((_, before, size)) = shadow.card_sides() else {
+@@ -9345,7 +9389,16 @@ impl Host {
+         }
+         work.taken = at;
+         if plan.ranges.iter().any(|r| r.compared) {
+-            let Some(check) = work.check.pop().or_else(|| self.own_pair()) else {
++            // The compare goes with the submission's lists, to its queue: a list of that queue's
++            // type (async compute: the compute queue's lists are compute lists).
++            let want = if compute && crate::queues::async_compute() {
++                D3D12_COMMAND_LIST_TYPE_COMPUTE
++            } else {
++                D3D12_COMMAND_LIST_TYPE_DIRECT
++            };
++            // SAFETY: plain queries of closed lists of ours.
++            let typed = work.check.iter().rposition(|(_, l)| unsafe { l.GetType() } == want);
++            let Some(check) = typed.map(|at| work.check.remove(at)).or_else(|| self.own_pair_for(compute)) else {
+                 fail(format_args!("no host list for the compare of host copies in the card's memory"));
+             };
+             let (allocator, list) = &check;
+@@ -9358,7 +9411,7 @@ impl Host {
+                     list.Reset(allocator, None)?;
+                     crate::cardzones::layer(list, false, "layer: compare of card copies");
+                     // What the submission's shaders wrote, first.
+-                    list.ResourceBarrier(&[D3D12_RESOURCE_BARRIER {
++                    crate::barriers::legacy(&list, &[D3D12_RESOURCE_BARRIER {
+                         Type: D3D12_RESOURCE_BARRIER_TYPE_UAV,
+                         Flags: D3D12_RESOURCE_BARRIER_FLAG_NONE,
+                         Anonymous: D3D12_RESOURCE_BARRIER_0 {
+@@ -9386,7 +9439,7 @@ impl Host {
+                     // every compare of the list, the pieces they flagged go
+                     // to slots in the PC's memory.
+                     if flown && let Some(inflight) = &work.inflight {
+-                        list.ResourceBarrier(&[D3D12_RESOURCE_BARRIER {
++                        crate::barriers::legacy(&list, &[D3D12_RESOURCE_BARRIER {
+                             Type: D3D12_RESOURCE_BARRIER_TYPE_UAV,
+                             Flags: D3D12_RESOURCE_BARRIER_FLAG_NONE,
+                             Anonymous: D3D12_RESOURCE_BARRIER_0 {
+@@ -10328,10 +10381,11 @@ impl Host {
+     ) -> windows::core::Result<u64> {
+         // (None where every list of the submission was left out: then only
+         // the signal is sent.)
++        let lists = typed_for(queue, lists);
+         if !lists.is_empty() {
+             crate::cardzones::sending(self, queue);
+             // SAFETY: closed lists and our queue.
+-            unsafe { self.queues[queue].ExecuteCommandLists(lists) };
++            unsafe { self.queues[queue].ExecuteCommandLists(&lists) };
+         }
+         #[cfg(feature = "diagnostics")]
+         {
+@@ -10365,8 +10419,11 @@ impl Host {
+         let mut start = 0;
+         for &end in ends {
+             crate::cardzones::sending(self, queue);
++            let group = typed_for(queue, &lists[start..end]);
+             // SAFETY: closed lists and our queue.
+-            unsafe { self.queues[queue].ExecuteCommandLists(&lists[start..end]) };
++            if !group.is_empty() {
++                unsafe { self.queues[queue].ExecuteCommandLists(&group) };
++            }
+             marks.push(self.signal(submitted, queue)?);
+             crate::queues::marked(queue);
+             start = end;
+@@ -10871,7 +10928,15 @@ impl Host {
+         queue: usize,
+         after: [u64; 2],
+     ) -> Option<(std::sync::MutexGuard<'a, [u64; 2]>, Sent)> {
+-        let queue = if late { queue } else { crate::queues::GRAPHICS };
++        // A submission waited for goes to the graphics queue, unless its lists are the compute
++        // queue's (async compute: a compute list runs on a compute queue only).
++        let queue = if late {
++            queue
++        } else if runs.first().is_some_and(|r| r.compute) {
++            crate::queues::COMPUTE
++        } else {
++            crate::queues::GRAPHICS
++        };
+         // Diagnostics, with the fed heap's check: the lists' host queue,
+         // for its lines (`crate::heapfeed::Reads::check`).
+         #[cfg(feature = "diagnostics")]
+@@ -11098,7 +11163,7 @@ impl Host {
+             let repeat = list.repeat();
+             if repeat.again
+                 && repeat.syncs
+-                && let Some(sync) = self.sync_list(this_submission)
++                && let Some(sync) = self.sync_list(this_submission, list.compute)
+             {
+                 lists.push(Some(sync));
+             }
+@@ -11248,7 +11313,7 @@ impl Host {
+         crate::sparse::send(self);
+         crate::submitzones::to(crate::submitzones::Place::CardBefore);
+         let back = declared_writes(runs);
+-        let card = self.card_before(runs, &back, flown);
++        let card = self.card_before(runs, &back, flown, queue == crate::queues::COMPUTE);
+         if let Some(check) = card.as_ref().and_then(|c| c.check.clone()) {
+             lists.push(Some(check));
+         }
+@@ -11991,7 +12056,8 @@ impl HostList {
+     fn open_side(&self, side: usize, list: &ID3D12GraphicsCommandList) -> windows::core::Result<()> {
+         let mut leases = self.leases.lock().unwrap_or_else(|e| e.into_inner());
+         leases[side] = None;
+-        let lease = crate::submitzones::host(|| crate::allocators::open(crate::allocators::DIRECT, list))?;
++        let kind = if self.compute { crate::allocators::COMPUTE } else { crate::allocators::DIRECT };
++        let lease = crate::submitzones::host(|| crate::allocators::open(kind, list))?;
+         leases[side] = Some(lease);
+         if side == LEASE_LIST {
+             self.dirty.store(true, Ordering::Relaxed);
+@@ -12208,7 +12274,7 @@ impl HostList {
+         };
+         let barrier = transition(&copy.texture, D3D12_RESOURCE_STATES(from as i32), D3D12_RESOURCE_STATES(to as i32));
+         // SAFETY: an open list and a live texture.
+-        unsafe { self.list.ResourceBarrier(&[barrier]) };
++        unsafe { crate::barriers::legacy(&self.list, &[barrier]) };
+     }
+ 
+     /// Before the close: every texture of the layer's own the list has out
+@@ -12227,7 +12293,7 @@ impl HostList {
+             .collect();
+         if !barriers.is_empty() {
+             // SAFETY: an open list and live textures (`away`).
+-            unsafe { self.list.ResourceBarrier(&barriers) };
++            unsafe { crate::barriers::legacy(&self.list, &barriers) };
+         }
+     }
+ 
+@@ -12309,6 +12375,18 @@ impl HostList {
+     ) {
+         const UNORDERED_ACCESS: u32 = 0x8;
+         const PIXEL_SHADER_RESOURCE: u32 = 0x80;
++        // Neo RR (async compute): the pass below draws, which a compute queue's list cannot.
++        // Not expected (the title's compute work does not write depth textures' twins); counted
++        // and left out with an error line so a case shows in the log rather than removing the device.
++        if self.compute {
++            static SKIPPED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
++            if SKIPPED.fetch_add(1, Ordering::Relaxed) < 8 {
++                tracing::error!(
++                    "async compute: a depth twin's pass on a compute queue's list is left out (LARP_ASYNC_COMPUTE=0 turns async compute off)"
++                );
++            }
++            return;
++        }
+         if !self.twin_copy(depth, twin, sub, false) {
+             return;
+         }
+@@ -12344,7 +12422,7 @@ impl HostList {
+         if fills.is_empty() {
+             return None;
+         }
+-        let Some(list) = self.prelude.get_or_init(|| host().and_then(|h| h.prelude_list())).as_ref() else {
++        let Some(list) = self.prelude.get_or_init(|| host().and_then(|h| h.prelude_list(self.compute))).as_ref() else {
+             fail(format_args!("no host list for a prelude"));
+         };
+         // SAFETY: the prelude's last submission has finished (the list's
+@@ -12358,7 +12436,7 @@ impl HostList {
+                 // common state, taken to the copy state by the copy),
+                 // which the list's draws then read.
+                 FILL_LATE[5].fetch_add(1, Ordering::Relaxed);
+-                list.ResourceBarrier(&[D3D12_RESOURCE_BARRIER {
++                crate::barriers::legacy(&list, &[D3D12_RESOURCE_BARRIER {
+                     Type: D3D12_RESOURCE_BARRIER_TYPE_UAV,
+                     ..Default::default()
+                 }]);
+@@ -12373,7 +12451,7 @@ impl HostList {
+                     .iter()
+                     .map(|c| transition(c, D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_GENERIC_READ))
+                     .collect();
+-                list.ResourceBarrier(&read);
++                crate::barriers::legacy(&list, &read);
+                 crate::cardzones::layer_close(list);
+                 list.Close()
+             })
+@@ -12680,15 +12758,15 @@ impl HostList {
+         // them (checked above).
+         unsafe {
+             if *readable {
+-                self.list.ResourceBarrier(&[transition(buffer, constants, D3D12_RESOURCE_STATE_COPY_DEST)]);
++                crate::barriers::legacy(&self.list, &[transition(buffer, constants, D3D12_RESOURCE_STATE_COPY_DEST)]);
+             }
+             // What shaders of this list wrote to the copy before, first.
+-            self.list.ResourceBarrier(&[D3D12_RESOURCE_BARRIER {
++            crate::barriers::legacy(&self.list, &[D3D12_RESOURCE_BARRIER {
+                 Type: D3D12_RESOURCE_BARRIER_TYPE_UAV,
+                 ..Default::default()
+             }]);
+             self.list.CopyBufferRegion(buffer, at, &shadow.buffer, offset, len);
+-            self.list.ResourceBarrier(&[transition(buffer, D3D12_RESOURCE_STATE_COPY_DEST, constants)]);
++            crate::barriers::legacy(&self.list, &[transition(buffer, D3D12_RESOURCE_STATE_COPY_DEST, constants)]);
+             *readable = true;
+             self.card_reads.lock().unwrap_or_else(|e| e.into_inner()).push((
+                 std::ptr::from_ref(shadow) as usize,
+@@ -12849,7 +12927,7 @@ impl HostList {
+     /// As for the prelude, the list is not executing: a host list is
+     /// submitted again only once its last submission has run.
+     pub(crate) fn record_behind(&self, record: impl FnOnce(&ID3D12GraphicsCommandList)) -> Option<ID3D12CommandList> {
+-        let list = self.behind.get_or_init(|| host().and_then(|h| h.prelude_list())).as_ref()?;
++        let list = self.behind.get_or_init(|| host().and_then(|h| h.prelude_list(self.compute))).as_ref()?;
+         // SAFETY: as above; the caller records commands on live objects.
+         let recorded = unsafe {
+             self.open_side(LEASE_BEHIND, list).and_then(|()| {
+@@ -13097,13 +13175,13 @@ impl HostList {
+         // SAFETY: an open list; the buffer is the list's own and in the
+         // common state at the start of every recording.
+         unsafe {
+-            self.list.ResourceBarrier(&[transition(
++            crate::barriers::legacy(&self.list, &[transition(
+                 card,
+                 D3D12_RESOURCE_STATE_COMMON,
+                 D3D12_RESOURCE_STATE_COPY_DEST,
+             )]);
+             list2.WriteBufferImmediate(zeros.len() as u32, zeros.as_ptr(), None);
+-            self.list.ResourceBarrier(&[transition(
++            crate::barriers::legacy(&self.list, &[transition(
+                 card,
+                 D3D12_RESOURCE_STATE_COPY_DEST,
+                 D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
+@@ -13126,14 +13204,14 @@ impl HostList {
+         // SAFETY: an open list; both buffers are the list's own. The
+         // mapped one is promoted from common to the copy destination.
+         unsafe {
+-            self.list.ResourceBarrier(&[transition(
++            crate::barriers::legacy(&self.list, &[transition(
+                 card,
+                 D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
+                 D3D12_RESOURCE_STATE_COPY_SOURCE,
+             )]);
+             // The budget spent too, for the frame line (`BUDGET_SPENT`).
+             self.list.CopyBufferRegion(mapped, 0, card, 0, 40);
+-            self.list.ResourceBarrier(&[transition(
++            crate::barriers::legacy(&self.list, &[transition(
+                 card,
+                 D3D12_RESOURCE_STATE_COPY_SOURCE,
+                 D3D12_RESOURCE_STATE_COMMON,
+@@ -17264,7 +17342,7 @@ impl Host {
+             let drawn = !whole || !over.is_empty();
+             let mut state = D3D12_RESOURCE_STATE_PRESENT;
+             let to = |state: &mut D3D12_RESOURCE_STATES, next: D3D12_RESOURCE_STATES| {
+-                list.ResourceBarrier(&[transition(&back, *state, next)]);
++                crate::barriers::legacy(&list, &[transition(&back, *state, next)]);
+                 *state = next;
+             };
+             if whole {
+@@ -17294,7 +17372,7 @@ impl Host {
+             let (to_overlay, to_present) = present_back_end_transitions(state, overlay_shown);
+             if let Some((before, after)) = to_overlay {
+                 debug_assert_eq!(before, state);
+-                list.ResourceBarrier(&[transition(&back, before, after)]);
++                crate::barriers::legacy(&list, &[transition(&back, before, after)]);
+             }
+             // The layer's panel over the frame, if one shows.
+             let overlay =
+@@ -17306,7 +17384,7 @@ impl Host {
+             let rows = crate::passrec::rows(list, texture, frame);
+             crate::barriers::record_textures(list, &unread);
+             if let Some((before, after)) = to_present {
+-                list.ResourceBarrier(&[transition(&back, before, after)]);
++                crate::barriers::legacy(&list, &[transition(&back, before, after)]);
+             }
+             crate::cardzones::layer_close(list);
+             copy.close();
+@@ -19432,6 +19510,7 @@ pub(crate) mod pix_test_support {
+         let host_list = HostList {
+             list,
+             list7,
++            compute: false,
+             deferred: Mutex::default(),
+             held_lately: std::array::from_fn(|_| std::sync::atomic::AtomicUsize::new(0)),
+             scratch: Mutex::default(),
+@@ -19673,3 +19752,33 @@ mod mips_retire_batch_tests {
+         assert_eq!(empty_bytes, 0);
+     }
+ }
++
++/// Neo RR (async compute): `lists` as host queue `queue` may run them. With async compute the
++/// compute queue runs compute lists only and the graphics queue direct lists only; a list of the
++/// other type would be an invalid call that removes the device. Such a list (none is expected:
++/// every list sent is made of its queue's type) is left out and counted with an error line, so a
++/// missed case shows in the log and does not end the run. Without async compute, `lists` as they are.
++fn typed_for(queue: usize, lists: &[Option<ID3D12CommandList>]) -> std::borrow::Cow<'_, [Option<ID3D12CommandList>]> {
++    if !crate::queues::async_compute() {
++        return std::borrow::Cow::Borrowed(lists);
++    }
++    let want = if queue == crate::queues::COMPUTE { D3D12_COMMAND_LIST_TYPE_COMPUTE } else { D3D12_COMMAND_LIST_TYPE_DIRECT };
++    // SAFETY: plain queries of closed lists.
++    // (A `None` is as the caller had it: it is not this check's to judge.)
++    let fits = |l: &Option<ID3D12CommandList>| l.as_ref().is_none_or(|l| unsafe { l.GetType() } == want);
++    if lists.iter().all(fits) {
++        return std::borrow::Cow::Borrowed(lists);
++    }
++    static WRONG: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
++    let kept: Vec<Option<ID3D12CommandList>> = lists.iter().filter(|l| fits(l)).cloned().collect();
++    let n = WRONG.fetch_add((lists.len() - kept.len()) as u64, Ordering::Relaxed);
++    if n < 8 {
++        tracing::error!(
++            queue,
++            left_out = lists.len() - kept.len(),
++            "async compute: a list of the other type was sent to a host queue and is left out (LARP_ASYNC_COMPUTE=0 turns async compute off)"
++        );
++    }
++    std::borrow::Cow::Owned(kept)
++}
++
+diff --git a/crates/larp-gpu/src/list.rs b/crates/larp-gpu/src/list.rs
+index 296d932..0d6dada 100755
+--- a/crates/larp-gpu/src/list.rs
++++ b/crates/larp-gpu/src/list.rs
+@@ -333,24 +333,37 @@ fn spare_state() -> crate::draw::State {
+     SPARE_STATES.lock().unwrap_or_else(|e| e.into_inner()).pop().unwrap_or_default()
+ }
+ 
+-/// A host list that has run and was given back ([`IDLE`]), if one is kept.
+-fn idle_list() -> Option<crate::host::HostList> {
++/// A host list that has run and was given back ([`IDLE`]), if one is kept,
++/// of the type asked: a compute queue's (`compute`, async compute) or a direct one. A list of one
++/// type never stands in for the other (its commands and the queue it goes to differ).
++fn idle_list(compute: bool) -> Option<crate::host::HostList> {
+     let mut idle = IDLE.lock().unwrap_or_else(|e| e.into_inner());
+-    let Idle(list, bytes) = idle.0.pop()?;
++    let at = idle.0.iter().rposition(|Idle(list, _)| list.compute == compute)?;
++    let Idle(list, bytes) = idle.0.remove(at);
+     idle.1 -= bytes;
+     Some(list)
+ }
+ 
++/// Whether the host side of the title's list `this` is a compute queue's
++/// (`crate::queues::async_compute` and a list of the title's compute type, 2).
++fn compute_host(this: This) -> bool {
++    if this.is_null() || !crate::queues::async_compute() {
++        return false;
++    }
++    // SAFETY: one of our lists (the title passes them; null is checked above).
++    unsafe { (*this.cast::<List>()).kind == 2 }
++}
++
+ /// A host list open for recording on one of this thread's allocators (for
+ /// the part after a cut): one that has run, or a new one.
+-fn fresh_list() -> Option<crate::host::HostList> {
+-    match idle_list() {
++fn fresh_list(compute: bool) -> Option<crate::host::HostList> {
++    match idle_list(compute) {
+         Some(list) => {
+             list.open();
+             Some(list)
+         }
+         None => crate::host::host().and_then(|h| {
+-            let mut list = h.new_list().ok()?;
++            let mut list = h.new_list_for(compute).ok()?;
+             list.mark_title();
+             Some(list)
+         }),
+@@ -361,10 +374,10 @@ fn fresh_list() -> Option<crate::host::HostList> {
+ /// submission takes: the title's next call on its list is a reset, which
+ /// opens it on the thread that records ([`reset`]). One that has run, or a
+ /// new one.
+-fn spare_list() -> Option<crate::host::HostList> {
+-    idle_list().or_else(|| {
++fn spare_list(compute: bool) -> Option<crate::host::HostList> {
++    idle_list(compute).or_else(|| {
+         crate::host::host().and_then(|h| {
+-            let mut list = h.new_closed_list().ok()?;
++            let mut list = h.new_closed_list_for(compute).ok()?;
+             list.mark_title();
+             Some(list)
+         })
+@@ -486,7 +499,8 @@ pub(crate) fn recycle(lists: Vec<Detached>, ran: &[usize]) {
+ /// list too ([`end_at_write`]), so that a waiter goes behind what was
+ /// recorded before the write and nothing after it.
+ fn cut(this: This, wait: ValueWait) {
+-    cut_with(this, wait, crate::pix::forward_enabled(), fresh_list);
++    let compute = compute_host(this);
++    cut_with(this, wait, crate::pix::forward_enabled(), move || fresh_list(compute));
+ }
+ 
+ fn cut_with(
+@@ -594,7 +608,7 @@ fn end_at_write(this: This, address: u64, what: Written, bytes: usize) {
+         what,
+         bytes,
+         crate::pix::forward_enabled(),
+-        fresh_list,
++        move || fresh_list(compute_host(this)),
+     );
+ }
+ 
+@@ -718,7 +732,7 @@ pub(crate) fn detach_parts(lists: &[This]) -> Parts {
+             }
+             continue;
+         }
+-        let Some(fresh) = spare_list() else {
++        let Some(fresh) = spare_list(compute_host(this)) else {
+             continue;
+         };
+         // SAFETY: one of our lists, closed and submitted: nothing records
+@@ -813,7 +827,7 @@ pub(crate) fn detach(lists: &[This]) -> (Vec<Detached>, Vec<usize>) {
+             order.extend_from_slice(places);
+             continue;
+         }
+-        let Some(fresh) = spare_list() else {
++        let Some(fresh) = spare_list(compute_host(this)) else {
+             continue;
+         };
+         // SAFETY: one of our lists, closed and submitted: nothing records
+@@ -928,7 +942,7 @@ fn new_list(
+         pipeline_shadow: [0; 8],
+         newer: [0; 256],
+         uploads: Default::default(),
+-        host: crate::host::host().and_then(|h| match h.new_list() {
++        host: crate::host::host().and_then(|h| match h.new_list_for(kind == 2 && crate::queues::async_compute()) {
+             Ok(mut list) => {
+                 list.mark_title();
+                 Some(list)
+@@ -1243,7 +1257,7 @@ extern "system" fn barrier(this: This, count: u32, barriers: *const Barrier) ->
+                 )
+             };
+             // SAFETY: an open list and live resources.
+-            unsafe { list.list.ResourceBarrier(host) };
++            unsafe { crate::barriers::legacy(&list.list, host) };
+         }
+     }
+     0
+@@ -1352,7 +1366,7 @@ fn copy_owned(list: &crate::host::HostList, dst: u64, src: u64, len: u64) -> boo
+                 return true;
+             };
+             list.list.CopyBufferRegion(&through, 0, &from.buffer, at, len);
+-            list.list.ResourceBarrier(&[crate::host::transition(
++            crate::barriers::legacy(&list.list, &[crate::host::transition(
+                 &through,
+                 D3D12_RESOURCE_STATE_COPY_DEST,
+                 D3D12_RESOURCE_STATE_COPY_SOURCE,
+@@ -1630,7 +1644,7 @@ fn owned_footprint_source(
+     // above); `through` is fresh, so in the common state until this copy.
+     unsafe {
+         list.list.CopyBufferRegion(&through, 0, &shadow.buffer, at, bytes);
+-        list.list.ResourceBarrier(&[crate::host::transition(
++        crate::barriers::legacy(&list.list, &[crate::host::transition(
+             &through,
+             D3D12_RESOURCE_STATE_COPY_DEST,
+             D3D12_RESOURCE_STATE_COPY_SOURCE,
+diff --git a/crates/larp-gpu/src/queues.rs b/crates/larp-gpu/src/queues.rs
+index 8d9f25d..5d38e5c 100755
+--- a/crates/larp-gpu/src/queues.rs
++++ b/crates/larp-gpu/src/queues.rs
+@@ -64,7 +64,9 @@
+ //! Settles and the title's fence waits order the queues on the CPU: what
+ //! they wait for has run.
+ 
+-use windows::Win32::Graphics::Direct3D12::{D3D12_COMMAND_LIST_TYPE, D3D12_COMMAND_LIST_TYPE_DIRECT};
++use windows::Win32::Graphics::Direct3D12::{
++    D3D12_COMMAND_LIST_TYPE, D3D12_COMMAND_LIST_TYPE_COMPUTE, D3D12_COMMAND_LIST_TYPE_DIRECT,
++};
+ 
+ /// The host queue of the title's graphics queue, of the layer's own sends,
+ /// presents and synchronous submissions.
+@@ -79,7 +81,45 @@ pub(crate) const COMPUTE: usize = 1;
+ /// that type, and no move to or from a state of the graphics stages
+ /// (targets, depth, pixel-shader reads) on them. The waits between the
+ /// queues are fence waits, which a compute queue takes as they are.
+-pub(crate) const COMPUTE_TYPE: D3D12_COMMAND_LIST_TYPE = D3D12_COMMAND_LIST_TYPE_DIRECT;
++/// Neo RR (from VODKA 0.5.5, `fb9c548` + `79a6612`): async compute. The title's compute queues
++/// run on a true D3D12 `D3D12_COMMAND_LIST_TYPE_COMPUTE` queue, with compute lists and allocators
++/// and every barrier made legal for them (`crate::barriers`), so compute work overlaps the
++/// graphics queue's on the card as on the console. On unless `LARP_ASYNC_COMPUTE` is 0/off, and
++/// off with `LARP_ONE_QUEUE=1` and while the C++ Ray Reconstruction module is on (`LARP_NEO_RR`
++/// not 0: it records into the title's lists with graphics states of its own).
++pub(crate) fn async_compute() -> bool {
++    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
++    *ON.get_or_init(|| {
++        let asked = !std::env::var("LARP_ASYNC_COMPUTE")
++            .is_ok_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "0" | "off" | "false" | "no"));
++        let rr_module = !std::env::var("LARP_NEO_RR").is_ok_and(|v| matches!(v.trim(), "0" | "off"));
++        let on = asked && !one() && !rr_module;
++        if on {
++            tracing::info!("host queues: async compute on, the title's compute queues on a D3D12 compute queue (LARP_ASYNC_COMPUTE=0 off)");
++        } else if asked && rr_module {
++            tracing::info!("host queues: async compute off while the C++ RR module is on (LARP_NEO_RR)");
++        }
++        on
++    })
++}
++
++/// The D3D12 command queue type for host queue [`COMPUTE`].
++pub(crate) fn compute_type() -> D3D12_COMMAND_LIST_TYPE {
++    if async_compute() {
++        D3D12_COMMAND_LIST_TYPE_COMPUTE
++    } else {
++        D3D12_COMMAND_LIST_TYPE_DIRECT
++    }
++}
++
++/// The `crate::allocators` kind for a list submitted to `compute_queue`.
++pub(crate) fn allocator_kind(compute_queue: bool) -> usize {
++    if compute_queue && async_compute() {
++        crate::allocators::COMPUTE
++    } else {
++        crate::allocators::DIRECT
++    }
++}
+ 
+ /// The title's queue kind (`D3D12_COMMAND_LIST_TYPE`: 2 compute) as the
+ /// host queue its submissions run on.
+diff --git a/crates/larp-gpu/src/rrbridge.rs b/crates/larp-gpu/src/rrbridge.rs
+index 91708ca..5bd4e87 100755
+--- a/crates/larp-gpu/src/rrbridge.rs
++++ b/crates/larp-gpu/src/rrbridge.rs
+@@ -135,11 +135,11 @@ pub fn copy_title(title: usize, dst: *mut c_void, dst_state: u32) -> bool {
+         crate::barriers::around(texture, crate::barriers::WHOLE, layout, crate::barriers::ACCESS_COPY_SOURCE);
+     // SAFETY: an open list; live textures, the title's kept by the list below.
+     unsafe {
+-        list.list.ResourceBarrier(&[crate::host::transition(dst, state, D3D12_RESOURCE_STATE_COPY_DEST)]);
++        crate::barriers::legacy(&list.list, &[crate::host::transition(dst, state, D3D12_RESOURCE_STATE_COPY_DEST)]);
+         crate::barriers::record_textures(&list.list, std::slice::from_ref(&to));
+         list.list.CopyResource(dst, texture);
+         crate::barriers::record_textures(&list.list, std::slice::from_ref(&back));
+-        list.list.ResourceBarrier(&[crate::host::transition(dst, D3D12_RESOURCE_STATE_COPY_DEST, state)]);
++        crate::barriers::legacy(&list.list, &[crate::host::transition(dst, D3D12_RESOURCE_STATE_COPY_DEST, state)]);
+     }
+     list.hold(Box::new(copy));
+     true
+diff --git a/crates/larp-gpu/src/rrview.rs b/crates/larp-gpu/src/rrview.rs
+index afea296..c7e4f0f 100755
+--- a/crates/larp-gpu/src/rrview.rs
++++ b/crates/larp-gpu/src/rrview.rs
+@@ -483,7 +483,7 @@ pub(crate) fn record(list: &HostList, state: &mut crate::draw::State, inputs: &I
+         host.device.CreateUnorderedAccessView(hit_texture, None::<&ID3D12Resource>, Some(&hit_write), cpu(4));
+         crate::shows::wrote(cpu(4), hit_texture, "as the DLSS view's view of the hit distance");
+         // Behind DLSS's and NIS's writes of the output.
+-        l.ResourceBarrier(&[D3D12_RESOURCE_BARRIER { Type: D3D12_RESOURCE_BARRIER_TYPE_UAV, ..Default::default() }]);
++        crate::barriers::legacy(&l, &[D3D12_RESOURCE_BARRIER { Type: D3D12_RESOURCE_BARRIER_TYPE_UAV, ..Default::default() }]);
+         l.SetDescriptorHeaps(&[Some(pass.views.clone())]);
+         l.SetComputeRootSignature(&pass.root);
+         l.SetPipelineState(&pass.pipeline);
+diff --git a/crates/larp-gpu/src/rt.rs b/crates/larp-gpu/src/rt.rs
+index c206465..548699f 100755
+--- a/crates/larp-gpu/src/rt.rs
++++ b/crates/larp-gpu/src/rt.rs
+@@ -2355,7 +2355,7 @@ pub(crate) fn copied(list: usize, dest: u64, source: u64, mode: u32) {
+         l.noted_barrier();
+         // SAFETY: an open list; both structures live while the list holds them.
+         unsafe {
+-            l4.ResourceBarrier(&[uav_barrier_for(&from_resource)]);
++            crate::barriers::legacy(&l4, &[uav_barrier_for(&from_resource)]);
+             l4.CopyRaytracingAccelerationStructure(gpu, from_gpu, how);
+         }
+         if let (Some(f), Some(r)) = (&from_range, &range) {
+@@ -2378,9 +2378,9 @@ pub(crate) fn copied(list: usize, dest: u64, source: u64, mode: u32) {
+         // SAFETY: an open list; targeted UAV barriers on the written AS (and positions pool if copied).
+         unsafe {
+             if from_range.is_some() && range.is_some() {
+-                l4.ResourceBarrier(&[uav_barrier_for(&resource), uav_barrier_for(&ready.copies._pool)]);
++                crate::barriers::legacy(&l4, &[uav_barrier_for(&resource), uav_barrier_for(&ready.copies._pool)]);
+             } else {
+-                l4.ResourceBarrier(&[uav_barrier_for(&resource)]);
++                crate::barriers::legacy(&l4, &[uav_barrier_for(&resource)]);
+             }
+         }
+         l.keep(&from_resource);
+@@ -3231,7 +3231,7 @@ fn record_jobs(ready: &Ready, l: &HostList, mut jobs: Vec<Job>, rehydrate: bool)
+             l.list.SetComputeRootUnorderedAccessView(6, array_gpu);
+             // The array may be written again in place: after any dispatch on this list that
+             // read it.
+-            l.list.ResourceBarrier(&[uav_barrier_for(&ready.copies._pool)]);
++            crate::barriers::legacy(&l.list, &[uav_barrier_for(&ready.copies._pool)]);
+             l.list.Dispatch(job.count.div_ceil(64), 1, 1);
+         }
+         l.keep(&ready.counts);
+@@ -3248,7 +3248,7 @@ fn record_jobs(ready: &Ready, l: &HostList, mut jobs: Vec<Job>, rehydrate: bool)
+             transition(w, D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE)
+         }));
+         // SAFETY: an open list, live buffers in unordered access.
+-        unsafe { l.list.ResourceBarrier(&barriers) };
++        unsafe { crate::barriers::legacy(&l.list, &barriers) };
+         for w in &written {
+             l.keep(w);
+         }
+@@ -3525,7 +3525,7 @@ fn record_jobs(ready: &Ready, l: &HostList, mut jobs: Vec<Job>, rehydrate: bool)
+         before.push(transition(&p.resource, D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_UNORDERED_ACCESS));
+     }
+     // SAFETY: an open list; the post-build buffer is new, in the common state.
+-    unsafe { l4.ResourceBarrier(&before) };
++    unsafe { crate::barriers::legacy(&l4, &before) };
+     l.used_pipeline("[layer: host ray-tracing builds]");
+     // The copies of the positions, from what the builds read.
+     if !writes.is_empty() {
+@@ -3549,7 +3549,7 @@ fn record_jobs(ready: &Ready, l: &HostList, mut jobs: Vec<Job>, rehydrate: bool)
+             });
+             l4.BuildRaytracingAccelerationStructure(desc, info.as_ref().map(std::slice::from_ref));
+         }
+-        l4.ResourceBarrier(&[uav_barrier()]);
++        crate::barriers::legacy(&l4, &[uav_barrier()]);
+     }
+     for (dest, resource, gpu, span, holds) in &tops {
+         shown_built(l, *dest, resource, *gpu, span, holds);
+@@ -3595,7 +3595,7 @@ fn give_sizes(
+     if let Some(post) = post {
+         // SAFETY: an open list; the buffer was written by this list's builds.
+         unsafe {
+-            l.list.ResourceBarrier(&[
++            crate::barriers::legacy(&l.list, &[
+                 transition(&post.resource, D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_COPY_SOURCE),
+                 uav_barrier(),
+             ]);
+@@ -3645,7 +3645,7 @@ fn give_sizes(
+         }
+     }
+     // SAFETY: an open list.
+-    unsafe { l.list.ResourceBarrier(&[uav_barrier()]) };
++    unsafe { crate::barriers::legacy(&l.list, &[uav_barrier()]) };
+ }
+ 
+ /// Thread groups a pass of ours dispatches at most in x; its threads step by the threads
+diff --git a/crates/larp-gpu/src/texture.rs b/crates/larp-gpu/src/texture.rs
+index acf9f95..e0d89cb 100755
+--- a/crates/larp-gpu/src/texture.rs
++++ b/crates/larp-gpu/src/texture.rs
+@@ -227,20 +227,17 @@ pub(crate) fn alias(list: &HostList, placed: This, source: This) -> bool {
+     // SAFETY: an open list and live resources; the buffer is as big as
+     // the footprints and rests in the common state between copies.
+     unsafe {
+-        list.list
+-            .ResourceBarrier(&[crate::host::transition(&through.buffer, common, written)]);
++        crate::barriers::legacy(&list.list, &[crate::host::transition(&through.buffer, common, written)]);
+         for (index, (of_written, _)) in through.parts.iter().enumerate() {
+             list.list
+                 .CopyTextureRegion(&rows(of_written), 0, 0, 0, &part(from, index), None);
+         }
+-        list.list
+-            .ResourceBarrier(&[crate::host::transition(&through.buffer, written, read)]);
++        crate::barriers::legacy(&list.list, &[crate::host::transition(&through.buffer, written, read)]);
+         for (index, (_, of_read)) in through.parts.iter().enumerate() {
+             list.list
+                 .CopyTextureRegion(&part(to, index), 0, 0, 0, &rows(of_read), None);
+         }
+-        list.list
+-            .ResourceBarrier(&[crate::host::transition(&through.buffer, read, common)]);
++        crate::barriers::legacy(&list.list, &[crate::host::transition(&through.buffer, read, common)]);
+     }
+     list.keep(&through.buffer);
+     true

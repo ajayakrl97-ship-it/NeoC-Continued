@@ -1,0 +1,63 @@
+Neo RR: Ray Reconstruction switched from the F10 menu, on by default
+
+Purpose: The settings' new option ray_reconstruction (F10 menu row "DLSS Ray Reconstruction", settings.ini, LARP_NEO_RR_ON which wins over the file) reaches the layer through rrbridge::ask_ray_reconstruction (larp_rs_rr_ask). The answer is read at each dispatch, so a change takes effect at the next frame: dlss.rs's feature check (f.rr == rr, rr/0316) makes the feature again for the other model. Before the settings answer, LARP_NEO_RR_ON decides (on unless 0/off/false).
+Roadmap: none (the Neo RR project, larp-neo-rr/rr-project/PROGRESS.md).
+Switch: F10 menu "DLSS Ray Reconstruction" (default on); settings.ini ray_reconstruction; LARP_NEO_RR_ON wins over both.
+Quality: unchanged with the option on; off is plain Super Resolution, as before rr/0316. A switch makes one feature (a short hitch) and starts DLSS's history over.
+Cache: none (no shader change).
+Measured: pending.
+Applies-to: release 06c7b857 after Neo's series.release and rr/0301-0318, in this order.
+
+diff --git a/crates/larp-gpu/src/rrbridge.rs b/crates/larp-gpu/src/rrbridge.rs
+index 0dd0b9f..7badc1c 100644
+--- a/crates/larp-gpu/src/rrbridge.rs
++++ b/crates/larp-gpu/src/rrbridge.rs
+@@ -285,17 +285,39 @@ pub(crate) fn guides_for_evaluation(rr: bool) -> Option<Guides> {
+     }
+ }
+ 
+-/// `LARP_NEO_RR_ON=1`: evaluate Ray Reconstruction (where NGX has it and the guides are there) in place of
+-/// Super Resolution. Off by default.
++/// The menu's answer (F10, `ray_reconstruction`; patches/rust/rr/0319): 0 none yet, 1 off, 2 on, 3 the
++/// option's default (on).
++static ASKED: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
++
++/// The settings' `ray_reconstruction` (the F10 menu, settings.ini, or `LARP_NEO_RR_ON`, which wins over the
++/// file): `has` false is the option's default, on. Takes effect at the next dispatch: the feature is made again
++/// for the other model, its history starts over.
++pub fn ask_ray_reconstruction(has: bool, on: bool) {
++    let v = if !has { 3 } else if on { 2 } else { 1 };
++    let was = ASKED.swap(v, Relaxed);
++    if was != v {
++        let now = v != 1;
++        let why = if has { "asked" } else { "the default" };
++        tracing::info!("Neo RR: Ray Reconstruction {} ({why}; the F10 menu's DLSS Ray Reconstruction)", if now { "on" } else { "off" });
++        println!("rr-switch      Ray Reconstruction {} ({why}, F10 menu)", if now { "on" } else { "off" });
++    }
++}
++
++/// Whether Ray Reconstruction is wanted (where NGX has it and the guides are there) in place of Super
++/// Resolution: the menu's answer; before any, `LARP_NEO_RR_ON` (1 on, 0 off), else on.
+ pub(crate) fn ray_reconstruction_asked() -> bool {
+-    static ON: OnceLock<bool> = OnceLock::new();
+-    *ON.get_or_init(|| {
+-        let on = std::env::var("LARP_NEO_RR_ON").is_ok_and(|v| matches!(v.trim(), "1" | "on" | "true"));
+-        if on {
+-            tracing::info!("Neo RR: Ray Reconstruction asked (LARP_NEO_RR_ON=1)");
++    match ASKED.load(Relaxed) {
++        1 => false,
++        2 | 3 => true,
++        _ => {
++            static ON: OnceLock<bool> = OnceLock::new();
++            *ON.get_or_init(|| {
++                let on = std::env::var("LARP_NEO_RR_ON").map_or(true, |v| !matches!(v.trim(), "0" | "off" | "false"));
++                tracing::info!("Neo RR: Ray Reconstruction {} before the settings' answer (LARP_NEO_RR_ON)", if on { "on" } else { "off" });
++                on
++            })
+         }
+-        on
+-    })
++    }
+ }
+ 
+ /// `LARP_NEO_RR_PRESET`: the Ray Reconstruction preset, a letter or its number (A=1 .. O=15); F (6) by

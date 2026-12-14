@@ -1,0 +1,2000 @@
+0 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000,a00+258,f00+327 gate=I:gate site and branch target do not share valid SEH entries in this image
+1 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2000 gate=N
+2 on=0 arch=3 most=3 note=MFG Unlocker: external DLL active. prov=0 pe=1800,a00+43e,f00+af,1300+4d6 gate=I:gate site and branch target do not share valid SEH entries in this image
+3 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2800,c00+a7 gate=N
+4 on=1 arch=3 most=2 note=- prov=0 pe=1000,900+38f gate=N
+5 on=1 arch=3 most=5 note=- prov=0 pe=2000,1000+4b4 gate=I:gate site and branch target do not share valid SEH entries in this image
+6 on=1 arch=1 most=4 note=- prov=0 pe=1000 gate=N
+7 on=0 arch=3 most=4 note=MFG Unlocker: external DLL active. prov=0 pe=2000,c00+3f2,700+4ba,500+51 gate=F:ab2:ab4:1024:eba:0:5
+8 on=0 arch=3 most=5 note=- prov=1 pe=none
+9 on=1 arch=3 most=3 note=Built-in MFG Unlocker active. prov=0 pe=1000,900+386 gate=N
+10 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+11 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000,1000+1aa gate=I:gate site and branch target do not share valid SEH entries in this image
+12 on=0 arch=3 most=4 note=- prov=1 pe=1000,500+277,f00+100 gate=F:55e:560:1008:956:0:3
+13 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+14 on=0 arch=3 most=5 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=1 pe=1800,a00+49f gate=N
+15 on=1 arch=3 most=5 note=Built-in MFG Unlocker active (Ada gate patched, up to 6x). prov=1 pe=1000 gate=N
+16 on=1 arch=1 most=2 note=MFG Unlocker: external DLL active. prov=0 pe=none
+17 on=1 arch=0 most=1 note=- prov=1 pe=2000,e00+40,600+9e,800+4b6 gate=A3
+18 on=1 arch=1 most=1 note=MFG Unlocker: Ada gate validation rejected patch (see log); held at safe cap prov=1 pe=3000 gate=N
+19 on=0 arch=1 most=1 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=1800,900+13b gate=N
+20 on=0 arch=3 most=3 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=none
+21 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1000,500+37b gate=A2
+22 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+23 on=0 arch=3 most=4 note=MFG Unlocker: external DLL active. prov=1 pe=2000,1200+47a gate=A2
+24 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2000 gate=N
+25 on=0 arch=0 most=4 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=0 pe=2800 gate=N
+26 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000,d00+51d,1100+4cb gate=N
+27 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000,500+1df,1200+491 gate=N
+28 on=1 arch=3 most=1 note=MFG Unlocker: external DLL active. prov=1 pe=2800,700+29f gate=N
+29 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+30 on=1 arch=3 most=5 note=- prov=1 pe=none
+31 on=0 arch=1 most=5 note=Built-in MFG Unlocker active. prov=1 pe=none
+32 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2800,b00+21d,1300+2eb gate=F:14de:14e0:16:14f6:0:5
+33 on=1 arch=3 most=1 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=1000 gate=N
+34 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1800,d00+8c gate=I:gate branch target does not start with cmp r8d, 1
+35 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000 gate=N
+36 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+37 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2800 gate=N
+38 on=0 arch=1 most=5 note=- prov=1 pe=1800,c00+279,a00+20f gate=A2
+39 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+40 on=0 arch=3 most=5 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=2800,600+355,c00+57 gate=A2
+41 on=1 arch=3 most=1 note=- prov=0 pe=none
+42 on=0 arch=1 most=5 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=3000,600+2d9 gate=N
+43 on=0 arch=0 most=2 note=Built-in MFG Unlocker active (Ada). prov=0 pe=2800,1000+3ba gate=N
+44 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+45 on=0 arch=1 most=1 note=- prov=1 pe=none
+46 on=1 arch=3 most=1 note=MFG Unlocker: external DLL active. prov=0 pe=2800,1100+168,f00+a1,1000+3e8 gate=F:f3d:f3f:16:f55:1:5
+47 on=1 arch=1 most=4 note=- prov=1 pe=none
+48 on=0 arch=3 most=5 note=- prov=0 pe=1000,a00+4e5,500+80 gate=A2
+49 on=1 arch=3 most=5 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=0 pe=none
+50 on=0 arch=3 most=3 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=1000,700+371,600+248,f00+100 gate=F:9fa:9fc:1024:e02:0:3
+51 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000,500+203,f00+321 gate=A2
+52 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2800,800+86 gate=N
+53 on=0 arch=0 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+54 on=1 arch=3 most=1 note=MFG Unlocker: external DLL active. prov=0 pe=1800,a00+213,900+3a2 gate=N
+55 on=1 arch=3 most=2 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=1800 gate=N
+56 on=0 arch=3 most=5 note=Built-in MFG Unlocker active (Ada gate patched, up to 6x). prov=0 pe=1000,800+173,500+7d gate=F:510:512:16:528:0:3
+57 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+58 on=1 arch=0 most=2 note=- prov=1 pe=none
+59 on=1 arch=3 most=1 note=- prov=1 pe=3000 gate=N
+60 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2800 gate=N
+61 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2800,900+101 gate=F:9a1:9a3:259:aac:0:5
+62 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000,400+51e gate=N
+63 on=0 arch=1 most=5 note=- prov=1 pe=3000 gate=N
+64 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2000,f00+273 gate=N
+65 on=0 arch=3 most=1 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=0 pe=3000,400+489 gate=N
+66 on=0 arch=3 most=2 note=- prov=1 pe=none
+67 on=1 arch=3 most=4 note=- prov=1 pe=1800,d00+1a1,600+af gate=N
+68 on=0 arch=3 most=2 note=- prov=0 pe=1000,900+491 gate=N
+69 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000,a00+3af,e00+323 gate=A3
+70 on=0 arch=3 most=2 note=- prov=0 pe=1800 gate=N
+71 on=0 arch=1 most=4 note=- prov=1 pe=2000,500+56 gate=F:53e:540:1024:946:0:3
+72 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2800,600+3df,1100+4bf,900+1be gate=N
+73 on=0 arch=0 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1000 gate=N
+74 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1800 gate=N
+75 on=0 arch=3 most=1 note=MFG Unlocker: external DLL active. prov=1 pe=1000,900+12f,e00+200 gate=I:gate site and branch target do not share valid SEH entries in this image
+76 on=1 arch=3 most=5 note=Built-in MFG Unlocker active (Ada gate patched, up to 6x). prov=0 pe=none
+77 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+78 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1800,600+23b,d00+479 gate=N
+79 on=0 arch=0 most=4 note=- prov=0 pe=1000,400+48c,800+1fb gate=N
+80 on=1 arch=1 most=5 note=Built-in MFG Unlocker active (Ada). prov=1 pe=2000,500+298,900+3eb gate=A3
+81 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000 gate=N
+82 on=0 arch=3 most=2 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=1 pe=none
+83 on=0 arch=0 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1000 gate=N
+84 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000 gate=N
+85 on=1 arch=3 most=5 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=none
+86 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2800 gate=N
+87 on=1 arch=1 most=3 note=- prov=0 pe=2800,e00+404 gate=N
+88 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000,700+c1,c00+4b gate=I:gate site and branch target do not share valid SEH entries in this image
+89 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2000,1000+110 gate=N
+90 on=1 arch=3 most=5 note=Built-in MFG Unlocker active. prov=1 pe=1800 gate=N
+91 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2000,400+376 gate=A2
+92 on=0 arch=3 most=1 note=- prov=1 pe=none
+93 on=1 arch=1 most=1 note=- prov=0 pe=1000,f00+100,c00+16c gate=F:f8a:f8c:16:fa2:0:5
+94 on=0 arch=3 most=5 note=- prov=1 pe=none
+95 on=0 arch=3 most=3 note=- prov=0 pe=1000 gate=N
+96 on=0 arch=0 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2000,c00+b6 gate=N
+97 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000,900+3f5 gate=I:gate branch target does not start with cmp r8d, 1
+98 on=0 arch=3 most=5 note=- prov=1 pe=2000,a00+453 gate=N
+99 on=0 arch=3 most=4 note=Built-in MFG Unlocker active. prov=0 pe=3000,d00+fb gate=I:gate site and branch target do not share valid SEH entries in this image
+100 on=0 arch=3 most=4 note=- prov=0 pe=2000,d00+314 gate=N
+101 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2800 gate=N
+102 on=0 arch=3 most=1 note=Built-in MFG Unlocker active (Ada). prov=0 pe=1800 gate=N
+103 on=1 arch=3 most=5 note=- prov=0 pe=none
+104 on=1 arch=3 most=1 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=1800,600+b9 gate=N
+105 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2000,1300+e6,f00+387 gate=N
+106 on=1 arch=3 most=3 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=0 pe=2800,c00+432,600+43a gate=I:gate site and branch target do not share valid SEH entries in this image
+107 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+108 on=1 arch=3 most=1 note=- prov=1 pe=2000,b00+441 gate=F:cf0:cf2:1024:10f8:0:3
+109 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2000 gate=N
+110 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2800,f00+4bf gate=F:11d6:11d8:16:11ee:0:5
+111 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+112 on=1 arch=1 most=5 note=- prov=1 pe=2000 gate=N
+113 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000 gate=N
+114 on=0 arch=3 most=2 note=- prov=0 pe=1800,900+22f gate=A2
+115 on=1 arch=1 most=5 note=Built-in MFG Unlocker active. prov=0 pe=none
+116 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+117 on=0 arch=3 most=1 note=MFG Unlocker: nvngx_dlssg.dll lacks multi-frame gate (update DLSS-G to 310.7+); held at 2x prov=0 pe=2000,800+512,600+2cf gate=A3
+118 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1000 gate=N
+119 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000 gate=N
+120 on=0 arch=3 most=2 note=Built-in MFG Unlocker active. prov=1 pe=2800,1200+3bd,a00+1f6 gate=A2
+121 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+122 on=0 arch=3 most=5 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=1 pe=1000,d00+300 gate=F:e64:e66:16:e7c:0:5
+123 on=0 arch=3 most=1 note=Built-in MFG Unlocker active. prov=1 pe=1800,500+39e,1300+166 gate=F:5ca:5cc:259:6d5:0:5
+124 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000 gate=N
+125 on=0 arch=1 most=5 note=- prov=0 pe=2000,f00+2c1,d00+373 gate=F:10fa:10fc:16:1112:0:5
+126 on=0 arch=0 most=1 note=MFG Unlocker: external DLL active. prov=1 pe=none
+127 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=22000,400+422 gate=A2
+128 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+129 on=0 arch=0 most=4 note=MFG Unlocker: external DLL active. prov=1 pe=1800,1300+ed,a00+369,d00+3aa gate=F:f21:f23:1008:1319:1:3
+130 on=1 arch=1 most=3 note=- prov=0 pe=1800,1200+325,1000+4c5 gate=N
+131 on=1 arch=1 most=4 note=- prov=1 pe=2000 gate=N
+132 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1800 gate=N
+133 on=1 arch=3 most=5 note=Built-in MFG Unlocker active (Ada gate patched, up to 6x). prov=1 pe=2800 gate=N
+134 on=0 arch=3 most=5 note=- prov=1 pe=1000,700+28d,c00+252,400+6e gate=A2
+135 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2800,a00+2e2 gate=N
+136 on=1 arch=0 most=2 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=1000 gate=N
+137 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+138 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1000 gate=N
+139 on=0 arch=3 most=5 note=- prov=1 pe=none
+140 on=0 arch=3 most=4 note=Built-in MFG Unlocker active (Ada gate patched, up to 5x). prov=1 pe=2000 gate=N
+141 on=1 arch=1 most=2 note=- prov=1 pe=3000 gate=N
+142 on=0 arch=3 most=5 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=none
+143 on=1 arch=1 most=2 note=MFG Unlocker: external DLL active. prov=1 pe=3000,a00+236 gate=N
+144 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+145 on=0 arch=3 most=5 note=- prov=0 pe=3000,600+311 gate=F:6a7:6a9:1024:aaf:0:5
+146 on=0 arch=3 most=1 note=- prov=0 pe=2000,400+ef,1100+524 gate=I:gate site and branch target do not share valid SEH entries in this image
+147 on=1 arch=1 most=3 note=- prov=0 pe=1000,e00+200 gate=N
+148 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+149 on=0 arch=3 most=1 note=Built-in MFG Unlocker active. prov=1 pe=none
+150 on=0 arch=3 most=4 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=0 pe=3000,800+129 gate=F:8de:8e0:259:9e9:0:3
+151 on=1 arch=3 most=5 note=Built-in MFG Unlocker active (Ada gate patched, up to 6x). prov=1 pe=1800 gate=N
+152 on=0 arch=3 most=4 note=MFG Unlocker: external DLL active. prov=1 pe=none
+153 on=0 arch=3 most=1 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=1800,c00+b5,800+d0 gate=F:c39:c3b:16:c51:0:3
+154 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000 gate=N
+155 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+156 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000,900+216 gate=N
+157 on=0 arch=3 most=1 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=0 pe=2000,1200+355 gate=F:124d:124f:1024:1655:0:3
+158 on=0 arch=3 most=5 note=Built-in MFG Unlocker active. prov=0 pe=none
+159 on=1 arch=3 most=3 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=3000,600+2d6 gate=N
+160 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2000,800+291,1200+38c gate=F:154b:154d:1024:1953:0:5
+161 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000 gate=N
+162 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1000,700+40f,e00+200 gate=N
+163 on=1 arch=3 most=5 note=Built-in MFG Unlocker active. prov=0 pe=3000,a00+11a gate=I:gate branch target does not start with cmp r8d, 1
+164 on=1 arch=3 most=1 note=- prov=1 pe=none
+165 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1800,b00+3a9 gate=N
+166 on=0 arch=1 most=5 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=2800,1000+5e gate=N
+167 on=1 arch=0 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1800 gate=N
+168 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1000 gate=N
+169 on=1 arch=1 most=5 note=Built-in MFG Unlocker active. prov=0 pe=1000,400+aa gate=N
+170 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+171 on=1 arch=3 most=5 note=Built-in MFG Unlocker active. prov=0 pe=2000,b00+20e gate=N
+172 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+173 on=0 arch=3 most=1 note=- prov=1 pe=1800,900+19a gate=N
+174 on=0 arch=3 most=5 note=Built-in MFG Unlocker active (Ada). prov=1 pe=2800 gate=N
+175 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+176 on=1 arch=3 most=5 note=Built-in MFG Unlocker active (Ada gate patched, up to 6x). prov=1 pe=3000,600+3cb gate=F:91b:91d:576:b63:1:5
+177 on=1 arch=3 most=1 note=- prov=0 pe=2800,900+2a0,900+4a5,1200+48b gate=F:137d:137f:1008:1775:0:3
+178 on=0 arch=3 most=3 note=MFG Unlocker: external DLL active. prov=0 pe=2800 gate=N
+179 on=1 arch=1 most=5 note=Built-in MFG Unlocker active. prov=0 pe=1000,500+24f,c00+33e gate=F:58d:58f:1024:995:0:3
+180 on=1 arch=3 most=1 note=MFG Unlocker: external DLL active. prov=1 pe=2800,1300+4cf,800+8c gate=N
+181 on=1 arch=3 most=1 note=Built-in MFG Unlocker active. prov=1 pe=2000 gate=N
+182 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000,1300+1e0 gate=N
+183 on=0 arch=1 most=5 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=1 pe=1800,f00+1d4,d00+238 gate=N
+184 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1800,1200+205,b00+1fb,e00+469 gate=A2
+185 on=0 arch=1 most=5 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=1000 gate=N
+186 on=1 arch=1 most=1 note=MFG Unlocker: external DLL active. prov=1 pe=none
+187 on=0 arch=3 most=5 note=Built-in MFG Unlocker active (Ada). prov=1 pe=2000 gate=N
+188 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1800,800+116 gate=N
+189 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2000,c00+ea,1200+279,a00+44b gate=A2
+190 on=0 arch=3 most=2 note=Built-in MFG Unlocker active. prov=0 pe=1000,b00+28f,b00+2b0 gate=N
+191 on=0 arch=1 most=3 note=Built-in MFG Unlocker active (Ada gate patched, up to 4x). prov=0 pe=1000 gate=N
+192 on=1 arch=1 most=5 note=Built-in MFG Unlocker active (Ada gate patched, up to 6x). prov=0 pe=3000,800+a5,1100+1b8 gate=A2
+193 on=0 arch=1 most=2 note=MFG Unlocker: external DLL active. prov=1 pe=2000,600+30e,900+3d5,1200+304 gate=N
+194 on=0 arch=3 most=2 note=- prov=0 pe=none
+195 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2000 gate=N
+196 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1000 gate=N
+197 on=1 arch=1 most=1 note=- prov=0 pe=1800 gate=N
+198 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000,1000+2bf,a00+83 gate=F:a76:a78:1024:e7e:0:3
+199 on=1 arch=3 most=2 note=- prov=1 pe=3000,c00+497 gate=N
+200 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2000 gate=N
+201 on=1 arch=0 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1000 gate=N
+202 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000 gate=N
+203 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2000 gate=N
+204 on=1 arch=3 most=5 note=- prov=0 pe=none
+205 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1000,700+146 gate=N
+206 on=1 arch=3 most=5 note=Built-in MFG Unlocker active. prov=1 pe=2800 gate=N
+207 on=1 arch=3 most=4 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=3000 gate=N
+208 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000 gate=N
+209 on=1 arch=1 most=5 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=1800,b00+481 gate=I:gate branch target does not start with cmp r8d, 1
+210 on=1 arch=0 most=1 note=Built-in MFG Unlocker active. prov=0 pe=3000 gate=N
+211 on=0 arch=3 most=4 note=MFG Unlocker: external DLL active. prov=0 pe=3000 gate=N
+212 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1000 gate=N
+213 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000 gate=N
+214 on=0 arch=3 most=1 note=- prov=0 pe=1800,600+1cc gate=F:6ad:6af:576:8f5:1:3
+215 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2800,1200+473 gate=F:1297:1299:16:12af:0:5
+216 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2800,1200+3d3,b00+48d gate=A2
+217 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2800,800+4a4 gate=N
+218 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+219 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2000,700+331,b00+38a gate=N
+220 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1800,d00+2f7 gate=N
+221 on=0 arch=3 most=4 note=- prov=1 pe=2000,900+8d gate=N
+222 on=0 arch=3 most=5 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=none
+223 on=1 arch=0 most=5 note=Built-in MFG Unlocker active (Ada). prov=1 pe=none
+224 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+225 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1800,900+3bb,700+344 gate=I:gate branch target does not start with cmp r8d, 1
+226 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1800,1000+21d,900+49b,800+164 gate=F:959:95b:1024:d61:0:5
+227 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1000 gate=N
+228 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2800,1300+3a8 gate=N
+229 on=1 arch=1 most=1 note=MFG Unlocker: external DLL active. prov=1 pe=1000 gate=N
+230 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2000 gate=N
+231 on=0 arch=0 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1800 gate=N
+232 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2000 gate=N
+233 on=1 arch=3 most=1 note=- prov=1 pe=1800 gate=N
+234 on=0 arch=1 most=4 note=Built-in MFG Unlocker active (Ada). prov=0 pe=none
+235 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+236 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1800 gate=N
+237 on=0 arch=3 most=1 note=- prov=0 pe=3000,1000+4a6,400+292 gate=A4
+238 on=0 arch=3 most=5 note=Built-in MFG Unlocker active (Ada). prov=0 pe=2000,900+321 gate=F:b84:b86:259:c8f:0:5
+239 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+240 on=1 arch=3 most=5 note=- prov=0 pe=2800,800+28a,1200+89 gate=A2
+241 on=0 arch=0 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2800,a00+1b6 gate=F:ab1:ab3:1024:eb9:0:3
+242 on=0 arch=3 most=1 note=MFG Unlocker: nvngx_dlssg.dll lacks multi-frame gate (update DLSS-G to 310.7+); held at 2x prov=0 pe=1800 gate=N
+243 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+244 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1800 gate=N
+245 on=0 arch=1 most=1 note=- prov=1 pe=none
+246 on=1 arch=1 most=1 note=- prov=1 pe=none
+247 on=0 arch=1 most=5 note=- prov=0 pe=1800 gate=N
+248 on=1 arch=3 most=4 note=Built-in MFG Unlocker active. prov=0 pe=2800 gate=N
+249 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000 gate=N
+250 on=1 arch=1 most=5 note=- prov=1 pe=2800,c00+4df,1000+4c2,f00+2fa gate=N
+251 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1800,1100+413,f00+33f gate=F:f32:f34:576:117a:0:5
+252 on=0 arch=1 most=4 note=- prov=1 pe=1000 gate=N
+253 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1000,800+319 gate=N
+254 on=0 arch=1 most=2 note=MFG Unlocker: external DLL active. prov=1 pe=none
+255 on=0 arch=1 most=2 note=MFG Unlocker: external DLL active. prov=0 pe=none
+256 on=1 arch=0 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1800 gate=N
+257 on=0 arch=1 most=4 note=Built-in MFG Unlocker active (Ada). prov=1 pe=2800,a00+158 gate=F:a26:a28:16:a3e:1:5
+258 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+259 on=0 arch=0 most=1 note=Built-in MFG Unlocker active. prov=1 pe=1800 gate=N
+260 on=0 arch=3 most=5 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=0 pe=2800,1200+8a gate=N
+261 on=1 arch=2 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000 gate=N
+262 on=1 arch=3 most=3 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=none
+263 on=1 arch=3 most=4 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=1800 gate=N
+264 on=0 arch=3 most=2 note=- prov=0 pe=none
+265 on=1 arch=0 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+266 on=0 arch=3 most=3 note=MFG Unlocker: external DLL active. prov=0 pe=1000,b00+119 gate=F:bee:bf0:576:e36:0:5
+267 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2000,a00+253,800+3a3 gate=F:906:908:259:a11:0:5
+268 on=1 arch=3 most=3 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=1 pe=1000 gate=N
+269 on=0 arch=1 most=4 note=- prov=1 pe=1000 gate=N
+270 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1000 gate=N
+271 on=0 arch=0 most=5 note=- prov=0 pe=1800 gate=N
+272 on=1 arch=3 most=1 note=Built-in MFG Unlocker active. prov=1 pe=2000,e00+45e gate=N
+273 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1800,500+15d gate=N
+274 on=1 arch=3 most=1 note=Built-in MFG Unlocker active. prov=0 pe=2000,b00+114,600+3d0 gate=F:75c:75e:1008:b54:0:5
+275 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2800 gate=N
+276 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+277 on=1 arch=3 most=1 note=- prov=0 pe=none
+278 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1800,400+457 gate=N
+279 on=0 arch=1 most=5 note=- prov=1 pe=1000 gate=N
+280 on=1 arch=3 most=1 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=1 pe=1000,e00+200 gate=I:gate site and branch target do not share valid SEH entries in this image
+281 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2000,b00+222,1000+265 gate=I:gate branch target does not start with cmp r8d, 1
+282 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+283 on=0 arch=1 most=2 note=Built-in MFG Unlocker active. prov=0 pe=none
+284 on=1 arch=3 most=2 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=1 pe=1800 gate=N
+285 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+286 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+287 on=1 arch=3 most=3 note=- prov=0 pe=3000 gate=N
+288 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1000,900+2f4 gate=N
+289 on=1 arch=3 most=5 note=Built-in MFG Unlocker active (Ada gate patched, up to 6x). prov=0 pe=1000 gate=N
+290 on=0 arch=1 most=2 note=MFG Unlocker: external DLL active. prov=0 pe=1000 gate=N
+291 on=1 arch=1 most=3 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=2800 gate=N
+292 on=1 arch=0 most=1 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=2000,e00+2e1 gate=I:gate site and branch target do not share valid SEH entries in this image
+293 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1000 gate=N
+294 on=1 arch=3 most=5 note=- prov=0 pe=3000,400+2ff,a00+4b7,c00+1e6 gate=F:56a:56c:259:675:0:5
+295 on=0 arch=3 most=2 note=Built-in MFG Unlocker active. prov=0 pe=3000 gate=N
+296 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1800,b00+446 gate=F:c63:c65:16:c7b:0:5
+297 on=0 arch=0 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1000 gate=N
+298 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+299 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000 gate=N
+300 on=0 arch=3 most=5 note=Built-in MFG Unlocker active (Ada gate patched, up to 6x). prov=0 pe=1000,a00+91 gate=F:a08:a0a:16:a20:0:5
+301 on=1 arch=1 most=1 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=none
+302 on=0 arch=1 most=5 note=- prov=0 pe=2000 gate=N
+303 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+304 on=0 arch=3 most=5 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=0 pe=none
+305 on=0 arch=1 most=4 note=Built-in MFG Unlocker active. prov=1 pe=none
+306 on=0 arch=3 most=5 note=- prov=1 pe=2800,1100+154 gate=F:11dc:11de:16:11f4:0:5
+307 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1000 gate=N
+308 on=1 arch=1 most=2 note=MFG Unlocker: external DLL active. prov=1 pe=2000 gate=N
+309 on=0 arch=3 most=5 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=3000 gate=N
+310 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2800,f00+16f gate=N
+311 on=1 arch=1 most=5 note=- prov=0 pe=none
+312 on=1 arch=1 most=3 note=MFG Unlocker: external DLL active. prov=0 pe=3000,800+a4 gate=N
+313 on=0 arch=1 most=2 note=MFG Unlocker: external DLL active. prov=0 pe=3000,1200+294,c00+2b7 gate=N
+314 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2800,600+365 gate=F:64e:650:16:666:1:3
+315 on=0 arch=3 most=5 note=Built-in MFG Unlocker active. prov=0 pe=none
+316 on=1 arch=3 most=5 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=none
+317 on=1 arch=3 most=5 note=Built-in MFG Unlocker active (Ada gate patched, up to 6x). prov=0 pe=1000,700+da gate=N
+318 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2000,c00+1ca,1300+52d gate=N
+319 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000 gate=N
+320 on=1 arch=3 most=5 note=- prov=1 pe=3000,1100+1e5,800+199 gate=F:86e:870:1024:c76:0:5
+321 on=0 arch=3 most=5 note=Built-in MFG Unlocker active (Ada). prov=1 pe=2800 gate=N
+322 on=1 arch=3 most=4 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=0 pe=2000,800+230 gate=F:9da:9dc:16:9f2:0:3
+323 on=0 arch=1 most=5 note=- prov=0 pe=none
+324 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2800 gate=N
+325 on=1 arch=3 most=4 note=Built-in MFG Unlocker active (Ada gate patched, up to 5x). prov=1 pe=1800,1100+91,c00+1e1 gate=I:gate site and branch target do not share valid SEH entries in this image
+326 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1800 gate=N
+327 on=0 arch=1 most=4 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=0 pe=1800,d00+243 gate=F:e7f:e81:16:e97:0:3
+328 on=0 arch=3 most=4 note=- prov=1 pe=2800 gate=N
+329 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1000 gate=N
+330 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2800,1000+268 gate=F:11d9:11db:259:12e4:0:3
+331 on=0 arch=1 most=5 note=- prov=1 pe=none
+332 on=1 arch=1 most=2 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=2000 gate=N
+333 on=0 arch=3 most=5 note=Built-in MFG Unlocker active. prov=1 pe=1800,1200+16a,b00+498 gate=F:12d3:12d5:1024:16db:0:3
+334 on=0 arch=3 most=2 note=- prov=1 pe=2000 gate=N
+335 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+336 on=0 arch=3 most=3 note=MFG Unlocker: external DLL active. prov=0 pe=none
+337 on=1 arch=1 most=1 note=MFG Unlocker: external DLL active. prov=0 pe=3000,c00+19a,700+2d4 gate=N
+338 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+339 on=1 arch=3 most=5 note=- prov=0 pe=2800 gate=N
+340 on=0 arch=1 most=5 note=Built-in MFG Unlocker active. prov=0 pe=3000,1200+11e gate=N
+341 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1000,f00+100,900+21e gate=N
+342 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1000,500+3cb,500+352 gate=N
+343 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2800,500+357 gate=F:62e:630:576:876:0:5
+344 on=1 arch=3 most=1 note=- prov=1 pe=3000,d00+ef,c00+389 gate=I:gate branch target does not start with cmp r8d, 1
+345 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1000 gate=N
+346 on=1 arch=3 most=1 note=Built-in MFG Unlocker active. prov=0 pe=1800,1200+49b gate=F:13d3:13d5:16:13eb:1:5
+347 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2000,b00+1c8 gate=I:gate branch target does not start with cmp r8d, 1
+348 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000,f00+3b3,400+2c1,d00+e9 gate=A2
+349 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2000,c00+1ca gate=I:gate branch target does not start with cmp r8d, 1
+350 on=1 arch=3 most=1 note=- prov=1 pe=none
+351 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+352 on=1 arch=3 most=1 note=- prov=1 pe=1800,700+480 gate=N
+353 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000,900+147 gate=N
+354 on=0 arch=3 most=1 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=2800,900+33a,c00+2c9,c00+3b2 gate=N
+355 on=1 arch=3 most=4 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=0 pe=1000,d00+300 gate=N
+356 on=0 arch=3 most=5 note=Built-in MFG Unlocker active. prov=1 pe=1800,600+276,1200+44d,1300+137 gate=A3
+357 on=0 arch=3 most=1 note=MFG Unlocker: nvngx_dlssg.dll lacks multi-frame gate (update DLSS-G to 310.7+); held at 2x prov=0 pe=2800,d00+36a gate=N
+358 on=0 arch=3 most=1 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=0 pe=none
+359 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1800,700+2f3 gate=F:81b:81d:1008:c13:0:3
+360 on=1 arch=1 most=2 note=- prov=0 pe=2800 gate=N
+361 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1800 gate=N
+362 on=1 arch=3 most=3 note=MFG Unlocker: external DLL active. prov=0 pe=none
+363 on=0 arch=0 most=3 note=- prov=1 pe=2000,c00+16f,a00+26e,500+2b3 gate=F:70b:70d:1008:b03:0:5
+364 on=0 arch=3 most=1 note=- prov=0 pe=1800 gate=N
+365 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000,f00+42d,800+3e8 gate=A2
+366 on=0 arch=3 most=1 note=MFG Unlocker: external DLL active. prov=0 pe=1800 gate=N
+367 on=1 arch=1 most=5 note=- prov=0 pe=none
+368 on=0 arch=3 most=5 note=Built-in MFG Unlocker active (Ada). prov=0 pe=1800 gate=N
+369 on=0 arch=3 most=3 note=- prov=1 pe=1000,800+1d5 gate=F:9a4:9a6:16:9bc:0:3
+370 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1000 gate=N
+371 on=1 arch=3 most=5 note=- prov=1 pe=2000,d00+420 gate=I:gate site and branch target do not share valid SEH entries in this image
+372 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2800,f00+1df gate=I:gate site and branch target do not share valid SEH entries in this image
+373 on=0 arch=1 most=4 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=1800,800+4b3 gate=F:83f:841:259:94a:0:5
+374 on=1 arch=1 most=4 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=1 pe=2000,b00+41d gate=N
+375 on=1 arch=1 most=1 note=MFG Unlocker: Ada gate validation rejected patch (see log); held at safe cap prov=1 pe=none
+376 on=0 arch=3 most=1 note=- prov=0 pe=2800,c00+2cb,800+25b gate=F:8b0:8b2:1008:ca8:0:3
+377 on=0 arch=2 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000,c00+3a6 gate=N
+378 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2000,1100+1f4,1200+2f6 gate=F:1393:1395:1008:178b:0:3
+379 on=1 arch=2 most=3 note=Built-in MFG Unlocker active. prov=1 pe=2000,1000+35b gate=F:1288:128a:1008:1680:1:3
+380 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2000,f00+121 gate=N
+381 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000,f00+2ae gate=N
+382 on=0 arch=3 most=1 note=Built-in MFG Unlocker active (Ada). prov=0 pe=3000,500+280,a00+3d0,1000+3a8 gate=F:6fe:700:576:946:0:5
+383 on=0 arch=1 most=1 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=2800,d00+441 gate=I:gate site and branch target do not share valid SEH entries in this image
+384 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1800,1000+42f,a00+3ed,b00+2ea gate=A3
+385 on=0 arch=1 most=5 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=1 pe=1000,900+3f6 gate=F:aad:aaf:576:cf5:1:5
+386 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1800,f00+2b3,c00+432,400+246 gate=F:ca2:ca4:259:dad:0:5
+387 on=0 arch=3 most=1 note=- prov=1 pe=1800,700+509 gate=F:941:943:1024:d49:0:5
+388 on=1 arch=3 most=1 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=2000 gate=N
+389 on=1 arch=3 most=2 note=- prov=1 pe=1800,800+467,700+18b gate=A3
+390 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000 gate=N
+391 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1800 gate=N
+392 on=0 arch=1 most=3 note=- prov=1 pe=3000 gate=N
+393 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+394 on=0 arch=1 most=5 note=Built-in MFG Unlocker active. prov=0 pe=1000 gate=N
+395 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1800,a00+5f,c00+108 gate=A2
+396 on=1 arch=0 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2000,1000+15c,400+1c7 gate=F:52d:52f:576:775:1:5
+397 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000,e00+20d gate=N
+398 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000,d00+354,1200+4a gate=N
+399 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2000 gate=N
+400 on=1 arch=1 most=5 note=- prov=0 pe=1800,400+1c3,500+441 gate=N
+401 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2000,600+373 gate=I:gate branch target does not start with cmp r8d, 1
+402 on=1 arch=3 most=4 note=- prov=1 pe=1000 gate=N
+403 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000,e00+cb,b00+1d9,600+23e gate=F:78c:78e:16:7a4:1:5
+404 on=0 arch=3 most=5 note=- prov=0 pe=none
+405 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+406 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1000,c00+122 gate=N
+407 on=1 arch=1 most=4 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=0 pe=1000,500+1f1 gate=N
+408 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1000 gate=N
+409 on=0 arch=3 most=3 note=MFG Unlocker: external DLL active. prov=1 pe=2000,600+37a gate=A2
+410 on=1 arch=3 most=3 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=3000 gate=N
+411 on=0 arch=3 most=5 note=Built-in MFG Unlocker active. prov=0 pe=none
+412 on=0 arch=3 most=2 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=none
+413 on=0 arch=3 most=5 note=- prov=1 pe=none
+414 on=1 arch=3 most=3 note=MFG Unlocker: external DLL active. prov=0 pe=2800 gate=N
+415 on=1 arch=3 most=4 note=- prov=1 pe=2800,400+d2,900+486 gate=F:428:42a:1008:820:0:5
+416 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1800,1200+353 gate=N
+417 on=0 arch=3 most=1 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=1 pe=1000,a00+487 gate=N
+418 on=1 arch=3 most=5 note=- prov=0 pe=1800 gate=N
+419 on=0 arch=1 most=4 note=Built-in MFG Unlocker active. prov=1 pe=1000 gate=N
+420 on=0 arch=3 most=1 note=- prov=0 pe=3000 gate=N
+421 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1800,d00+4ab,c00+2de gate=N
+422 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2800,c00+2f4,900+231 gate=N
+423 on=0 arch=1 most=2 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=none
+424 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+425 on=0 arch=3 most=1 note=- prov=0 pe=2800,1200+4dd,1200+139,1000+439 gate=N
+426 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2800,900+39c gate=N
+427 on=1 arch=0 most=1 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=0 pe=2800 gate=N
+428 on=1 arch=3 most=1 note=MFG Unlocker: external DLL active. prov=1 pe=none
+429 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1000 gate=N
+430 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1000,600+3d8,a00+336 gate=N
+431 on=0 arch=3 most=1 note=- prov=0 pe=1000,c00+3f5 gate=N
+432 on=1 arch=3 most=4 note=MFG Unlocker: external DLL active. prov=0 pe=none
+433 on=1 arch=3 most=1 note=MFG Unlocker: external DLL active. prov=0 pe=1000 gate=N
+434 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1000 gate=N
+435 on=0 arch=3 most=4 note=- prov=1 pe=1000,500+2ac,f00+100 gate=N
+436 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1000,c00+1f0 gate=I:gate branch target is outside module bounds
+437 on=0 arch=3 most=4 note=Built-in MFG Unlocker active (Ada gate patched, up to 5x). prov=1 pe=none
+438 on=1 arch=3 most=5 note=- prov=0 pe=none
+439 on=0 arch=3 most=5 note=- prov=1 pe=1000,500+9d,500+46e gate=N
+440 on=0 arch=1 most=5 note=- prov=0 pe=1800 gate=N
+441 on=1 arch=1 most=1 note=MFG Unlocker: external DLL active. prov=1 pe=3000,400+3af gate=A2
+442 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2000,1100+b9,a00+3a4,1100+ed gate=A3
+443 on=0 arch=1 most=5 note=- prov=1 pe=3000,1200+74,500+4fa gate=N
+444 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2000 gate=N
+445 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2800,500+187 gate=F:5e9:5eb:1008:9e1:1:5
+446 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2000,800+43b,1300+297 gate=I:gate branch target does not start with cmp r8d, 1
+447 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000,d00+a4 gate=N
+448 on=0 arch=3 most=1 note=MFG Unlocker: external DLL active. prov=1 pe=2800,e00+471 gate=N
+449 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2800,1300+534,400+370,1300+329 gate=F:4ce:4d0:576:716:0:3
+450 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000,a00+53b,d00+1a2,400+144 gate=A2
+451 on=1 arch=0 most=2 note=MFG Unlocker: external DLL active. prov=0 pe=2800 gate=N
+452 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+453 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+454 on=0 arch=3 most=5 note=- prov=1 pe=2800,500+2ac,700+2c9 gate=N
+455 on=0 arch=1 most=1 note=MFG Unlocker: nvngx_dlssg.dll lacks multi-frame gate (update DLSS-G to 310.7+); held at 2x prov=0 pe=1000,400+146,600+2ee,900+405 gate=A2
+456 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1800,b00+3ad gate=F:d7c:d7e:1024:1184:0:3
+457 on=1 arch=3 most=2 note=- prov=0 pe=none
+458 on=1 arch=1 most=4 note=MFG Unlocker: external DLL active. prov=1 pe=2800 gate=N
+459 on=0 arch=3 most=1 note=Built-in MFG Unlocker active. prov=0 pe=2800,1000+271,a00+18d gate=N
+460 on=1 arch=3 most=3 note=- prov=0 pe=2800,e00+22d gate=N
+461 on=0 arch=3 most=2 note=- prov=0 pe=2000,1000+1b6,b00+494,c00+285 gate=A4
+462 on=0 arch=1 most=1 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=0 pe=3000 gate=N
+463 on=0 arch=3 most=1 note=- prov=1 pe=3000 gate=N
+464 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2800 gate=N
+465 on=1 arch=1 most=1 note=- prov=0 pe=2800,a00+160 gate=N
+466 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+467 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2000,e00+505 gate=N
+468 on=1 arch=3 most=2 note=Built-in MFG Unlocker active. prov=1 pe=2800,1300+2af gate=N
+469 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000,1000+3a1,1200+3a3,900+4c9 gate=A2
+470 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000,1300+34d gate=N
+471 on=1 arch=3 most=2 note=Built-in MFG Unlocker active. prov=1 pe=3000,c00+23e gate=I:gate site and branch target do not share valid SEH entries in this image
+472 on=1 arch=3 most=5 note=- prov=1 pe=3000,d00+494,c00+253 gate=A2
+473 on=0 arch=3 most=1 note=- prov=1 pe=none
+474 on=1 arch=3 most=2 note=- prov=0 pe=1000,e00+200,d00+300 gate=N
+475 on=1 arch=0 most=1 note=- prov=0 pe=1000 gate=N
+476 on=1 arch=3 most=5 note=- prov=1 pe=none
+477 on=1 arch=3 most=1 note=- prov=1 pe=1800,f00+2fe,c00+409 gate=N
+478 on=0 arch=3 most=1 note=MFG Unlocker: Ada gate validation rejected patch (see log); held at safe cap prov=1 pe=2800,1000+18c,e00+225,e00+260 gate=A2
+479 on=0 arch=3 most=5 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=1800,e00+45a gate=I:gate site and branch target do not share valid SEH entries in this image
+480 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+481 on=1 arch=3 most=1 note=MFG Unlocker: Ada gate validation rejected patch (see log); held at safe cap prov=0 pe=1000,600+3dd,900+16f gate=A2
+482 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2000,500+122,d00+4d6 gate=F:5ac:5ae:576:7f4:1:3
+483 on=1 arch=3 most=5 note=- prov=0 pe=1000,500+213 gate=I:gate branch target does not start with cmp r8d, 1
+484 on=0 arch=1 most=5 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=none
+485 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+486 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+487 on=1 arch=3 most=1 note=MFG Unlocker: Ada gate validation rejected patch (see log); held at safe cap prov=1 pe=none
+488 on=1 arch=3 most=4 note=- prov=1 pe=3000,1200+462 gate=N
+489 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2800,1300+127,b00+1dc gate=N
+490 on=1 arch=0 most=3 note=- prov=0 pe=none
+491 on=0 arch=3 most=1 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=2000,1100+39f,e00+4d3,1200+3e4 gate=I:gate branch target does not start with cmp r8d, 1
+492 on=0 arch=2 most=4 note=Built-in MFG Unlocker active. prov=1 pe=1000 gate=N
+493 on=1 arch=1 most=5 note=Built-in MFG Unlocker active. prov=1 pe=none
+494 on=1 arch=3 most=5 note=Built-in MFG Unlocker active. prov=1 pe=none
+495 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1000 gate=N
+496 on=1 arch=3 most=5 note=Built-in MFG Unlocker active (Ada gate patched, up to 6x). prov=1 pe=2800 gate=N
+497 on=1 arch=3 most=2 note=- prov=0 pe=1800 gate=N
+498 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000,900+273,d00+53d gate=N
+499 on=1 arch=3 most=2 note=MFG Unlocker: external DLL active. prov=1 pe=3000,1300+20a,700+167 gate=N
+500 on=0 arch=0 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000 gate=N
+501 on=1 arch=3 most=3 note=- prov=0 pe=3000,c00+274,f00+316 gate=A2
+502 on=1 arch=1 most=1 note=- prov=1 pe=2000,400+359 gate=N
+503 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1000,f00+100 gate=N
+504 on=1 arch=1 most=1 note=- prov=1 pe=1800,1200+4af gate=N
+505 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1000,c00+1f6 gate=N
+506 on=1 arch=3 most=2 note=MFG Unlocker: external DLL active. prov=0 pe=3000,600+234,900+1c9 gate=A2
+507 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000,1000+481 gate=N
+508 on=1 arch=0 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2800 gate=N
+509 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1800,b00+135,c00+328 gate=F:ed7:ed9:16:eef:0:5
+510 on=1 arch=1 most=3 note=- prov=0 pe=3000 gate=N
+511 on=1 arch=3 most=5 note=- prov=1 pe=none
+512 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1000 gate=N
+513 on=1 arch=1 most=4 note=Built-in MFG Unlocker active. prov=0 pe=3000,f00+197 gate=N
+514 on=1 arch=1 most=2 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=none
+515 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1800,800+2c1 gate=N
+516 on=0 arch=1 most=5 note=Built-in MFG Unlocker active. prov=1 pe=3000,d00+4e4 gate=N
+517 on=1 arch=1 most=1 note=MFG Unlocker: Ada gate validation rejected patch (see log); held at safe cap prov=0 pe=none
+518 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+519 on=0 arch=0 most=3 note=- prov=1 pe=2800 gate=N
+520 on=0 arch=1 most=5 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=none
+521 on=1 arch=3 most=4 note=- prov=0 pe=2800,1100+397,400+49e,1200+4f3 gate=I:gate branch target does not start with cmp r8d, 1
+522 on=1 arch=1 most=1 note=MFG Unlocker: Ada gate validation rejected patch (see log); held at safe cap prov=0 pe=2000,a00+34a gate=A2
+523 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2800,700+448,a00+4c2,1000+3ce gate=F:bda:bdc:1008:fd2:0:5
+524 on=1 arch=3 most=4 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=3000,c00+59,1000+369,500+42 gate=N
+525 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2800,1200+cc,e00+186 gate=N
+526 on=1 arch=2 most=5 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=1 pe=none
+527 on=1 arch=3 most=5 note=Built-in MFG Unlocker active. prov=1 pe=1800 gate=N
+528 on=0 arch=1 most=4 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=none
+529 on=1 arch=0 most=1 note=- prov=0 pe=1000 gate=N
+530 on=0 arch=3 most=1 note=MFG Unlocker: nvngx_dlssg.dll lacks multi-frame gate (update DLSS-G to 310.7+); held at 2x prov=0 pe=3000 gate=N
+531 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2800,c00+502,e00+501 gate=A2
+532 on=1 arch=1 most=3 note=- prov=1 pe=1800 gate=N
+533 on=0 arch=1 most=3 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=2000 gate=N
+534 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1000 gate=N
+535 on=0 arch=3 most=5 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=0 pe=2000,400+239,d00+3f4 gate=N
+536 on=1 arch=1 most=1 note=MFG Unlocker: external DLL active. prov=0 pe=1000 gate=N
+537 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+538 on=1 arch=1 most=2 note=- prov=1 pe=none
+539 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1000 gate=N
+540 on=0 arch=1 most=1 note=MFG Unlocker: external DLL active. prov=0 pe=3000,800+24c gate=N
+541 on=1 arch=0 most=5 note=- prov=1 pe=1000,f00+76,600+434,a00+13b gate=F:a79:a7b:1024:e81:0:3
+542 on=1 arch=3 most=4 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=1800,b00+287 gate=N
+543 on=1 arch=3 most=5 note=- prov=0 pe=2800 gate=N
+544 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+545 on=1 arch=1 most=5 note=- prov=0 pe=3000,c00+33f,900+9f,900+16f gate=F:ed1:ed3:259:fdc:1:5
+546 on=1 arch=3 most=5 note=- prov=1 pe=2800,700+43a,1000+3c5 gate=I:gate site and branch target do not share valid SEH entries in this image
+547 on=1 arch=0 most=1 note=- prov=1 pe=2800,1000+324,b00+23b,900+301 gate=F:cf7:cf9:259:e02:0:3
+548 on=1 arch=3 most=3 note=- prov=1 pe=2000 gate=N
+549 on=1 arch=0 most=2 note=- prov=1 pe=1800,1300+500 gate=N
+550 on=0 arch=1 most=4 note=Built-in MFG Unlocker active (Ada gate patched, up to 5x). prov=1 pe=1800,1100+240,e00+20f gate=N
+551 on=0 arch=3 most=1 note=MFG Unlocker: external DLL active. prov=0 pe=1800 gate=N
+552 on=1 arch=3 most=2 note=- prov=1 pe=1000 gate=N
+553 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1800,1300+500,800+28a,800+15a gate=A4
+554 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1800 gate=N
+555 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000 gate=N
+556 on=0 arch=1 most=1 note=- prov=1 pe=none
+557 on=1 arch=1 most=5 note=Built-in MFG Unlocker active (Ada). prov=0 pe=2000 gate=N
+558 on=0 arch=3 most=5 note=- prov=1 pe=3000,e00+d5,e00+30d gate=N
+559 on=1 arch=3 most=5 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=2800,1100+33a gate=F:1272:1274:1008:166a:0:5
+560 on=1 arch=3 most=1 note=- prov=0 pe=1800,900+339 gate=F:996:998:1024:d9e:1:5
+561 on=1 arch=1 most=1 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=0 pe=1800,c00+194 gate=F:d62:d64:1008:115a:1:5
+562 on=1 arch=1 most=4 note=- prov=0 pe=2800,1300+533 gate=N
+563 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+564 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+565 on=0 arch=3 most=5 note=Built-in MFG Unlocker active. prov=0 pe=none
+566 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1800 gate=N
+567 on=1 arch=3 most=5 note=- prov=0 pe=none
+568 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1000,900+50f gate=F:a9d:a9f:259:ba8:0:5
+569 on=1 arch=3 most=3 note=Built-in MFG Unlocker active. prov=0 pe=1800,900+90,700+2b6 gate=N
+570 on=0 arch=3 most=3 note=- prov=1 pe=1800,1000+ed gate=N
+571 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2800,a00+332,d00+43 gate=N
+572 on=1 arch=3 most=4 note=MFG Unlocker: external DLL active. prov=1 pe=1000 gate=N
+573 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+574 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+575 on=1 arch=3 most=1 note=MFG Unlocker: nvngx_dlssg.dll lacks multi-frame gate (update DLSS-G to 310.7+); held at 2x prov=1 pe=2000,f00+4cd gate=F:139b:139d:1008:1793:1:3
+576 on=0 arch=3 most=5 note=- prov=0 pe=1000 gate=N
+577 on=1 arch=3 most=1 note=MFG Unlocker: external DLL active. prov=0 pe=1000 gate=N
+578 on=0 arch=3 most=5 note=Built-in MFG Unlocker active. prov=0 pe=none
+579 on=1 arch=3 most=3 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=1 pe=1800 gate=N
+580 on=1 arch=3 most=1 note=MFG Unlocker: nvngx_dlssg.dll lacks multi-frame gate (update DLSS-G to 310.7+); held at 2x prov=1 pe=none
+581 on=1 arch=3 most=5 note=- prov=1 pe=1000,c00+27b,d00+1fd gate=N
+582 on=0 arch=3 most=2 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=1 pe=none
+583 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000,800+469,1100+52b gate=F:96d:96f:1024:d75:0:5
+584 on=1 arch=3 most=5 note=- prov=1 pe=none
+585 on=1 arch=3 most=5 note=- prov=1 pe=3000,f00+4d9,800+48a,c00+3f3 gate=F:1286:1288:16:129e:0:5
+586 on=1 arch=3 most=1 note=- prov=0 pe=2800 gate=N
+587 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1000 gate=N
+588 on=0 arch=1 most=1 note=- prov=1 pe=none
+589 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1000,a00+48 gate=N
+590 on=0 arch=3 most=1 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=0 pe=none
+591 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+592 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2000 gate=N
+593 on=0 arch=3 most=5 note=- prov=0 pe=1800 gate=N
+594 on=0 arch=1 most=5 note=- prov=1 pe=none
+595 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000 gate=N
+596 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000 gate=N
+597 on=0 arch=3 most=1 note=MFG Unlocker: external DLL active. prov=1 pe=3000 gate=N
+598 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2000 gate=N
+599 on=1 arch=1 most=5 note=- prov=1 pe=3000,d00+135 gate=N
+600 on=0 arch=3 most=3 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=2800,1200+167,1200+11c gate=N
+601 on=1 arch=3 most=5 note=- prov=0 pe=none
+602 on=1 arch=0 most=4 note=- prov=0 pe=none
+603 on=1 arch=3 most=2 note=Built-in MFG Unlocker active (Ada gate patched, up to 3x). prov=1 pe=2800,f00+2bb gate=N
+604 on=0 arch=3 most=5 note=- prov=0 pe=1800 gate=N
+605 on=0 arch=3 most=4 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=1 pe=1000 gate=N
+606 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2800,f00+e4,400+5b gate=N
+607 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2000,1200+358 gate=N
+608 on=0 arch=3 most=3 note=- prov=0 pe=1800,400+153 gate=F:511:513:576:759:1:5
+609 on=0 arch=3 most=1 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=1000,d00+1a2 gate=I:gate branch target is outside module bounds
+610 on=1 arch=3 most=5 note=- prov=1 pe=2800,b00+b4,600+2af,500+513 gate=F:b58:b5a:16:b70:0:5
+611 on=0 arch=1 most=1 note=MFG Unlocker: external DLL active. prov=0 pe=3000,a00+9a gate=N
+612 on=1 arch=1 most=2 note=- prov=1 pe=2800 gate=N
+613 on=1 arch=3 most=5 note=Built-in MFG Unlocker active. prov=0 pe=2000,d00+42d,1000+46b gate=I:gate site and branch target do not share valid SEH entries in this image
+614 on=1 arch=1 most=1 note=- prov=1 pe=1800,400+266 gate=F:61d:61f:1024:a25:0:3
+615 on=0 arch=2 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000 gate=N
+616 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+617 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2000,1000+1ac,900+1fc gate=I:gate branch target does not start with cmp r8d, 1
+618 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000,d00+18d gate=F:dd4:dd6:1008:11cc:0:5
+619 on=1 arch=3 most=2 note=Built-in MFG Unlocker active (Ada gate patched, up to 3x). prov=1 pe=2800,b00+2a0,a00+47b,1200+3e0 gate=F:d98:d9a:16:db0:0:5
+620 on=0 arch=0 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000,500+67,a00+6a gate=I:gate site and branch target do not share valid SEH entries in this image
+621 on=0 arch=3 most=1 note=MFG Unlocker: Ada gate validation rejected patch (see log); held at safe cap prov=1 pe=2000,700+3eb,d00+198 gate=A2
+622 on=0 arch=3 most=5 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=1 pe=2000,d00+35d,1100+535 gate=N
+623 on=1 arch=0 most=1 note=MFG Unlocker: nvngx_dlssg.dll lacks multi-frame gate (update DLSS-G to 310.7+); held at 2x prov=0 pe=none
+624 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+625 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1800,1300+1dd gate=N
+626 on=0 arch=3 most=2 note=MFG Unlocker: external DLL active. prov=0 pe=2000,600+4d7 gate=F:633:635:1008:a2b:0:5
+627 on=1 arch=3 most=5 note=- prov=1 pe=1800,1100+170,900+151 gate=F:1186:1188:1024:158e:1:3
+628 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000,d00+1b6 gate=N
+629 on=1 arch=1 most=1 note=- prov=1 pe=none
+630 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000,500+109,e00+28a gate=I:gate site and branch target do not share valid SEH entries in this image
+631 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1000 gate=N
+632 on=1 arch=1 most=1 note=MFG Unlocker: nvngx_dlssg.dll lacks multi-frame gate (update DLSS-G to 310.7+); held at 2x prov=0 pe=1000,700+365 gate=F:98b:98d:1008:d83:0:5
+633 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000,1200+f2 gate=A2
+634 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1800,b00+4d4 gate=N
+635 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+636 on=0 arch=3 most=3 note=Built-in MFG Unlocker active. prov=1 pe=3000 gate=N
+637 on=0 arch=3 most=2 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=none
+638 on=0 arch=1 most=3 note=MFG Unlocker: external DLL active. prov=0 pe=2800 gate=N
+639 on=0 arch=3 most=1 note=- prov=1 pe=1000,400+342,d00+300 gate=N
+640 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1000,a00+48b gate=N
+641 on=1 arch=1 most=1 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=none
+642 on=1 arch=0 most=3 note=- prov=1 pe=3000 gate=N
+643 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1000,c00+165,600+478 gate=I:gate branch target is outside module bounds
+644 on=1 arch=3 most=2 note=- prov=1 pe=none
+645 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1000 gate=N
+646 on=1 arch=0 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2000,d00+488 gate=I:gate branch target does not start with cmp r8d, 1
+647 on=0 arch=1 most=5 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=1800 gate=N
+648 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+649 on=1 arch=3 most=1 note=- prov=0 pe=2800 gate=N
+650 on=0 arch=3 most=5 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=1000,f00+100 gate=N
+651 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2800,e00+d6 gate=N
+652 on=1 arch=3 most=4 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=0 pe=3000,600+450,d00+148 gate=A2
+653 on=0 arch=1 most=1 note=- prov=1 pe=1000 gate=N
+654 on=1 arch=3 most=1 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=none
+655 on=1 arch=3 most=4 note=Built-in MFG Unlocker active (Ada gate patched, up to 5x). prov=1 pe=3000,1300+466 gate=F:1378:137a:1008:1770:0:3
+656 on=1 arch=3 most=2 note=- prov=1 pe=2000,900+118,700+13f gate=N
+657 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000,b00+2aa gate=A2
+658 on=0 arch=3 most=1 note=Built-in MFG Unlocker active (Ada). prov=0 pe=3000,500+30f,600+33d gate=I:gate site and branch target do not share valid SEH entries in this image
+659 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+660 on=1 arch=3 most=4 note=Built-in MFG Unlocker active (Ada gate patched, up to 5x). prov=1 pe=1800,b00+1f1,b00+bb gate=F:bd5:bd7:1008:fcd:0:3
+661 on=0 arch=1 most=1 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=0 pe=1800,c00+33a,1300+409 gate=A3
+662 on=0 arch=3 most=5 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=2800 gate=N
+663 on=1 arch=1 most=2 note=Built-in MFG Unlocker active (Ada gate patched, up to 3x). prov=1 pe=none
+664 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+665 on=1 arch=3 most=5 note=- prov=0 pe=3000,500+1d8 gate=N
+666 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+667 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+668 on=0 arch=3 most=1 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=3000 gate=N
+669 on=1 arch=3 most=2 note=- prov=1 pe=1800,1100+3d5,f00+45f gate=A2
+670 on=1 arch=3 most=5 note=Built-in MFG Unlocker active. prov=0 pe=1000,b00+408 gate=N
+671 on=1 arch=3 most=5 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=1800,400+47f gate=N
+672 on=1 arch=3 most=1 note=MFG Unlocker: external DLL active. prov=0 pe=3000 gate=N
+673 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000,600+517,d00+212 gate=N
+674 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1800 gate=N
+675 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2800,a00+4a9 gate=N
+676 on=0 arch=1 most=4 note=- prov=0 pe=1800 gate=N
+677 on=1 arch=3 most=2 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=0 pe=1000 gate=N
+678 on=1 arch=1 most=5 note=- prov=1 pe=1800 gate=N
+679 on=1 arch=0 most=5 note=- prov=0 pe=none
+680 on=1 arch=1 most=1 note=MFG Unlocker: external DLL active. prov=1 pe=1000 gate=N
+681 on=1 arch=1 most=1 note=- prov=1 pe=1800 gate=N
+682 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000,b00+257,600+415 gate=F:6d9:6db:576:921:1:5
+683 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000,900+484 gate=I:gate site and branch target do not share valid SEH entries in this image
+684 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+685 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000,600+151,1100+b3,1200+4fe gate=F:16bd:16bf:1008:1ab5:0:3
+686 on=0 arch=1 most=5 note=- prov=0 pe=2000,1000+3ae gate=F:1369:136b:259:1474:0:5
+687 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2800 gate=N
+688 on=1 arch=3 most=4 note=- prov=1 pe=3000,1300+1e2 gate=F:1322:1324:1008:171a:0:5
+689 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000,b00+43 gate=N
+690 on=0 arch=2 most=5 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=none
+691 on=0 arch=0 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+692 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1000,800+425 gate=N
+693 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1000 gate=N
+694 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+695 on=1 arch=3 most=5 note=Built-in MFG Unlocker active (Ada gate patched, up to 6x). prov=0 pe=none
+696 on=1 arch=3 most=3 note=Built-in MFG Unlocker active (Ada gate patched, up to 4x). prov=1 pe=3000,500+484,600+331,d00+183 gate=N
+697 on=1 arch=3 most=3 note=- prov=1 pe=2000,1300+31d gate=N
+698 on=0 arch=0 most=5 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=0 pe=2000,900+459 gate=N
+699 on=1 arch=1 most=5 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=2800,600+ec,1200+15f gate=A2
+700 on=0 arch=1 most=4 note=MFG Unlocker: external DLL active. prov=1 pe=3000,800+4ca gate=F:818:81a:1008:c10:1:5
+701 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+702 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+703 on=1 arch=3 most=1 note=- prov=1 pe=3000,900+111,700+37d gate=N
+704 on=0 arch=1 most=5 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=1000,e00+200 gate=N
+705 on=0 arch=3 most=4 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=1000,600+477,700+1ee,400+3a4 gate=N
+706 on=0 arch=1 most=1 note=Built-in MFG Unlocker active. prov=1 pe=none
+707 on=1 arch=0 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1000 gate=N
+708 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1000 gate=N
+709 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1000,400+358 gate=N
+710 on=0 arch=1 most=3 note=MFG Unlocker: external DLL active. prov=1 pe=3000 gate=N
+711 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+712 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2800,400+118,600+19c gate=A2
+713 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1800 gate=N
+714 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1000,c00+400,d00+300 gate=N
+715 on=1 arch=1 most=1 note=- prov=0 pe=1800 gate=N
+716 on=1 arch=3 most=4 note=- prov=1 pe=1000 gate=N
+717 on=1 arch=3 most=5 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=1000 gate=N
+718 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+719 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+720 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2800,700+463,700+90,b00+316 gate=A3
+721 on=1 arch=0 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2800,500+397,c00+3c8 gate=A3
+722 on=1 arch=3 most=5 note=- prov=1 pe=2800,d00+3c2 gate=N
+723 on=1 arch=3 most=3 note=MFG Unlocker: external DLL active. prov=1 pe=2800 gate=N
+724 on=1 arch=1 most=3 note=MFG Unlocker: external DLL active. prov=1 pe=2000,1200+1dc gate=F:12fc:12fe:16:1314:0:3
+725 on=1 arch=3 most=1 note=- prov=0 pe=none
+726 on=1 arch=3 most=4 note=- prov=0 pe=3000,c00+15c gate=N
+727 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+728 on=0 arch=1 most=4 note=Built-in MFG Unlocker active. prov=1 pe=1800,900+254 gate=N
+729 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2800,1300+142,e00+1ee gate=I:gate branch target does not start with cmp r8d, 1
+730 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2800 gate=N
+731 on=1 arch=3 most=1 note=- prov=0 pe=2000,700+f0,a00+350,b00+11d gate=F:d2d:d2f:16:d45:0:5
+732 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1800,400+201,1300+406 gate=I:gate branch target is outside module bounds
+733 on=1 arch=1 most=4 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=0 pe=none
+734 on=1 arch=0 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+735 on=1 arch=3 most=5 note=- prov=0 pe=2000,400+36e,a00+94,a00+2c3 gate=I:gate branch target does not start with cmp r8d, 1
+736 on=1 arch=1 most=1 note=Built-in MFG Unlocker active. prov=0 pe=1000 gate=N
+737 on=1 arch=3 most=5 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=1 pe=none
+738 on=0 arch=1 most=4 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=1000,700+249,900+4b7 gate=A2
+739 on=1 arch=1 most=1 note=- prov=1 pe=1000 gate=N
+740 on=1 arch=3 most=2 note=MFG Unlocker: external DLL active. prov=0 pe=1000,600+129 gate=N
+741 on=0 arch=3 most=3 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=1 pe=1000,700+39a gate=N
+742 on=0 arch=3 most=3 note=- prov=0 pe=2800 gate=N
+743 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2800 gate=N
+744 on=1 arch=3 most=5 note=- prov=1 pe=2000 gate=N
+745 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000,c00+31c gate=N
+746 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1800,900+2e6 gate=F:958:95a:259:a63:0:5
+747 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000 gate=N
+748 on=1 arch=0 most=2 note=MFG Unlocker: external DLL active. prov=1 pe=3000,d00+4d,1100+32f gate=A3
+749 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1800,1200+4a1,400+35b,600+1cb gate=F:7bd:7bf:1008:bb5:0:5
+750 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1000 gate=N
+751 on=0 arch=2 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+752 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+753 on=1 arch=1 most=5 note=Built-in MFG Unlocker active (Ada gate patched, up to 6x). prov=1 pe=3000,400+3c7 gate=F:754:756:1024:b5c:1:5
+754 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000,700+155 gate=N
+755 on=1 arch=3 most=1 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=1 pe=2800,400+23a gate=N
+756 on=0 arch=3 most=3 note=Built-in MFG Unlocker active (Ada gate patched, up to 4x). prov=1 pe=3000,a00+39b,800+3e9 gate=A3
+757 on=1 arch=1 most=5 note=Built-in MFG Unlocker active (Ada gate patched, up to 6x). prov=0 pe=none
+758 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2000,900+398 gate=N
+759 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+760 on=1 arch=3 most=1 note=- prov=1 pe=1000 gate=N
+761 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+762 on=0 arch=3 most=5 note=- prov=0 pe=none
+763 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2800 gate=N
+764 on=1 arch=3 most=5 note=Built-in MFG Unlocker active (Ada). prov=0 pe=none
+765 on=0 arch=0 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+766 on=0 arch=3 most=1 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=none
+767 on=1 arch=3 most=5 note=- prov=1 pe=2800 gate=N
+768 on=0 arch=0 most=2 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=3000,1000+166,1200+100,b00+317 gate=A2
+769 on=1 arch=1 most=1 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=none
+770 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2800 gate=N
+771 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2000,800+317 gate=A2
+772 on=0 arch=0 most=1 note=MFG Unlocker: external DLL active. prov=1 pe=3000 gate=N
+773 on=1 arch=1 most=5 note=Built-in MFG Unlocker active (Ada gate patched, up to 6x). prov=1 pe=none
+774 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+775 on=0 arch=3 most=1 note=MFG Unlocker: Ada gate validation rejected patch (see log); held at safe cap prov=0 pe=1000,900+31a gate=I:gate branch target does not start with cmp r8d, 1
+776 on=0 arch=1 most=5 note=- prov=1 pe=1000 gate=N
+777 on=1 arch=1 most=4 note=- prov=0 pe=none
+778 on=1 arch=3 most=1 note=- prov=0 pe=2800,800+22a,1200+360 gate=A3
+779 on=0 arch=3 most=1 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=none
+780 on=0 arch=1 most=1 note=MFG Unlocker: external DLL active. prov=0 pe=1800 gate=N
+781 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2800,c00+26d gate=N
+782 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1000 gate=N
+783 on=0 arch=1 most=5 note=- prov=0 pe=3000,500+109,1000+412 gate=I:gate branch target does not start with cmp r8d, 1
+784 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+785 on=1 arch=3 most=1 note=Built-in MFG Unlocker active. prov=1 pe=1800,600+40 gate=F:61b:61d:16:633:0:5
+786 on=1 arch=3 most=5 note=Built-in MFG Unlocker active (Ada gate patched, up to 6x). prov=1 pe=2000,c00+4d4,900+89 gate=A2
+787 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1000,a00+279 gate=F:ba9:bab:1024:fb1:0:5
+788 on=0 arch=3 most=5 note=- prov=1 pe=1800,f00+108 gate=F:fe3:fe5:1024:13eb:0:5
+789 on=0 arch=1 most=5 note=Built-in MFG Unlocker active (Ada). prov=1 pe=1000 gate=N
+790 on=1 arch=3 most=1 note=- prov=1 pe=none
+791 on=0 arch=1 most=4 note=- prov=0 pe=2800,600+306,700+3ae,a00+26d gate=A2
+792 on=1 arch=3 most=5 note=- prov=0 pe=1800,1100+290,d00+186 gate=I:gate branch target does not start with cmp r8d, 1
+793 on=0 arch=1 most=4 note=- prov=0 pe=3400,f00+47b,f00+14a gate=A2
+794 on=1 arch=3 most=1 note=- prov=0 pe=2000 gate=N
+795 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000 gate=N
+796 on=0 arch=3 most=1 note=MFG Unlocker: nvngx_dlssg.dll lacks multi-frame gate (update DLSS-G to 310.7+); held at 2x prov=0 pe=1800,800+131 gate=F:8f7:8f9:576:b3f:1:5
+797 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1800,700+19e gate=I:gate site and branch target do not share valid SEH entries in this image
+798 on=1 arch=3 most=1 note=MFG Unlocker: external DLL active. prov=0 pe=none
+799 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1800,e00+5e gate=N
+800 on=1 arch=1 most=1 note=Built-in MFG Unlocker active (Ada gate patched, up to 2x). prov=0 pe=2000,a00+217 gate=A2
+801 on=1 arch=1 most=5 note=- prov=0 pe=2000 gate=N
+802 on=0 arch=3 most=1 note=- prov=1 pe=3000 gate=N
+803 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2800,1000+39f,1300+39b gate=A2
+804 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1800 gate=N
+805 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1800,500+64,1000+264,d00+23e gate=A3
+806 on=1 arch=3 most=2 note=Built-in MFG Unlocker active (Ada gate patched, up to 3x). prov=1 pe=1800,d00+276 gate=F:d7a:d7c:1024:1182:0:5
+807 on=0 arch=2 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1800,600+2d8 gate=N
+808 on=0 arch=3 most=5 note=Built-in MFG Unlocker active. prov=0 pe=none
+809 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+810 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+811 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1000 gate=N
+812 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1000 gate=N
+813 on=1 arch=3 most=5 note=- prov=0 pe=2000,1200+1ec,1000+2ea,900+16b gate=A2
+814 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+815 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2000,d00+142,400+511 gate=F:4ab:4ad:576:6f3:0:5
+816 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+817 on=0 arch=3 most=3 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=1000 gate=N
+818 on=0 arch=0 most=5 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=1 pe=none
+819 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1000 gate=N
+820 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2800,1200+2da,c00+273 gate=N
+821 on=0 arch=1 most=3 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=none
+822 on=0 arch=3 most=1 note=MFG Unlocker: external DLL active. prov=1 pe=2000 gate=N
+823 on=0 arch=1 most=3 note=MFG Unlocker: external DLL active. prov=0 pe=2800 gate=N
+824 on=1 arch=3 most=4 note=Built-in MFG Unlocker active (Ada). prov=0 pe=2800,1200+8c,d00+10b gate=N
+825 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1800,700+f6,400+e9 gate=I:gate site and branch target do not share valid SEH entries in this image
+826 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000,b00+72,400+175,1000+18d gate=A2
+827 on=0 arch=3 most=3 note=- prov=0 pe=3000,1000+47,600+3a7,400+4a8 gate=F:40d:40f:16:425:1:3
+828 on=1 arch=3 most=1 note=- prov=1 pe=3000 gate=N
+829 on=0 arch=3 most=3 note=- prov=1 pe=2800,1100+2ea gate=F:13c6:13c8:576:160e:0:5
+830 on=1 arch=3 most=1 note=MFG Unlocker: external DLL active. prov=1 pe=1800,900+4da,700+442 gate=A2
+831 on=1 arch=3 most=2 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=3000 gate=N
+832 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1000,700+449 gate=F:77c:77e:1024:b84:0:5
+833 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1000,500+236,a00+5e gate=N
+834 on=1 arch=3 most=1 note=- prov=0 pe=none
+835 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1800 gate=N
+836 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+837 on=1 arch=3 most=4 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=0 pe=1000,b00+2b8,600+510 gate=F:d8e:d90:259:e99:1:3
+838 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000 gate=N
+839 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+840 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2000,c00+4bd,1100+1b3 gate=N
+841 on=0 arch=3 most=5 note=- prov=0 pe=3000 gate=N
+842 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1000 gate=N
+843 on=1 arch=1 most=1 note=MFG Unlocker: Ada gate validation rejected patch (see log); held at safe cap prov=1 pe=none
+844 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2800 gate=N
+845 on=0 arch=0 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+846 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1000 gate=N
+847 on=0 arch=1 most=4 note=Built-in MFG Unlocker active. prov=1 pe=2000 gate=N
+848 on=0 arch=1 most=4 note=- prov=1 pe=none
+849 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2000,1100+17e,1100+145 gate=A2
+850 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+851 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1800,1200+443,1000+1d1,1200+10e gate=A2
+852 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1800 gate=N
+853 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1000,900+19a gate=N
+854 on=0 arch=3 most=5 note=- prov=0 pe=3000,1200+53 gate=N
+855 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+856 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+857 on=1 arch=3 most=2 note=MFG Unlocker: external DLL active. prov=0 pe=2000,900+43 gate=N
+858 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2800 gate=N
+859 on=0 arch=3 most=1 note=- prov=1 pe=1800,1200+2ae,600+da gate=F:1208:120a:1008:1600:0:5
+860 on=0 arch=3 most=1 note=- prov=0 pe=none
+861 on=1 arch=3 most=5 note=- prov=1 pe=none
+862 on=0 arch=3 most=1 note=MFG Unlocker: external DLL active. prov=0 pe=none
+863 on=1 arch=1 most=5 note=- prov=1 pe=none
+864 on=0 arch=1 most=2 note=MFG Unlocker: external DLL active. prov=1 pe=1800 gate=N
+865 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+866 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1000,400+2ae,600+145 gate=N
+867 on=0 arch=0 most=1 note=- prov=1 pe=1800 gate=N
+868 on=1 arch=3 most=1 note=Built-in MFG Unlocker active. prov=0 pe=1000 gate=N
+869 on=1 arch=3 most=1 note=Built-in MFG Unlocker active. prov=1 pe=none
+870 on=0 arch=1 most=5 note=- prov=1 pe=1000,e00+200,d00+e3 gate=A2
+871 on=1 arch=1 most=1 note=- prov=1 pe=2000 gate=N
+872 on=1 arch=3 most=1 note=- prov=0 pe=2000 gate=N
+873 on=0 arch=3 most=4 note=- prov=1 pe=none
+874 on=0 arch=3 most=1 note=- prov=1 pe=2000,e00+54,d00+1de gate=N
+875 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2800 gate=N
+876 on=0 arch=3 most=3 note=- prov=1 pe=2000,1300+251 gate=N
+877 on=0 arch=3 most=1 note=- prov=0 pe=1000,600+317 gate=N
+878 on=0 arch=1 most=5 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=1800,d00+1ea gate=N
+879 on=0 arch=0 most=4 note=- prov=1 pe=1800 gate=N
+880 on=1 arch=3 most=2 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=1000,800+308 gate=N
+881 on=0 arch=3 most=5 note=Built-in MFG Unlocker active (Ada). prov=0 pe=3000,1000+138 gate=F:1009:100b:259:1114:0:5
+882 on=0 arch=1 most=3 note=- prov=1 pe=3000 gate=N
+883 on=0 arch=1 most=5 note=- prov=0 pe=none
+884 on=0 arch=3 most=5 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=2000,e00+94,f00+4b5 gate=F:106e:1070:16:1086:1:5
+885 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1800,900+4aa,a00+424,600+23f gate=N
+886 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+887 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000,e00+4a2 gate=F:109a:109c:576:12e2:1:5
+888 on=1 arch=3 most=1 note=MFG Unlocker: external DLL active. prov=1 pe=3000,d00+98,e00+386 gate=N
+889 on=0 arch=1 most=4 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=1 pe=2800,c00+2e0 gate=N
+890 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2800 gate=N
+891 on=1 arch=3 most=3 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=2000,a00+136 gate=N
+892 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1800,f00+3d6 gate=N
+893 on=0 arch=1 most=3 note=- prov=1 pe=2800,1100+118 gate=N
+894 on=0 arch=3 most=4 note=Built-in MFG Unlocker active (Ada gate patched, up to 5x). prov=1 pe=2800 gate=N
+895 on=1 arch=3 most=1 note=- prov=1 pe=3000,400+16f gate=N
+896 on=1 arch=1 most=5 note=- prov=0 pe=1000,b00+2ba,400+aa,700+42f gate=A2
+897 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2800,1200+228,1300+420,700+380 gate=A2
+898 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1000,500+47c,f00+100 gate=I:gate branch target is outside module bounds
+899 on=0 arch=3 most=5 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=2800,700+49c gate=I:gate branch target does not start with cmp r8d, 1
+900 on=0 arch=1 most=4 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=2800 gate=N
+901 on=0 arch=3 most=1 note=- prov=0 pe=none
+902 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2800 gate=N
+903 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+904 on=0 arch=3 most=1 note=Built-in MFG Unlocker active. prov=0 pe=none
+905 on=0 arch=3 most=1 note=- prov=0 pe=1000,900+386 gate=N
+906 on=1 arch=1 most=2 note=MFG Unlocker: external DLL active. prov=1 pe=none
+907 on=0 arch=3 most=2 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=0 pe=3000 gate=N
+908 on=1 arch=3 most=1 note=Built-in MFG Unlocker active. prov=1 pe=2800,1200+393,1100+2c7,700+503 gate=A2
+909 on=1 arch=3 most=5 note=Built-in MFG Unlocker active. prov=0 pe=1800,d00+3d8,900+200 gate=A3
+910 on=0 arch=1 most=4 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=0 pe=1800,c00+316 gate=N
+911 on=1 arch=1 most=1 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=1800 gate=N
+912 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+913 on=1 arch=3 most=2 note=MFG Unlocker: external DLL active. prov=1 pe=1800,e00+bf gate=N
+914 on=0 arch=0 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2800,400+a4,c00+4c gate=N
+915 on=1 arch=1 most=5 note=- prov=0 pe=1800,700+52d,900+58,1000+2fd gate=A3
+916 on=0 arch=1 most=5 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=1 pe=3000 gate=N
+917 on=0 arch=0 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000,c00+281 gate=N
+918 on=0 arch=3 most=1 note=MFG Unlocker: nvngx_dlssg.dll lacks multi-frame gate (update DLSS-G to 310.7+); held at 2x prov=0 pe=1000 gate=N
+919 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2800,500+3f8 gate=N
+920 on=0 arch=2 most=5 note=Built-in MFG Unlocker active (Ada gate patched, up to 6x). prov=1 pe=1800,400+16d gate=F:41e:420:1008:816:0:5
+921 on=1 arch=3 most=4 note=MFG Unlocker: external DLL active. prov=1 pe=none
+922 on=0 arch=3 most=5 note=Built-in MFG Unlocker active. prov=0 pe=3000,600+1dd gate=N
+923 on=1 arch=0 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1000,500+3b3 gate=N
+924 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2800,d00+137 gate=N
+925 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2000,1000+3d7 gate=I:gate branch target does not start with cmp r8d, 1
+926 on=0 arch=3 most=3 note=- prov=0 pe=2800,1300+d0 gate=N
+927 on=1 arch=1 most=2 note=- prov=0 pe=2000 gate=N
+928 on=0 arch=3 most=3 note=MFG Unlocker: external DLL active. prov=1 pe=none
+929 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1000 gate=N
+930 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2000,1200+40e gate=N
+931 on=0 arch=3 most=5 note=- prov=0 pe=1000 gate=N
+932 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+933 on=1 arch=1 most=1 note=- prov=0 pe=3000,800+2f2 gate=N
+934 on=0 arch=1 most=2 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=2000 gate=N
+935 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2800 gate=N
+936 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2000 gate=N
+937 on=0 arch=1 most=3 note=MFG Unlocker: external DLL active. prov=0 pe=2800,1300+2af,d00+455 gate=N
+938 on=0 arch=1 most=3 note=Built-in MFG Unlocker active (Ada gate patched, up to 4x). prov=1 pe=none
+939 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2800 gate=N
+940 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2800 gate=N
+941 on=1 arch=3 most=4 note=- prov=1 pe=none
+942 on=1 arch=3 most=1 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=1800,500+100,600+17c gate=N
+943 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1800,f00+3d3,800+2a4 gate=N
+944 on=0 arch=3 most=5 note=- prov=0 pe=none
+945 on=0 arch=3 most=1 note=MFG Unlocker: Ada gate validation rejected patch (see log); held at safe cap prov=0 pe=2000,800+226,f00+20a gate=N
+946 on=1 arch=3 most=5 note=Built-in MFG Unlocker active. prov=1 pe=3000 gate=N
+947 on=1 arch=3 most=4 note=- prov=0 pe=1000,d00+253 gate=N
+948 on=0 arch=3 most=3 note=- prov=1 pe=3000 gate=N
+949 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2000 gate=N
+950 on=0 arch=3 most=1 note=Built-in MFG Unlocker active. prov=0 pe=2000,d00+439 gate=F:1105:1107:576:134d:0:3
+951 on=1 arch=1 most=5 note=- prov=1 pe=3000,f00+287,b00+43 gate=F:b15:b17:576:d5d:0:5
+952 on=0 arch=3 most=2 note=- prov=1 pe=3000 gate=N
+953 on=0 arch=1 most=4 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=1000,700+1be gate=N
+954 on=1 arch=1 most=4 note=- prov=0 pe=2800,c00+1da gate=N
+955 on=0 arch=3 most=5 note=- prov=0 pe=3000,500+330,c00+98 gate=I:gate site and branch target do not share valid SEH entries in this image
+956 on=0 arch=1 most=4 note=MFG Unlocker: external DLL active. prov=0 pe=1000,900+24b,d00+300 gate=I:gate branch target does not start with cmp r8d, 1
+957 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2800,400+499 gate=N
+958 on=0 arch=1 most=4 note=- prov=1 pe=none
+959 on=1 arch=1 most=1 note=MFG Unlocker: Ada gate validation rejected patch (see log); held at safe cap prov=0 pe=1000 gate=N
+960 on=1 arch=3 most=1 note=MFG Unlocker: Ada gate validation rejected patch (see log); held at safe cap prov=0 pe=none
+961 on=0 arch=3 most=1 note=MFG Unlocker: Ada gate validation rejected patch (see log); held at safe cap prov=1 pe=3000 gate=N
+962 on=1 arch=3 most=1 note=MFG Unlocker: external DLL active. prov=1 pe=2800,900+30d gate=N
+963 on=0 arch=3 most=4 note=Built-in MFG Unlocker active. prov=1 pe=3000 gate=N
+964 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+965 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000,e00+3a7 gate=N
+966 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000,400+7a,1200+45b gate=F:426:428:1008:81e:0:5
+967 on=1 arch=3 most=4 note=- prov=0 pe=2000 gate=N
+968 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1800,1000+37b,e00+53 gate=N
+969 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000,1200+8d gate=N
+970 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+971 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000,600+1e5,500+4b9,800+119 gate=N
+972 on=0 arch=1 most=5 note=- prov=1 pe=none
+973 on=0 arch=3 most=5 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=2800 gate=N
+974 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1000 gate=N
+975 on=1 arch=3 most=1 note=- prov=1 pe=none
+976 on=1 arch=3 most=1 note=- prov=1 pe=none
+977 on=0 arch=3 most=1 note=MFG Unlocker: Ada gate validation rejected patch (see log); held at safe cap prov=0 pe=none
+978 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1000 gate=N
+979 on=0 arch=0 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+980 on=1 arch=3 most=4 note=MFG Unlocker: external DLL active. prov=1 pe=3000,1200+14e gate=N
+981 on=1 arch=3 most=1 note=- prov=0 pe=3000,1100+469 gate=N
+982 on=0 arch=3 most=4 note=- prov=0 pe=none
+983 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000,900+3ac,f00+469 gate=A2
+984 on=1 arch=1 most=1 note=- prov=1 pe=1000,a00+404 gate=N
+985 on=0 arch=3 most=5 note=Built-in MFG Unlocker active. prov=1 pe=none
+986 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2000,400+12a,600+182 gate=N
+987 on=1 arch=3 most=5 note=Built-in MFG Unlocker active (Ada gate patched, up to 6x). prov=1 pe=1000,900+478 gate=F:b79:b7b:259:c84:1:3
+988 on=1 arch=1 most=2 note=- prov=0 pe=none
+989 on=1 arch=1 most=1 note=- prov=0 pe=none
+990 on=0 arch=3 most=4 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=1800,1000+18e,500+15d,b00+210 gate=N
+991 on=1 arch=3 most=5 note=- prov=1 pe=2800,700+4ff gate=N
+992 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2000,1200+342,400+4c gate=N
+993 on=1 arch=3 most=1 note=- prov=1 pe=none
+994 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+995 on=1 arch=3 most=3 note=- prov=1 pe=3000 gate=N
+996 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2000 gate=N
+997 on=1 arch=1 most=4 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=0 pe=2800,900+312,d00+4b,d00+3a5 gate=A2
+998 on=1 arch=3 most=5 note=- prov=0 pe=2800,1200+136 gate=N
+999 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000 gate=N
+1000 on=1 arch=3 most=1 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=1 pe=2000,1000+104,a00+324 gate=F:d17:d19:1024:111f:0:5
+1001 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000,d00+265,a00+524 gate=N
+1002 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1003 on=1 arch=1 most=2 note=Built-in MFG Unlocker active (Ada gate patched, up to 3x). prov=0 pe=none
+1004 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000 gate=N
+1005 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2800,700+172,1000+1f0 gate=F:10cc:10ce:576:1314:0:5
+1006 on=0 arch=1 most=5 note=Built-in MFG Unlocker active. prov=0 pe=1000,b00+376 gate=N
+1007 on=1 arch=1 most=4 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1008 on=0 arch=3 most=3 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1009 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1800,700+3b4 gate=I:gate branch target does not start with cmp r8d, 1
+1010 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000,b00+295,800+2a7 gate=F:98d:98f:16:9a5:0:5
+1011 on=0 arch=1 most=3 note=- prov=0 pe=none
+1012 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1013 on=0 arch=3 most=1 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=2800 gate=N
+1014 on=1 arch=3 most=5 note=- prov=1 pe=none
+1015 on=0 arch=3 most=5 note=- prov=0 pe=1800 gate=N
+1016 on=1 arch=3 most=1 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=none
+1017 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2000 gate=N
+1018 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1800,1100+10b,d00+220 gate=A2
+1019 on=1 arch=3 most=5 note=- prov=1 pe=none
+1020 on=1 arch=3 most=1 note=MFG Unlocker: Ada gate validation rejected patch (see log); held at safe cap prov=1 pe=1000,900+3d0 gate=I:gate branch target does not start with cmp r8d, 1
+1021 on=1 arch=0 most=2 note=- prov=0 pe=2000 gate=N
+1022 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000,400+32b gate=F:515:517:1008:90d:0:5
+1023 on=1 arch=3 most=5 note=Built-in MFG Unlocker active. prov=1 pe=2000,f00+422,1000+2d1,500+22d gate=F:5c1:5c3:1008:9b9:0:5
+1024 on=1 arch=3 most=5 note=- prov=1 pe=none
+1025 on=0 arch=3 most=4 note=Built-in MFG Unlocker active (Ada gate patched, up to 5x). prov=0 pe=1000,f00+100 gate=I:gate branch target is outside module bounds
+1026 on=0 arch=3 most=1 note=- prov=1 pe=1000 gate=N
+1027 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1028 on=1 arch=1 most=4 note=MFG Unlocker: external DLL active. prov=0 pe=2000 gate=N
+1029 on=1 arch=3 most=2 note=Built-in MFG Unlocker active (Ada gate patched, up to 3x). prov=1 pe=1000,800+39d gate=F:977:979:576:bbf:0:5
+1030 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2800 gate=N
+1031 on=0 arch=1 most=2 note=Built-in MFG Unlocker active. prov=0 pe=none
+1032 on=0 arch=3 most=4 note=- prov=1 pe=2000,f00+30c,1100+4af gate=F:131d:131f:1008:1715:0:5
+1033 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000,600+1ef,a00+2b0 gate=I:gate branch target does not start with cmp r8d, 1
+1034 on=1 arch=1 most=1 note=- prov=0 pe=1800,e00+3a9,f00+52a,1300+15e gate=A2
+1035 on=0 arch=0 most=2 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=2000,500+253 gate=N
+1036 on=1 arch=1 most=5 note=- prov=1 pe=none
+1037 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000,500+1ee,700+353 gate=I:gate branch target does not start with cmp r8d, 1
+1038 on=1 arch=1 most=3 note=MFG Unlocker: external DLL active. prov=1 pe=1800,800+2a6 gate=N
+1039 on=1 arch=3 most=2 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=none
+1040 on=1 arch=3 most=5 note=Built-in MFG Unlocker active. prov=0 pe=none
+1041 on=0 arch=3 most=5 note=- prov=0 pe=1800,1100+18b,1000+132,1200+201 gate=F:10bf:10c1:259:11ca:0:5
+1042 on=1 arch=3 most=5 note=- prov=0 pe=2800 gate=N
+1043 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1800,f00+28b gate=F:106a:106c:259:1175:0:5
+1044 on=0 arch=3 most=5 note=Built-in MFG Unlocker active. prov=0 pe=none
+1045 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2800,600+157 gate=I:gate branch target does not start with cmp r8d, 1
+1046 on=0 arch=3 most=1 note=Built-in MFG Unlocker active (Ada gate patched, up to 2x). prov=1 pe=3000,a00+2e3,1200+137 gate=A2
+1047 on=0 arch=1 most=5 note=Built-in MFG Unlocker active. prov=0 pe=1000 gate=N
+1048 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1049 on=0 arch=3 most=1 note=Built-in MFG Unlocker active (Ada gate patched, up to 2x). prov=0 pe=1800 gate=N
+1050 on=0 arch=0 most=5 note=- prov=1 pe=none
+1051 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2000 gate=N
+1052 on=0 arch=1 most=4 note=Built-in MFG Unlocker active (Ada gate patched, up to 5x). prov=0 pe=2000 gate=N
+1053 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1000,700+473 gate=A2
+1054 on=0 arch=3 most=1 note=- prov=1 pe=3000,600+182,800+52a gate=I:gate site and branch target do not share valid SEH entries in this image
+1055 on=1 arch=1 most=4 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1056 on=0 arch=3 most=1 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1057 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2000,400+3a4,1000+1e6 gate=I:gate site and branch target do not share valid SEH entries in this image
+1058 on=0 arch=3 most=2 note=- prov=1 pe=none
+1059 on=1 arch=3 most=1 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=none
+1060 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1061 on=1 arch=1 most=5 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=1 pe=1800,e00+4c3 gate=N
+1062 on=0 arch=3 most=5 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=3000,c00+3d3,c00+1c1 gate=N
+1063 on=0 arch=3 most=1 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=1 pe=none
+1064 on=1 arch=1 most=3 note=- prov=1 pe=2800 gate=N
+1065 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1066 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000,1100+41,a00+8e,1300+47 gate=A2
+1067 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1000,800+27a,900+3d4 gate=A2
+1068 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2000,1300+97 gate=F:132e:1330:16:1346:0:3
+1069 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1000,b00+259,c00+1fd gate=A2
+1070 on=1 arch=0 most=1 note=Built-in MFG Unlocker active (Ada gate patched, up to 2x). prov=1 pe=2000 gate=N
+1071 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1072 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1000 gate=N
+1073 on=0 arch=3 most=2 note=- prov=1 pe=none
+1074 on=1 arch=3 most=3 note=- prov=1 pe=2800 gate=N
+1075 on=1 arch=1 most=1 note=- prov=0 pe=1000,600+290 gate=N
+1076 on=1 arch=1 most=1 note=- prov=0 pe=3000,400+475,1100+48e gate=N
+1077 on=1 arch=3 most=1 note=MFG Unlocker: external DLL active. prov=1 pe=2800 gate=N
+1078 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2800 gate=N
+1079 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1080 on=1 arch=3 most=4 note=- prov=1 pe=none
+1081 on=1 arch=1 most=3 note=- prov=0 pe=1000 gate=N
+1082 on=1 arch=3 most=3 note=Built-in MFG Unlocker active. prov=1 pe=1800,700+2fe gate=I:gate branch target does not start with cmp r8d, 1
+1083 on=0 arch=3 most=5 note=- prov=0 pe=2000,d00+445 gate=N
+1084 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1000 gate=N
+1085 on=0 arch=1 most=1 note=Built-in MFG Unlocker active. prov=0 pe=1800 gate=N
+1086 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1087 on=1 arch=3 most=2 note=MFG Unlocker: external DLL active. prov=0 pe=1000 gate=N
+1088 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2800 gate=N
+1089 on=1 arch=0 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1090 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1091 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000,1300+2dc,1300+9c gate=A2
+1092 on=1 arch=1 most=1 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=none
+1093 on=0 arch=1 most=3 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=1000,500+c8,900+55 gate=N
+1094 on=1 arch=3 most=1 note=Built-in MFG Unlocker active. prov=1 pe=none
+1095 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2000,b00+412 gate=N
+1096 on=1 arch=3 most=2 note=- prov=0 pe=2800 gate=N
+1097 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2800,700+485,a00+298 gate=I:gate branch target does not start with cmp r8d, 1
+1098 on=0 arch=3 most=3 note=- prov=0 pe=1800 gate=N
+1099 on=1 arch=1 most=5 note=Built-in MFG Unlocker active (Ada gate patched, up to 6x). prov=1 pe=1000 gate=N
+1100 on=1 arch=3 most=4 note=- prov=0 pe=1000,c00+377 gate=N
+1101 on=0 arch=3 most=1 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=1 pe=3000 gate=N
+1102 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1103 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000,c00+141,f00+378,f00+37b gate=N
+1104 on=1 arch=1 most=5 note=- prov=1 pe=1800,400+1f3 gate=A2
+1105 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1106 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000,1200+3a9 gate=F:13fe:1400:576:1646:1:3
+1107 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1108 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1000 gate=N
+1109 on=1 arch=3 most=1 note=- prov=0 pe=none
+1110 on=0 arch=3 most=5 note=Built-in MFG Unlocker active (Ada gate patched, up to 6x). prov=0 pe=2800,600+246 gate=N
+1111 on=0 arch=3 most=3 note=- prov=1 pe=2800 gate=N
+1112 on=1 arch=3 most=3 note=- prov=1 pe=1000,c00+400,600+119 gate=N
+1113 on=1 arch=3 most=5 note=- prov=1 pe=none
+1114 on=1 arch=3 most=2 note=- prov=0 pe=1000 gate=N
+1115 on=1 arch=3 most=5 note=- prov=0 pe=1000,800+49a gate=F:849:84b:259:954:0:5
+1116 on=0 arch=1 most=5 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=0 pe=none
+1117 on=1 arch=3 most=4 note=- prov=1 pe=1000,900+3aa gate=A2
+1118 on=1 arch=1 most=1 note=- prov=1 pe=none
+1119 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2000,d00+217 gate=F:d32:d34:16:d4a:0:5
+1120 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2800 gate=N
+1121 on=1 arch=0 most=3 note=MFG Unlocker: external DLL active. prov=1 pe=2000,700+497 gate=N
+1122 on=1 arch=1 most=5 note=Built-in MFG Unlocker active (Ada gate patched, up to 6x). prov=0 pe=none
+1123 on=0 arch=3 most=5 note=- prov=0 pe=2800,700+13c,e00+3fb,400+51e gate=I:gate branch target does not start with cmp r8d, 1
+1124 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1000,a00+136,b00+35a gate=A2
+1125 on=1 arch=3 most=5 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=1 pe=none
+1126 on=0 arch=3 most=2 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=3000,d00+1cd,a00+41e gate=N
+1127 on=1 arch=3 most=1 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=3000,1300+8e,b00+425 gate=F:f14:f16:1024:131c:0:5
+1128 on=1 arch=1 most=5 note=- prov=0 pe=1800 gate=N
+1129 on=1 arch=1 most=2 note=MFG Unlocker: external DLL active. prov=0 pe=3000 gate=N
+1130 on=1 arch=3 most=4 note=Built-in MFG Unlocker active (Ada). prov=1 pe=2000,1000+a3 gate=F:108c:108e:1024:1494:1:3
+1131 on=1 arch=3 most=5 note=- prov=1 pe=none
+1132 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1133 on=0 arch=1 most=4 note=- prov=0 pe=1800,600+3e1 gate=I:gate site and branch target do not share valid SEH entries in this image
+1134 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2800,1100+108 gate=N
+1135 on=1 arch=0 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1136 on=0 arch=3 most=1 note=Built-in MFG Unlocker active (Ada). prov=0 pe=2800,1100+3b6 gate=F:111c:111e:259:1227:1:5
+1137 on=0 arch=3 most=3 note=- prov=0 pe=2800,1200+524,800+23d gate=F:1250:1252:259:135b:0:5
+1138 on=1 arch=3 most=4 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=none
+1139 on=1 arch=1 most=3 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=1000,500+142,900+ce gate=N
+1140 on=1 arch=0 most=1 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1141 on=1 arch=3 most=1 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=1800,d00+24b gate=I:gate branch target does not start with cmp r8d, 1
+1142 on=1 arch=3 most=5 note=Built-in MFG Unlocker active. prov=1 pe=2800,d00+10a gate=N
+1143 on=0 arch=1 most=1 note=- prov=0 pe=none
+1144 on=1 arch=3 most=5 note=- prov=1 pe=none
+1145 on=0 arch=3 most=2 note=- prov=1 pe=none
+1146 on=1 arch=3 most=5 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=0 pe=none
+1147 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1800,800+2de,c00+df gate=N
+1148 on=1 arch=1 most=1 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=2800,1300+4c5,c00+457 gate=N
+1149 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2000,900+2f4 gate=N
+1150 on=1 arch=1 most=1 note=- prov=0 pe=none
+1151 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2800 gate=N
+1152 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1000,900+1bf gate=A2
+1153 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1154 on=1 arch=0 most=3 note=- prov=0 pe=1800 gate=N
+1155 on=1 arch=3 most=1 note=- prov=0 pe=1800,c00+26c gate=N
+1156 on=1 arch=1 most=2 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=0 pe=1000 gate=N
+1157 on=0 arch=0 most=2 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=2800,c00+3c6,400+379 gate=F:ce6:ce8:1024:10ee:0:3
+1158 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000 gate=N
+1159 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1800,1300+12a,600+4b2 gate=I:gate branch target is outside module bounds
+1160 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1800,700+234 gate=I:gate site and branch target do not share valid SEH entries in this image
+1161 on=0 arch=3 most=1 note=- prov=0 pe=2000,c00+4d2 gate=F:e48:e4a:16:e60:0:5
+1162 on=1 arch=3 most=4 note=- prov=1 pe=1800 gate=N
+1163 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2800,1300+4c9 gate=F:1499:149b:16:14b1:0:5
+1164 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000,e00+2cf gate=N
+1165 on=0 arch=3 most=1 note=MFG Unlocker: external DLL active. prov=0 pe=1800,1200+486 gate=F:14ed:14ef:259:15f8:0:5
+1166 on=1 arch=0 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1167 on=1 arch=3 most=1 note=- prov=0 pe=2000 gate=N
+1168 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1169 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000,b00+d7 gate=N
+1170 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2800 gate=N
+1171 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1172 on=1 arch=3 most=4 note=Built-in MFG Unlocker active. prov=1 pe=2800 gate=N
+1173 on=1 arch=3 most=3 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=1000 gate=N
+1174 on=0 arch=3 most=5 note=Built-in MFG Unlocker active (Ada gate patched, up to 6x). prov=0 pe=none
+1175 on=1 arch=0 most=3 note=- prov=1 pe=none
+1176 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000,700+26c,900+511 gate=A2
+1177 on=1 arch=3 most=4 note=- prov=0 pe=3000 gate=N
+1178 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2800,900+222 gate=N
+1179 on=0 arch=0 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000 gate=N
+1180 on=0 arch=3 most=2 note=- prov=1 pe=2000,1100+6f,d00+2dc,1200+366 gate=A2
+1181 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2000 gate=N
+1182 on=1 arch=3 most=5 note=Built-in MFG Unlocker active (Ada gate patched, up to 6x). prov=1 pe=none
+1183 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2000,600+3cd gate=F:8ee:8f0:1024:cf6:0:5
+1184 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1000 gate=N
+1185 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1000,600+51 gate=F:63c:63e:1024:a44:1:5
+1186 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1800,f00+519,500+2cb gate=A3
+1187 on=1 arch=1 most=3 note=- prov=0 pe=3000,1100+2ed,700+2c6,600+48 gate=N
+1188 on=0 arch=1 most=4 note=- prov=1 pe=2000,1100+189 gate=F:124e:1250:16:1266:0:5
+1189 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2800,b00+3c0,e00+9a,a00+3fd gate=A2
+1190 on=0 arch=1 most=2 note=- prov=1 pe=3000,1100+138,d00+4c2 gate=N
+1191 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1000,800+2c3,400+97 gate=A2
+1192 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2800,b00+1b3 gate=F:bbf:bc1:1024:fc7:0:5
+1193 on=1 arch=3 most=5 note=Built-in MFG Unlocker active (Ada gate patched, up to 6x). prov=0 pe=2800,a00+46b gate=N
+1194 on=1 arch=3 most=5 note=- prov=0 pe=none
+1195 on=0 arch=3 most=1 note=- prov=1 pe=2800,c00+12a gate=N
+1196 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1197 on=0 arch=3 most=5 note=- prov=0 pe=none
+1198 on=0 arch=3 most=5 note=- prov=0 pe=2800 gate=N
+1199 on=0 arch=3 most=5 note=- prov=1 pe=2000,500+4b,500+4ec,1200+3ad gate=N
+1200 on=1 arch=1 most=1 note=Built-in MFG Unlocker active. prov=1 pe=3000,1200+2f9,1100+36b gate=A2
+1201 on=1 arch=1 most=1 note=- prov=1 pe=3000 gate=N
+1202 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000 gate=N
+1203 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000,1200+23e,1300+d8,b00+3f1 gate=N
+1204 on=0 arch=3 most=3 note=- prov=0 pe=1000,900+204 gate=F:a28:a2a:1024:e30:0:5
+1205 on=0 arch=3 most=3 note=Built-in MFG Unlocker active (Ada). prov=1 pe=2800 gate=N
+1206 on=0 arch=0 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1800,600+337,f00+cc,1300+e9 gate=F:f1c:f1e:16:f34:0:3
+1207 on=0 arch=3 most=5 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=none
+1208 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1209 on=1 arch=3 most=5 note=- prov=1 pe=none
+1210 on=1 arch=3 most=3 note=- prov=1 pe=2800,1200+43e gate=N
+1211 on=1 arch=3 most=5 note=- prov=0 pe=2800,1100+39e gate=N
+1212 on=0 arch=1 most=1 note=Built-in MFG Unlocker active (Ada gate patched, up to 2x). prov=1 pe=none
+1213 on=0 arch=3 most=5 note=- prov=0 pe=2800,f00+2c7,a00+3a1,800+4cc gate=N
+1214 on=0 arch=3 most=5 note=Built-in MFG Unlocker active. prov=1 pe=none
+1215 on=0 arch=3 most=5 note=- prov=1 pe=none
+1216 on=1 arch=1 most=5 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=1800 gate=N
+1217 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1218 on=0 arch=2 most=5 note=- prov=1 pe=2800,1000+109,e00+474 gate=N
+1219 on=0 arch=3 most=2 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=1 pe=1000 gate=N
+1220 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1221 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2000,800+1e2,1300+310 gate=N
+1222 on=1 arch=3 most=1 note=MFG Unlocker: Ada gate validation rejected patch (see log); held at safe cap prov=1 pe=2000,f00+113,1200+4c6,d00+4f9 gate=F:d53:d55:259:e5e:1:5
+1223 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2000,1000+98,f00+38d gate=F:f73:f75:1024:137b:1:5
+1224 on=1 arch=1 most=1 note=- prov=0 pe=2000,c00+461,1000+4f,700+dc gate=N
+1225 on=0 arch=3 most=4 note=- prov=1 pe=1000,e00+200 gate=N
+1226 on=0 arch=1 most=5 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=3000 gate=N
+1227 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1000,b00+258 gate=A2
+1228 on=1 arch=3 most=5 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=3000 gate=N
+1229 on=0 arch=1 most=1 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=1000,700+42,e00+200,b00+329 gate=F:725:727:576:96d:1:5
+1230 on=1 arch=0 most=5 note=- prov=1 pe=none
+1231 on=0 arch=1 most=1 note=- prov=0 pe=1000,b00+234,700+4d1 gate=I:gate branch target does not start with cmp r8d, 1
+1232 on=0 arch=3 most=5 note=- prov=1 pe=2800,600+14a,700+aa gate=F:64d:64f:1024:a55:0:5
+1233 on=0 arch=1 most=1 note=Built-in MFG Unlocker active. prov=0 pe=none
+1234 on=1 arch=3 most=5 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=0 pe=3000,d00+a3 gate=F:d72:d74:1024:117a:1:5
+1235 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2000 gate=N
+1236 on=0 arch=3 most=5 note=- prov=1 pe=1800,700+291 gate=N
+1237 on=1 arch=3 most=4 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=3000,d00+326 gate=A2
+1238 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000,800+3e2 gate=N
+1239 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1000 gate=N
+1240 on=1 arch=3 most=1 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1241 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000,1000+320,c00+f3 gate=F:c96:c98:16:cae:1:5
+1242 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000,a00+4f5,700+21c gate=F:837:839:576:a7f:0:5
+1243 on=1 arch=1 most=1 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=1 pe=1800,e00+386 gate=A2
+1244 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000 gate=N
+1245 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000,900+21d,600+4f8 gate=I:gate site and branch target do not share valid SEH entries in this image
+1246 on=0 arch=3 most=3 note=Built-in MFG Unlocker active (Ada). prov=0 pe=3000 gate=N
+1247 on=0 arch=3 most=1 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=0 pe=1000 gate=N
+1248 on=1 arch=3 most=5 note=Built-in MFG Unlocker active (Ada gate patched, up to 6x). prov=0 pe=none
+1249 on=0 arch=3 most=2 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=1000 gate=N
+1250 on=0 arch=3 most=1 note=- prov=1 pe=none
+1251 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1000 gate=N
+1252 on=1 arch=3 most=1 note=Built-in MFG Unlocker active. prov=0 pe=1800,d00+515,1300+10e,400+532 gate=I:gate branch target does not start with cmp r8d, 1
+1253 on=1 arch=3 most=3 note=- prov=1 pe=1800,1300+ff,b00+d0,1200+371 gate=F:14e1:14e3:259:15ec:1:5
+1254 on=1 arch=0 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000 gate=N
+1255 on=0 arch=3 most=5 note=- prov=0 pe=3000,1300+421 gate=F:133f:1341:16:1357:0:5
+1256 on=0 arch=1 most=4 note=Built-in MFG Unlocker active (Ada). prov=0 pe=1000 gate=N
+1257 on=1 arch=3 most=2 note=- prov=1 pe=3000 gate=N
+1258 on=0 arch=0 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000,a00+117,1300+13b gate=F:a90:a92:16:aa8:0:3
+1259 on=1 arch=3 most=1 note=MFG Unlocker: Ada gate validation rejected patch (see log); held at safe cap prov=0 pe=2800,e00+2c4,900+26e gate=A2
+1260 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1000,900+83,700+226,e00+200 gate=N
+1261 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1800 gate=N
+1262 on=1 arch=0 most=1 note=- prov=0 pe=1800 gate=N
+1263 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1800 gate=N
+1264 on=0 arch=3 most=1 note=MFG Unlocker: Ada gate validation rejected patch (see log); held at safe cap prov=1 pe=3000 gate=N
+1265 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1266 on=1 arch=0 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1267 on=1 arch=3 most=1 note=MFG Unlocker: external DLL active. prov=1 pe=1000 gate=N
+1268 on=1 arch=1 most=5 note=- prov=1 pe=2800,c00+48e gate=N
+1269 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2000,b00+48c,600+60 gate=F:d68:d6a:16:d80:0:5
+1270 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1000,f00+f2,b00+2da gate=A2
+1271 on=1 arch=3 most=5 note=- prov=1 pe=2800 gate=N
+1272 on=1 arch=3 most=1 note=- prov=0 pe=1800 gate=N
+1273 on=0 arch=3 most=1 note=- prov=1 pe=none
+1274 on=1 arch=3 most=1 note=Built-in MFG Unlocker active. prov=1 pe=3000,1000+23f gate=N
+1275 on=1 arch=1 most=1 note=- prov=1 pe=2000,900+495,e00+3f6 gate=A2
+1276 on=0 arch=1 most=5 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=none
+1277 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1000,b00+280 gate=N
+1278 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1279 on=1 arch=1 most=5 note=Built-in MFG Unlocker active (Ada). prov=0 pe=3000 gate=N
+1280 on=1 arch=1 most=5 note=Built-in MFG Unlocker active. prov=1 pe=none
+1281 on=0 arch=1 most=4 note=- prov=0 pe=2800,900+b8,c00+526,800+1c5 gate=A3
+1282 on=0 arch=0 most=1 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=1 pe=1800 gate=N
+1283 on=0 arch=1 most=3 note=Built-in MFG Unlocker active. prov=0 pe=none
+1284 on=1 arch=3 most=1 note=- prov=0 pe=3000,1200+172 gate=N
+1285 on=0 arch=1 most=1 note=- prov=1 pe=3000,1300+2f9 gate=N
+1286 on=1 arch=3 most=1 note=MFG Unlocker: nvngx_dlssg.dll lacks multi-frame gate (update DLSS-G to 310.7+); held at 2x prov=0 pe=1000,d00+167 gate=N
+1287 on=0 arch=3 most=1 note=- prov=0 pe=2800 gate=N
+1288 on=0 arch=3 most=2 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1289 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1000,c00+29d gate=N
+1290 on=0 arch=1 most=4 note=MFG Unlocker: external DLL active. prov=1 pe=1000 gate=N
+1291 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2000 gate=N
+1292 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2800 gate=N
+1293 on=0 arch=3 most=5 note=- prov=1 pe=1000 gate=N
+1294 on=1 arch=3 most=3 note=Built-in MFG Unlocker active. prov=0 pe=3000,e00+152,900+51a gate=N
+1295 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1296 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2800,1000+c4,500+6b gate=N
+1297 on=0 arch=1 most=1 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1298 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1800,e00+351,700+88 gate=A2
+1299 on=0 arch=3 most=3 note=- prov=0 pe=1000,f00+100 gate=N
+1300 on=0 arch=0 most=3 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=0 pe=2000,c00+314 gate=F:db5:db7:1024:11bd:0:3
+1301 on=0 arch=3 most=3 note=- prov=1 pe=3000,a00+44e gate=N
+1302 on=0 arch=3 most=2 note=- prov=1 pe=3000,1000+b7,1100+3a2 gate=N
+1303 on=1 arch=0 most=1 note=- prov=0 pe=1000 gate=N
+1304 on=1 arch=3 most=5 note=Built-in MFG Unlocker active. prov=1 pe=2000 gate=N
+1305 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1000,600+82 gate=N
+1306 on=1 arch=0 most=1 note=Built-in MFG Unlocker active. prov=0 pe=none
+1307 on=0 arch=3 most=5 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=1 pe=1000,900+434,700+a9 gate=N
+1308 on=0 arch=3 most=5 note=- prov=0 pe=2000,b00+45d,400+12b gate=N
+1309 on=0 arch=1 most=2 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=none
+1310 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1000,d00+2c7,700+45f gate=N
+1311 on=0 arch=3 most=1 note=MFG Unlocker: Ada gate validation rejected patch (see log); held at safe cap prov=1 pe=3000,400+37b,e00+3f7 gate=A2
+1312 on=0 arch=3 most=5 note=- prov=1 pe=2000,1300+27e,1300+29d,900+484 gate=A2
+1313 on=1 arch=0 most=5 note=Built-in MFG Unlocker active (Ada gate patched, up to 6x). prov=1 pe=1800,c00+4da,d00+14d,c00+514 gate=A2
+1314 on=0 arch=3 most=3 note=Built-in MFG Unlocker active. prov=1 pe=2000,600+263 gate=F:658:65a:1008:a50:0:3
+1315 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1316 on=1 arch=1 most=2 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1317 on=1 arch=3 most=1 note=MFG Unlocker: Ada gate validation rejected patch (see log); held at safe cap prov=1 pe=1800,b00+224 gate=F:b64:b66:576:dac:0:3
+1318 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000,900+3c9,900+207 gate=N
+1319 on=1 arch=1 most=1 note=Built-in MFG Unlocker active (Ada gate patched, up to 2x). prov=0 pe=1800,400+442,800+307 gate=F:aa8:aaa:1024:eb0:0:5
+1320 on=0 arch=3 most=2 note=Built-in MFG Unlocker active (Ada gate patched, up to 3x). prov=0 pe=2800,800+115,900+17f gate=N
+1321 on=1 arch=3 most=4 note=- prov=0 pe=3000 gate=N
+1322 on=0 arch=3 most=1 note=Built-in MFG Unlocker active. prov=1 pe=2000,d00+432,e00+3a7,1300+531 gate=A3
+1323 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2800 gate=N
+1324 on=0 arch=3 most=1 note=- prov=0 pe=3000,b00+4c2,400+1c4 gate=A2
+1325 on=0 arch=3 most=5 note=- prov=0 pe=1000 gate=N
+1326 on=0 arch=3 most=1 note=- prov=1 pe=none
+1327 on=0 arch=3 most=5 note=Built-in MFG Unlocker active. prov=1 pe=2800,1300+24d gate=N
+1328 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2000 gate=N
+1329 on=0 arch=3 most=1 note=MFG Unlocker: nvngx_dlssg.dll lacks multi-frame gate (update DLSS-G to 310.7+); held at 2x prov=0 pe=2800 gate=N
+1330 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2800,1100+33b,800+177 gate=N
+1331 on=0 arch=3 most=5 note=Built-in MFG Unlocker active. prov=1 pe=none
+1332 on=1 arch=1 most=2 note=MFG Unlocker: external DLL active. prov=1 pe=2000,f00+462,800+216 gate=N
+1333 on=0 arch=3 most=4 note=- prov=0 pe=2000,d00+3c6 gate=I:gate site and branch target do not share valid SEH entries in this image
+1334 on=0 arch=3 most=4 note=- prov=0 pe=none
+1335 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000,400+535 gate=N
+1336 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1337 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1800,e00+355 gate=F:1013:1015:1008:140b:1:5
+1338 on=1 arch=3 most=1 note=- prov=1 pe=2800,c00+2be,f00+14b,700+2dd gate=F:92e:930:1024:d36:0:5
+1339 on=1 arch=1 most=2 note=MFG Unlocker: external DLL active. prov=0 pe=3000,500+4bd gate=N
+1340 on=0 arch=3 most=1 note=- prov=0 pe=none
+1341 on=0 arch=1 most=5 note=Built-in MFG Unlocker active. prov=1 pe=2000,f00+2c1,a00+182 gate=A2
+1342 on=1 arch=1 most=1 note=- prov=1 pe=none
+1343 on=0 arch=3 most=5 note=Built-in MFG Unlocker active. prov=1 pe=none
+1344 on=0 arch=0 most=1 note=Built-in MFG Unlocker active (Ada gate patched, up to 2x). prov=0 pe=1000 gate=N
+1345 on=0 arch=3 most=3 note=- prov=0 pe=none
+1346 on=0 arch=3 most=5 note=- prov=0 pe=1800 gate=N
+1347 on=1 arch=0 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000 gate=N
+1348 on=1 arch=1 most=2 note=- prov=1 pe=1800,e00+101,1300+2d0,f00+130 gate=A2
+1349 on=0 arch=1 most=4 note=Built-in MFG Unlocker active (Ada gate patched, up to 5x). prov=1 pe=3000 gate=N
+1350 on=0 arch=3 most=5 note=Built-in MFG Unlocker active. prov=1 pe=2000 gate=N
+1351 on=0 arch=1 most=1 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=2800,1100+4bc gate=I:gate site and branch target do not share valid SEH entries in this image
+1352 on=1 arch=1 most=3 note=Built-in MFG Unlocker active (Ada). prov=1 pe=2800,e00+71,1300+27f gate=F:e24:e26:1008:121c:0:5
+1353 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1800 gate=N
+1354 on=1 arch=3 most=5 note=- prov=1 pe=1800,f00+353 gate=A2
+1355 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000,1100+36c,b00+1a9 gate=N
+1356 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1357 on=0 arch=3 most=2 note=- prov=0 pe=2000 gate=N
+1358 on=1 arch=1 most=3 note=Built-in MFG Unlocker active (Ada gate patched, up to 4x). prov=1 pe=3000,1000+475 gate=N
+1359 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1360 on=0 arch=3 most=5 note=Built-in MFG Unlocker active. prov=0 pe=2800,e00+40f,1100+3b0,a00+59 gate=F:1421:1423:259:152c:0:5
+1361 on=0 arch=3 most=5 note=- prov=0 pe=1000,a00+fc,600+ee gate=N
+1362 on=1 arch=3 most=5 note=- prov=0 pe=1800,1300+1e4 gate=N
+1363 on=0 arch=1 most=2 note=MFG Unlocker: external DLL active. prov=0 pe=3000,a00+48b,1200+6d gate=A3
+1364 on=0 arch=3 most=1 note=- prov=0 pe=3000,1000+451 gate=N
+1365 on=1 arch=3 most=5 note=- prov=0 pe=1800 gate=N
+1366 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1000 gate=N
+1367 on=0 arch=1 most=2 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=none
+1368 on=1 arch=3 most=3 note=MFG Unlocker: external DLL active. prov=1 pe=1800,1300+102,400+2be,600+2a1 gate=N
+1369 on=0 arch=1 most=3 note=- prov=1 pe=2800,1300+481,900+302 gate=A3
+1370 on=1 arch=1 most=4 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1371 on=1 arch=3 most=5 note=- prov=0 pe=2000,f00+4f9 gate=N
+1372 on=1 arch=3 most=5 note=- prov=0 pe=2000 gate=N
+1373 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1800,b00+33b,1100+1cf gate=F:c5a:c5c:1024:1062:0:5
+1374 on=0 arch=1 most=2 note=- prov=0 pe=none
+1375 on=0 arch=3 most=2 note=Built-in MFG Unlocker active. prov=0 pe=1000 gate=N
+1376 on=1 arch=3 most=1 note=MFG Unlocker: external DLL active. prov=0 pe=2000,400+480,900+1e2 gate=I:gate branch target does not start with cmp r8d, 1
+1377 on=1 arch=3 most=1 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=0 pe=none
+1378 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1379 on=0 arch=3 most=5 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=1 pe=none
+1380 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1000,800+2e4,c00+400,800+3ff gate=N
+1381 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2800,b00+36b gate=I:gate site and branch target do not share valid SEH entries in this image
+1382 on=1 arch=0 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2000,700+272,1300+4b1,500+40e gate=N
+1383 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1384 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1800,1000+2d5 gate=N
+1385 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2000,1000+191 gate=N
+1386 on=1 arch=3 most=1 note=MFG Unlocker: external DLL active. prov=0 pe=3000 gate=N
+1387 on=0 arch=1 most=5 note=Built-in MFG Unlocker active (Ada gate patched, up to 6x). prov=0 pe=3000 gate=N
+1388 on=1 arch=3 most=4 note=- prov=1 pe=none
+1389 on=1 arch=1 most=3 note=- prov=1 pe=3000,c00+483,c00+c5 gate=N
+1390 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1000,800+e6 gate=F:800:802:576:a48:0:5
+1391 on=0 arch=0 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1392 on=1 arch=0 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1393 on=0 arch=3 most=5 note=- prov=0 pe=2000,d00+342,600+4f9,500+3cb gate=A2
+1394 on=0 arch=3 most=5 note=- prov=0 pe=1000 gate=N
+1395 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1000,800+46b gate=N
+1396 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1397 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000 gate=N
+1398 on=1 arch=3 most=4 note=Built-in MFG Unlocker active. prov=0 pe=2800 gate=N
+1399 on=1 arch=3 most=1 note=MFG Unlocker: external DLL active. prov=1 pe=1800 gate=N
+1400 on=1 arch=3 most=5 note=Built-in MFG Unlocker active (Ada). prov=1 pe=2000 gate=N
+1401 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2800 gate=N
+1402 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1403 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000 gate=N
+1404 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2000,800+320 gate=I:gate branch target does not start with cmp r8d, 1
+1405 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1406 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1000,900+38f gate=F:a7b:a7d:16:a93:1:3
+1407 on=0 arch=1 most=4 note=- prov=1 pe=none
+1408 on=1 arch=0 most=2 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=0 pe=1000,e00+200,d00+c3 gate=N
+1409 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000,d00+314 gate=N
+1410 on=1 arch=1 most=5 note=Built-in MFG Unlocker active. prov=1 pe=2000,900+279 gate=N
+1411 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2000 gate=N
+1412 on=1 arch=3 most=1 note=- prov=0 pe=2000,d00+3f7 gate=N
+1413 on=0 arch=3 most=3 note=- prov=1 pe=2800,d00+26d,1300+223 gate=N
+1414 on=1 arch=3 most=3 note=Built-in MFG Unlocker active (Ada gate patched, up to 4x). prov=0 pe=1800 gate=N
+1415 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000 gate=N
+1416 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1000,f00+100 gate=I:gate branch target is outside module bounds
+1417 on=0 arch=3 most=5 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=0 pe=2000,500+2f4 gate=I:gate branch target does not start with cmp r8d, 1
+1418 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000 gate=N
+1419 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2800,e00+125,a00+133 gate=F:f12:f14:16:f2a:1:3
+1420 on=0 arch=3 most=1 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=1000,b00+23c,e00+54 gate=I:gate branch target does not start with cmp r8d, 1
+1421 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000,b00+130 gate=N
+1422 on=1 arch=3 most=3 note=- prov=1 pe=none
+1423 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2800 gate=N
+1424 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1425 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000,f00+36b,900+31a gate=F:faa:fac:1008:13a2:0:5
+1426 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2000 gate=N
+1427 on=0 arch=3 most=1 note=- prov=0 pe=3000,900+2e6,900+21e gate=A2
+1428 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2000 gate=N
+1429 on=0 arch=0 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2800 gate=N
+1430 on=0 arch=1 most=4 note=- prov=1 pe=3000 gate=N
+1431 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1432 on=0 arch=3 most=5 note=Built-in MFG Unlocker active. prov=1 pe=2800,d00+4e7,c00+129,1200+2c6 gate=A2
+1433 on=1 arch=3 most=5 note=- prov=0 pe=3000,700+16b,e00+227,f00+e8 gate=F:e79:e7b:16:e91:0:5
+1434 on=0 arch=1 most=4 note=- prov=1 pe=2000,e00+355,700+3e3 gate=N
+1435 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2000 gate=N
+1436 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1800,400+11e,800+2b4 gate=A2
+1437 on=0 arch=0 most=1 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=0 pe=none
+1438 on=1 arch=1 most=1 note=MFG Unlocker: external DLL active. prov=1 pe=2000,1300+291 gate=I:gate site and branch target do not share valid SEH entries in this image
+1439 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2000,1200+2f4,800+4c gate=A3
+1440 on=0 arch=1 most=4 note=- prov=1 pe=1000 gate=N
+1441 on=1 arch=0 most=5 note=- prov=0 pe=1000 gate=N
+1442 on=1 arch=1 most=4 note=- prov=1 pe=none
+1443 on=1 arch=3 most=3 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=none
+1444 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1800 gate=N
+1445 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000,1100+239,1100+91,1200+9e gate=A2
+1446 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2800,500+38e,1000+375 gate=N
+1447 on=1 arch=3 most=2 note=Built-in MFG Unlocker active. prov=0 pe=none
+1448 on=1 arch=3 most=5 note=- prov=0 pe=3000 gate=N
+1449 on=0 arch=1 most=5 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=0 pe=none
+1450 on=0 arch=3 most=3 note=MFG Unlocker: external DLL active. prov=0 pe=1800,e00+514,f00+450 gate=A2
+1451 on=1 arch=2 most=5 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=1 pe=3000,1100+3c1 gate=N
+1452 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000 gate=N
+1453 on=0 arch=1 most=1 note=MFG Unlocker: external DLL active. prov=1 pe=1000 gate=N
+1454 on=1 arch=0 most=5 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=1 pe=2800,900+19e gate=N
+1455 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1800,e00+48a,1300+37f gate=F:166a:166c:259:1775:0:3
+1456 on=0 arch=1 most=4 note=- prov=1 pe=2800,1200+4e3,a00+20d,d00+4ae gate=I:gate branch target does not start with cmp r8d, 1
+1457 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2800,1000+103,a00+1b7 gate=A3
+1458 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1459 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1460 on=1 arch=3 most=3 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=1800 gate=N
+1461 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1462 on=0 arch=3 most=1 note=MFG Unlocker: Ada gate validation rejected patch (see log); held at safe cap prov=1 pe=1000 gate=N
+1463 on=1 arch=1 most=4 note=Built-in MFG Unlocker active. prov=1 pe=2800,600+3f8,1200+51f,1300+4b8 gate=I:gate site and branch target do not share valid SEH entries in this image
+1464 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1465 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000 gate=N
+1466 on=1 arch=3 most=5 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=none
+1467 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2800 gate=N
+1468 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000,c00+480,1300+504,1200+ee gate=I:gate site and branch target do not share valid SEH entries in this image
+1469 on=0 arch=3 most=1 note=- prov=1 pe=none
+1470 on=0 arch=3 most=1 note=Built-in MFG Unlocker active. prov=1 pe=none
+1471 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1000 gate=N
+1472 on=0 arch=3 most=4 note=Built-in MFG Unlocker active. prov=1 pe=1000,900+ab gate=F:92f:931:259:a3a:0:5
+1473 on=1 arch=1 most=3 note=Built-in MFG Unlocker active (Ada gate patched, up to 4x). prov=1 pe=none
+1474 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000,b00+319,1300+22c gate=F:13ae:13b0:1024:17b6:0:5
+1475 on=0 arch=2 most=1 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=1800 gate=N
+1476 on=0 arch=3 most=5 note=- prov=1 pe=none
+1477 on=0 arch=3 most=1 note=- prov=0 pe=2000 gate=N
+1478 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2000 gate=N
+1479 on=1 arch=1 most=5 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=1000 gate=N
+1480 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1800,800+9d gate=I:gate branch target does not start with cmp r8d, 1
+1481 on=1 arch=3 most=1 note=MFG Unlocker: Ada gate validation rejected patch (see log); held at safe cap prov=1 pe=none
+1482 on=1 arch=1 most=4 note=- prov=0 pe=2800 gate=N
+1483 on=1 arch=3 most=1 note=MFG Unlocker: Ada gate validation rejected patch (see log); held at safe cap prov=0 pe=none
+1484 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1800 gate=N
+1485 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1486 on=1 arch=1 most=1 note=- prov=1 pe=2000,1300+1a2 gate=N
+1487 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2800,800+2c9,700+530 gate=N
+1488 on=1 arch=3 most=5 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=2000,a00+499,1000+3c5,600+29e gate=I:gate site and branch target do not share valid SEH entries in this image
+1489 on=0 arch=3 most=1 note=- prov=1 pe=2800,b00+2d2,c00+478,e00+98 gate=A2
+1490 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1491 on=0 arch=3 most=5 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=3000,800+523 gate=N
+1492 on=0 arch=3 most=5 note=- prov=0 pe=2800,800+296 gate=N
+1493 on=0 arch=3 most=3 note=- prov=1 pe=1800,1000+40a gate=N
+1494 on=0 arch=1 most=5 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=none
+1495 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000,1100+47e,e00+1aa gate=I:gate site and branch target do not share valid SEH entries in this image
+1496 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1497 on=1 arch=1 most=1 note=- prov=1 pe=1000 gate=N
+1498 on=0 arch=3 most=1 note=- prov=1 pe=1000,f00+100 gate=N
+1499 on=0 arch=3 most=5 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=1800 gate=N
+1500 on=1 arch=0 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1000 gate=N
+1501 on=1 arch=3 most=1 note=- prov=1 pe=none
+1502 on=0 arch=1 most=1 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=1 pe=2000 gate=N
+1503 on=0 arch=3 most=3 note=Built-in MFG Unlocker active. prov=1 pe=2800 gate=N
+1504 on=1 arch=3 most=1 note=- prov=1 pe=none
+1505 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2000,1000+4e6 gate=N
+1506 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1800,1300+198,400+3af gate=F:136a:136c:576:15b2:1:3
+1507 on=0 arch=3 most=4 note=Built-in MFG Unlocker active (Ada gate patched, up to 5x). prov=0 pe=2800,700+88,1300+148 gate=N
+1508 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000 gate=N
+1509 on=0 arch=1 most=1 note=Built-in MFG Unlocker active. prov=0 pe=3000 gate=N
+1510 on=0 arch=0 most=2 note=- prov=1 pe=none
+1511 on=0 arch=3 most=5 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=2800 gate=N
+1512 on=1 arch=3 most=1 note=Built-in MFG Unlocker active. prov=1 pe=2000 gate=N
+1513 on=0 arch=1 most=1 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=0 pe=1800,1300+2f9,700+482,e00+2c2 gate=N
+1514 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1515 on=0 arch=3 most=5 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=3000,700+b7 gate=N
+1516 on=0 arch=0 most=5 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=3000,700+467,d00+1b2 gate=N
+1517 on=0 arch=1 most=3 note=Built-in MFG Unlocker active. prov=0 pe=none
+1518 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000,b00+32c,500+4b,b00+359 gate=N
+1519 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2000,1100+3e9,d00+8c gate=N
+1520 on=0 arch=1 most=5 note=Built-in MFG Unlocker active. prov=0 pe=none
+1521 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1800,b00+4e9 gate=F:c8e:c90:1024:1096:0:5
+1522 on=0 arch=3 most=2 note=- prov=1 pe=2800 gate=N
+1523 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2000 gate=N
+1524 on=0 arch=1 most=2 note=- prov=1 pe=none
+1525 on=0 arch=1 most=3 note=- prov=0 pe=none
+1526 on=0 arch=1 most=2 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1527 on=1 arch=1 most=5 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=1000 gate=N
+1528 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1529 on=1 arch=3 most=5 note=Built-in MFG Unlocker active. prov=1 pe=1000,400+2da gate=N
+1530 on=0 arch=3 most=5 note=Built-in MFG Unlocker active. prov=1 pe=3000 gate=N
+1531 on=0 arch=1 most=1 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=2000 gate=N
+1532 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1000 gate=N
+1533 on=1 arch=3 most=3 note=Built-in MFG Unlocker active (Ada gate patched, up to 4x). prov=1 pe=2000 gate=N
+1534 on=0 arch=1 most=5 note=- prov=1 pe=3000,1000+10e gate=N
+1535 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1800,a00+47d gate=N
+1536 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2800,900+2fc,600+71,b00+351 gate=N
+1537 on=1 arch=3 most=5 note=- prov=0 pe=3000,1000+262 gate=N
+1538 on=1 arch=3 most=4 note=Built-in MFG Unlocker active (Ada gate patched, up to 5x). prov=1 pe=none
+1539 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000 gate=N
+1540 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1541 on=0 arch=3 most=1 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=0 pe=1800 gate=N
+1542 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000,500+46b,1100+438 gate=A2
+1543 on=0 arch=3 most=1 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1544 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1800,700+3ae gate=F:9dc:9de:1008:dd4:0:3
+1545 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1800,600+51a,b00+144,400+52e gate=N
+1546 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2800,800+433 gate=I:gate site and branch target do not share valid SEH entries in this image
+1547 on=1 arch=3 most=5 note=Built-in MFG Unlocker active (Ada gate patched, up to 6x). prov=0 pe=1800,a00+401 gate=I:gate site and branch target do not share valid SEH entries in this image
+1548 on=1 arch=3 most=3 note=- prov=0 pe=none
+1549 on=1 arch=3 most=3 note=MFG Unlocker: external DLL active. prov=0 pe=2000 gate=N
+1550 on=0 arch=3 most=1 note=Built-in MFG Unlocker active. prov=0 pe=1800,a00+536,1200+476 gate=I:gate branch target does not start with cmp r8d, 1
+1551 on=0 arch=3 most=5 note=- prov=1 pe=none
+1552 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1800,400+170,1300+4fb gate=F:53e:540:1024:946:0:3
+1553 on=0 arch=3 most=5 note=- prov=0 pe=1000 gate=N
+1554 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2800 gate=N
+1555 on=0 arch=3 most=5 note=- prov=1 pe=none
+1556 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1800 gate=N
+1557 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2000 gate=N
+1558 on=1 arch=3 most=5 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=2000,f00+4a8 gate=I:gate branch target does not start with cmp r8d, 1
+1559 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1800,d00+3df,a00+45f,400+4cb gate=A2
+1560 on=1 arch=3 most=5 note=- prov=0 pe=1800 gate=N
+1561 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1000 gate=N
+1562 on=1 arch=3 most=3 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=2800,b00+3b7 gate=F:b02:b04:16:b1a:0:3
+1563 on=0 arch=1 most=5 note=- prov=0 pe=2800,1100+51a gate=F:15e4:15e6:576:182c:0:3
+1564 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000,900+481,e00+495 gate=I:gate branch target does not start with cmp r8d, 1
+1565 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2800,f00+436 gate=N
+1566 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1000,500+480 gate=N
+1567 on=1 arch=1 most=5 note=- prov=0 pe=2000,e00+1c3,f00+80 gate=A2
+1568 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1569 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000,800+42f,1000+343 gate=N
+1570 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1571 on=0 arch=1 most=4 note=MFG Unlocker: external DLL active. prov=1 pe=2000,b00+3b1,c00+f4 gate=N
+1572 on=1 arch=3 most=5 note=Built-in MFG Unlocker active. prov=0 pe=none
+1573 on=0 arch=3 most=4 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=none
+1574 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2000 gate=N
+1575 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1000 gate=N
+1576 on=0 arch=3 most=5 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=1 pe=1000,a00+1d4,a00+1a5 gate=N
+1577 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2000 gate=N
+1578 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000 gate=N
+1579 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1800 gate=N
+1580 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000,1200+10a gate=F:1263:1265:1024:166b:0:5
+1581 on=1 arch=3 most=5 note=- prov=1 pe=2000,e00+4d3,1200+90 gate=I:gate branch target does not start with cmp r8d, 1
+1582 on=0 arch=2 most=5 note=Built-in MFG Unlocker active (Ada gate patched, up to 6x). prov=1 pe=1000,500+37e gate=I:gate branch target does not start with cmp r8d, 1
+1583 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1584 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1585 on=0 arch=1 most=4 note=MFG Unlocker: external DLL active. prov=0 pe=1000 gate=N
+1586 on=1 arch=1 most=4 note=MFG Unlocker: external DLL active. prov=1 pe=1800,1300+221 gate=F:137e:1380:1024:1786:0:5
+1587 on=1 arch=3 most=5 note=Built-in MFG Unlocker active (Ada gate patched, up to 6x). prov=0 pe=2800,400+94,400+4f3 gate=N
+1588 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1589 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2800,1200+289 gate=N
+1590 on=0 arch=3 most=5 note=- prov=0 pe=2800,a00+40a gate=N
+1591 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2000 gate=N
+1592 on=1 arch=0 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1593 on=1 arch=3 most=3 note=MFG Unlocker: external DLL active. prov=0 pe=3000,c00+476,f00+169,e00+38b gate=A3
+1594 on=1 arch=3 most=2 note=- prov=0 pe=1800 gate=N
+1595 on=1 arch=3 most=1 note=- prov=1 pe=none
+1596 on=0 arch=3 most=5 note=Built-in MFG Unlocker active. prov=1 pe=3000,f00+2c6 gate=I:gate site and branch target do not share valid SEH entries in this image
+1597 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1598 on=0 arch=1 most=1 note=- prov=0 pe=1000 gate=N
+1599 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2000,e00+4ce gate=N
+1600 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2000,800+2de,1100+4b7,700+315 gate=F:1531:1533:1008:1929:0:5
+1601 on=0 arch=1 most=5 note=- prov=0 pe=none
+1602 on=1 arch=3 most=2 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=0 pe=1000,e00+200 gate=N
+1603 on=0 arch=3 most=5 note=- prov=0 pe=3000 gate=N
+1604 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000 gate=N
+1605 on=0 arch=3 most=3 note=- prov=0 pe=3000,e00+18f,1200+4dc gate=N
+1606 on=1 arch=3 most=3 note=Built-in MFG Unlocker active. prov=1 pe=none
+1607 on=0 arch=3 most=5 note=- prov=0 pe=1800,1200+eb gate=F:123f:1241:1008:1637:0:3
+1608 on=0 arch=3 most=1 note=Built-in MFG Unlocker active. prov=0 pe=1000 gate=N
+1609 on=1 arch=1 most=3 note=- prov=0 pe=none
+1610 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2000,800+1e0 gate=N
+1611 on=0 arch=3 most=2 note=- prov=1 pe=1800,700+143 gate=N
+1612 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1613 on=1 arch=3 most=2 note=- prov=1 pe=1000,a00+4c2,700+d8,e00+200 gate=I:gate branch target does not start with cmp r8d, 1
+1614 on=1 arch=3 most=3 note=- prov=0 pe=2000,700+92,800+46f gate=I:gate branch target does not start with cmp r8d, 1
+1615 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1616 on=1 arch=2 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1617 on=0 arch=3 most=5 note=Built-in MFG Unlocker active. prov=0 pe=2000,900+97,f00+3a8 gate=A2
+1618 on=0 arch=1 most=4 note=MFG Unlocker: external DLL active. prov=1 pe=1800,900+2ca,a00+e0 gate=A4
+1619 on=0 arch=3 most=1 note=Built-in MFG Unlocker active (Ada gate patched, up to 2x). prov=0 pe=1000,500+32a,c00+34c gate=F:556:558:1024:95e:0:3
+1620 on=0 arch=1 most=2 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1621 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1622 on=1 arch=3 most=5 note=- prov=0 pe=3000,c00+31a,500+494,800+d2 gate=N
+1623 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1624 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1625 on=1 arch=1 most=5 note=- prov=0 pe=none
+1626 on=1 arch=3 most=2 note=- prov=1 pe=2000,1000+43a,1000+240 gate=F:132b:132d:1008:1723:0:5
+1627 on=0 arch=3 most=1 note=MFG Unlocker: external DLL active. prov=0 pe=3000,500+364 gate=N
+1628 on=1 arch=3 most=1 note=MFG Unlocker: external DLL active. prov=0 pe=2000 gate=N
+1629 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1630 on=1 arch=3 most=5 note=- prov=1 pe=1800 gate=N
+1631 on=0 arch=3 most=2 note=- prov=0 pe=1800 gate=N
+1632 on=0 arch=3 most=2 note=- prov=0 pe=none
+1633 on=1 arch=3 most=1 note=MFG Unlocker: external DLL active. prov=0 pe=1000,400+383,a00+ba gate=F:74d:74f:1008:b45:0:5
+1634 on=0 arch=1 most=2 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1635 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1636 on=1 arch=3 most=2 note=- prov=0 pe=1800,f00+15d gate=I:gate site and branch target do not share valid SEH entries in this image
+1637 on=1 arch=3 most=5 note=Built-in MFG Unlocker active. prov=0 pe=2800 gate=N
+1638 on=1 arch=3 most=1 note=- prov=0 pe=none
+1639 on=0 arch=3 most=1 note=- prov=1 pe=none
+1640 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1641 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1000 gate=N
+1642 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2800,700+279,a00+4b8 gate=I:gate branch target does not start with cmp r8d, 1
+1643 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1000 gate=N
+1644 on=0 arch=3 most=5 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=1 pe=1800,f00+179,700+c2 gate=N
+1645 on=1 arch=3 most=1 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=0 pe=2000,b00+4bd gate=I:gate site and branch target do not share valid SEH entries in this image
+1646 on=0 arch=3 most=5 note=- prov=1 pe=1000,d00+119 gate=F:d00:d02:16:d18:0:3
+1647 on=0 arch=3 most=1 note=- prov=1 pe=3000,f00+259,900+1e4,b00+2500 gate=N
+1648 on=0 arch=3 most=4 note=- prov=1 pe=2800 gate=N
+1649 on=0 arch=1 most=4 note=- prov=0 pe=1800,700+12f gate=F:721:723:16:739:0:5
+1650 on=1 arch=3 most=5 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=1 pe=2000,a00+1c5,1000+9c,b00+e0 gate=N
+1651 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2000,700+2c5,b00+ce,800+117 gate=N
+1652 on=1 arch=3 most=1 note=- prov=0 pe=2800 gate=N
+1653 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2800,1200+2ef,d00+2f5 gate=F:e74:e76:1024:127c:0:5
+1654 on=0 arch=3 most=2 note=Built-in MFG Unlocker active. prov=1 pe=none
+1655 on=0 arch=3 most=1 note=MFG Unlocker: external DLL active. prov=0 pe=1800 gate=N
+1656 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1800,600+295 gate=F:6ba:6bc:1008:ab2:1:3
+1657 on=0 arch=3 most=1 note=MFG Unlocker: external DLL active. prov=1 pe=3000,600+516 gate=F:9df:9e1:16:9f7:0:3
+1658 on=0 arch=1 most=4 note=- prov=1 pe=2000 gate=N
+1659 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000 gate=N
+1660 on=1 arch=0 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1661 on=0 arch=3 most=1 note=Built-in MFG Unlocker active. prov=0 pe=2800,e00+464 gate=N
+1662 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1663 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2000 gate=N
+1664 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1665 on=1 arch=3 most=1 note=- prov=1 pe=2000 gate=N
+1666 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000,a00+24a,700+4d6 gate=N
+1667 on=1 arch=3 most=2 note=MFG Unlocker: external DLL active. prov=0 pe=2000,d00+222,400+4fe gate=I:gate branch target does not start with cmp r8d, 1
+1668 on=1 arch=3 most=2 note=- prov=0 pe=3000 gate=N
+1669 on=1 arch=3 most=5 note=- prov=1 pe=2000,f00+332,900+1ce gate=F:a8c:a8e:1024:e94:1:3
+1670 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1000 gate=N
+1671 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1000,a00+1ee,f00+100 gate=A2
+1672 on=0 arch=3 most=5 note=- prov=0 pe=1000,700+39a,900+474 gate=N
+1673 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1674 on=0 arch=3 most=3 note=- prov=1 pe=1000 gate=N
+1675 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2000 gate=N
+1676 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2800,400+29d,c00+d0 gate=F:c76:c78:259:d81:1:3
+1677 on=0 arch=3 most=5 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=0 pe=none
+1678 on=1 arch=3 most=1 note=- prov=0 pe=1800,a00+16c gate=F:ad6:ad8:576:d1e:0:5
+1679 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1680 on=1 arch=0 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1681 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1682 on=1 arch=1 most=1 note=- prov=0 pe=1000,400+500,500+4a6 gate=I:gate branch target does not start with cmp r8d, 1
+1683 on=0 arch=0 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1000 gate=N
+1684 on=0 arch=3 most=5 note=- prov=0 pe=3000,700+2b0,1100+37d,500+10a gate=N
+1685 on=1 arch=1 most=1 note=- prov=0 pe=none
+1686 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2000,900+185,b00+67 gate=N
+1687 on=0 arch=3 most=5 note=Built-in MFG Unlocker active. prov=1 pe=2800,b00+2b5,700+396 gate=F:79d:79f:16:7b5:1:3
+1688 on=1 arch=3 most=5 note=- prov=0 pe=2000 gate=N
+1689 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000,1300+3e1,c00+486,400+1f9 gate=A3
+1690 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2000,1200+12f gate=N
+1691 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2800 gate=N
+1692 on=0 arch=3 most=5 note=- prov=1 pe=1800,d00+44a,c00+223,800+107 gate=N
+1693 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2800 gate=N
+1694 on=1 arch=3 most=4 note=- prov=0 pe=none
+1695 on=0 arch=3 most=1 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=none
+1696 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000 gate=N
+1697 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1698 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2000,f00+29c,700+223 gate=F:1020:1022:259:112b:0:5
+1699 on=0 arch=3 most=5 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=none
+1700 on=1 arch=3 most=4 note=- prov=0 pe=none
+1701 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1000,400+261 gate=N
+1702 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1703 on=1 arch=3 most=1 note=- prov=1 pe=none
+1704 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000 gate=N
+1705 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1706 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2000,1100+3ea,900+c0,600+2df gate=N
+1707 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1000 gate=N
+1708 on=1 arch=2 most=5 note=- prov=1 pe=none
+1709 on=1 arch=0 most=5 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=none
+1710 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1711 on=1 arch=1 most=5 note=- prov=1 pe=3000,d00+2ef,f00+47b,1200+499 gate=A2
+1712 on=0 arch=0 most=5 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=1 pe=2000,d00+3d8 gate=N
+1713 on=0 arch=1 most=1 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=1 pe=2800 gate=N
+1714 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1800,900+11e gate=N
+1715 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2800,900+2a9 gate=I:gate site and branch target do not share valid SEH entries in this image
+1716 on=1 arch=0 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1800 gate=N
+1717 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1718 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2000,900+17f gate=N
+1719 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1000,a00+39a gate=F:a73:a75:576:cbb:1:3
+1720 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1721 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1722 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1723 on=0 arch=3 most=2 note=- prov=1 pe=1000,e00+200 gate=N
+1724 on=0 arch=1 most=5 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=none
+1725 on=1 arch=1 most=5 note=- prov=1 pe=none
+1726 on=0 arch=3 most=5 note=- prov=0 pe=none
+1727 on=1 arch=3 most=2 note=- prov=1 pe=1800 gate=N
+1728 on=0 arch=3 most=1 note=- prov=0 pe=3000,1000+78 gate=N
+1729 on=0 arch=3 most=5 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=1800 gate=N
+1730 on=0 arch=3 most=1 note=MFG Unlocker: nvngx_dlssg.dll lacks multi-frame gate (update DLSS-G to 310.7+); held at 2x prov=0 pe=none
+1731 on=0 arch=3 most=4 note=MFG Unlocker: external DLL active. prov=0 pe=2800,d00+cd gate=N
+1732 on=0 arch=3 most=5 note=- prov=0 pe=1000 gate=N
+1733 on=0 arch=3 most=1 note=- prov=1 pe=none
+1734 on=0 arch=1 most=5 note=- prov=0 pe=none
+1735 on=0 arch=3 most=3 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=2800,1200+422 gate=N
+1736 on=0 arch=0 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1737 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000,f00+538 gate=N
+1738 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1000,c00+2c4 gate=A2
+1739 on=1 arch=3 most=3 note=- prov=0 pe=1800,1000+27d,c00+395,800+523 gate=A2
+1740 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2000,b00+1c1 gate=F:bad:baf:576:df5:1:5
+1741 on=0 arch=1 most=1 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=0 pe=2800,500+42,b00+1cf gate=A2
+1742 on=1 arch=0 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1743 on=0 arch=3 most=1 note=- prov=0 pe=3000,f00+2ae gate=N
+1744 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1000,e00+200 gate=N
+1745 on=0 arch=3 most=4 note=MFG Unlocker: external DLL active. prov=1 pe=1800,800+32e gate=N
+1746 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1800,b00+ba gate=N
+1747 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2000 gate=N
+1748 on=0 arch=0 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1800,d00+44,500+278 gate=A2
+1749 on=1 arch=3 most=1 note=MFG Unlocker: external DLL active. prov=0 pe=3000,700+bd,1200+486 gate=N
+1750 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2000,400+a2,1000+76 gate=F:421:423:259:52c:0:3
+1751 on=1 arch=3 most=1 note=Built-in MFG Unlocker active. prov=0 pe=1000 gate=N
+1752 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1000,700+a0 gate=N
+1753 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2000 gate=N
+1754 on=1 arch=1 most=1 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=0 pe=2000 gate=N
+1755 on=0 arch=0 most=5 note=- prov=0 pe=2800,1100+4b7,900+45e gate=F:1304:1306:576:154c:0:3
+1756 on=0 arch=1 most=3 note=MFG Unlocker: external DLL active. prov=0 pe=2800,1200+277 gate=N
+1757 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1000,500+15e gate=I:gate branch target does not start with cmp r8d, 1
+1758 on=1 arch=3 most=3 note=- prov=1 pe=1000 gate=N
+1759 on=0 arch=1 most=1 note=MFG Unlocker: external DLL active. prov=0 pe=1800,b00+299 gate=I:gate branch target does not start with cmp r8d, 1
+1760 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2000,d00+4bf,1300+178,400+2fd gate=I:gate site and branch target do not share valid SEH entries in this image
+1761 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2800 gate=N
+1762 on=1 arch=3 most=5 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=0 pe=1800,900+352,400+421 gate=A3
+1763 on=1 arch=1 most=2 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=3000,a00+49f gate=N
+1764 on=0 arch=1 most=1 note=- prov=1 pe=2800 gate=N
+1765 on=0 arch=0 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000,b00+45b,e00+d2 gate=A2
+1766 on=1 arch=1 most=1 note=- prov=1 pe=1800,700+32c gate=N
+1767 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000 gate=N
+1768 on=1 arch=3 most=1 note=- prov=0 pe=2800 gate=N
+1769 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000,c00+99 gate=N
+1770 on=0 arch=1 most=2 note=- prov=1 pe=1000,d00+300 gate=F:ed8:eda:16:ef0:1:5
+1771 on=0 arch=3 most=4 note=- prov=0 pe=2800,d00+281 gate=N
+1772 on=0 arch=0 most=1 note=MFG Unlocker: external DLL active. prov=0 pe=2000 gate=N
+1773 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000,e00+3ad gate=N
+1774 on=0 arch=3 most=5 note=- prov=0 pe=3000,900+30a,400+3c3 gate=I:gate branch target does not start with cmp r8d, 1
+1775 on=1 arch=1 most=2 note=- prov=0 pe=2000,400+1ac gate=F:4bf:4c1:259:5ca:1:5
+1776 on=0 arch=3 most=3 note=- prov=0 pe=1800,d00+1f1,c00+225 gate=A2
+1777 on=1 arch=1 most=1 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=0 pe=1000 gate=N
+1778 on=1 arch=1 most=3 note=Built-in MFG Unlocker active. prov=0 pe=1000,700+36e gate=A2
+1779 on=0 arch=1 most=4 note=MFG Unlocker: external DLL active. prov=1 pe=1000 gate=N
+1780 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1000 gate=N
+1781 on=1 arch=3 most=2 note=Built-in MFG Unlocker active (Ada gate patched, up to 3x). prov=0 pe=2000,600+289,500+3fe,1000+42a gate=I:gate site and branch target do not share valid SEH entries in this image
+1782 on=0 arch=3 most=1 note=Built-in MFG Unlocker active (Ada gate patched, up to 2x). prov=1 pe=3000 gate=N
+1783 on=0 arch=3 most=1 note=Built-in MFG Unlocker active. prov=0 pe=3000 gate=N
+1784 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1000,d00+1fb,f00+100 gate=N
+1785 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000,f00+434 gate=N
+1786 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1787 on=1 arch=3 most=3 note=MFG Unlocker: external DLL active. prov=0 pe=2800,b00+112 gate=N
+1788 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000 gate=N
+1789 on=0 arch=3 most=1 note=MFG Unlocker: external DLL active. prov=1 pe=3000,500+485,c00+ea gate=I:gate site and branch target do not share valid SEH entries in this image
+1790 on=1 arch=3 most=1 note=- prov=0 pe=1800,1200+10c,a00+30e,500+189 gate=N
+1791 on=0 arch=3 most=3 note=- prov=0 pe=3000 gate=N
+1792 on=1 arch=3 most=5 note=- prov=0 pe=2800,1300+1aa,f00+286 gate=N
+1793 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2000,f00+ff gate=I:gate site and branch target do not share valid SEH entries in this image
+1794 on=1 arch=1 most=2 note=Built-in MFG Unlocker active. prov=0 pe=2800,c00+39e,d00+3cb gate=A3
+1795 on=1 arch=3 most=1 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1796 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1000,f00+4e,700+1f2,a00+2ea gate=I:gate branch target is outside module bounds
+1797 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000,b00+25e gate=A2
+1798 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1799 on=0 arch=1 most=4 note=- prov=0 pe=1800,400+2f5,d00+1d9 gate=A2
+1800 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000,1100+9c gate=N
+1801 on=1 arch=3 most=3 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=1 pe=2800 gate=N
+1802 on=0 arch=0 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000,900+231,1300+fc gate=A2
+1803 on=1 arch=1 most=4 note=- prov=0 pe=2000 gate=N
+1804 on=1 arch=1 most=3 note=Built-in MFG Unlocker active. prov=1 pe=1800,600+2a8,600+260,600+327 gate=A3
+1805 on=0 arch=3 most=1 note=- prov=0 pe=1800,1300+500 gate=N
+1806 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2000 gate=N
+1807 on=1 arch=3 most=2 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=none
+1808 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000,700+3b5,1000+17e,1000+472 gate=N
+1809 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1810 on=0 arch=1 most=1 note=Built-in MFG Unlocker active. prov=0 pe=3000,400+1a2,400+3ee gate=F:7b6:7b8:576:9fe:1:5
+1811 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2000,e00+30d,900+13d,400+147 gate=I:gate site and branch target do not share valid SEH entries in this image
+1812 on=0 arch=3 most=3 note=- prov=0 pe=1000,800+250 gate=N
+1813 on=0 arch=1 most=1 note=MFG Unlocker: Ada gate validation rejected patch (see log); held at safe cap prov=0 pe=none
+1814 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2800,a00+2b7,900+3f8 gate=A2
+1815 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1816 on=0 arch=1 most=4 note=- prov=0 pe=2000,1100+4df gate=F:11cf:11d1:1024:15d7:0:3
+1817 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1818 on=1 arch=0 most=1 note=- prov=1 pe=3000,f00+2ab,1100+398 gate=N
+1819 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1800 gate=N
+1820 on=0 arch=1 most=3 note=MFG Unlocker: external DLL active. prov=1 pe=1800,c00+1b5,f00+1be,b00+55 gate=A2
+1821 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2000,800+51b,d00+3d0 gate=N
+1822 on=1 arch=3 most=1 note=Built-in MFG Unlocker active (Ada). prov=0 pe=none
+1823 on=1 arch=0 most=1 note=MFG Unlocker: nvngx_dlssg.dll lacks multi-frame gate (update DLSS-G to 310.7+); held at 2x prov=0 pe=2800 gate=N
+1824 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1825 on=0 arch=1 most=5 note=- prov=1 pe=2000,1200+446 gate=N
+1826 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2000,1000+169,400+512,700+499 gate=A3
+1827 on=0 arch=3 most=3 note=- prov=1 pe=2800,1300+16a gate=N
+1828 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1829 on=1 arch=3 most=1 note=- prov=1 pe=1000,900+3fc gate=F:b44:b46:1024:f4c:1:5
+1830 on=0 arch=3 most=5 note=Built-in MFG Unlocker active. prov=1 pe=1000,e00+10e gate=N
+1831 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1832 on=0 arch=3 most=4 note=- prov=1 pe=none
+1833 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2800 gate=N
+1834 on=1 arch=3 most=2 note=- prov=1 pe=2000,1300+457 gate=N
+1835 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1800,1000+284 gate=I:gate site and branch target do not share valid SEH entries in this image
+1836 on=1 arch=0 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1837 on=1 arch=1 most=5 note=- prov=0 pe=1000,f00+100 gate=N
+1838 on=0 arch=3 most=1 note=- prov=1 pe=2000 gate=N
+1839 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2000,d00+48a,1000+4c2 gate=I:gate branch target does not start with cmp r8d, 1
+1840 on=0 arch=3 most=5 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=none
+1841 on=1 arch=1 most=3 note=- prov=1 pe=1800 gate=N
+1842 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2800,1000+d6,1000+175 gate=N
+1843 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1800 gate=N
+1844 on=1 arch=1 most=1 note=- prov=0 pe=1800,b00+1de,500+47e gate=N
+1845 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2000 gate=N
+1846 on=1 arch=0 most=1 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1847 on=1 arch=1 most=1 note=MFG Unlocker: nvngx_dlssg.dll lacks multi-frame gate (update DLSS-G to 310.7+); held at 2x prov=1 pe=1000,b00+4af gate=N
+1848 on=0 arch=3 most=1 note=- prov=0 pe=3000,c00+1c4 gate=N
+1849 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1000,a00+10d,e00+1a2 gate=A2
+1850 on=0 arch=1 most=3 note=Built-in MFG Unlocker active. prov=1 pe=1800 gate=N
+1851 on=1 arch=1 most=5 note=- prov=1 pe=2800,900+500,b00+216,1000+202 gate=I:gate branch target does not start with cmp r8d, 1
+1852 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1000,800+fb,a00+22a gate=I:gate site and branch target do not share valid SEH entries in this image
+1853 on=1 arch=3 most=2 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=0 pe=3000,600+471,800+6d gate=N
+1854 on=1 arch=2 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1855 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1000,b00+124,400+2d3 gate=N
+1856 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1800,400+87 gate=N
+1857 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1858 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2000 gate=N
+1859 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1800,1000+428 gate=N
+1860 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1861 on=0 arch=3 most=2 note=Built-in MFG Unlocker active. prov=0 pe=1800,c00+30c,900+265,1100+b9 gate=N
+1862 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2800 gate=N
+1863 on=1 arch=3 most=1 note=- prov=1 pe=none
+1864 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1000,500+2c4 gate=F:590:592:576:7d8:0:5
+1865 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1866 on=1 arch=0 most=2 note=Built-in MFG Unlocker active. prov=1 pe=1000 gate=N
+1867 on=0 arch=1 most=5 note=- prov=1 pe=1800 gate=N
+1868 on=1 arch=0 most=4 note=MFG Unlocker: external DLL active. prov=0 pe=2800,1200+1d2,a00+205,1200+a1 gate=A2
+1869 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2000,600+5d gate=F:61a:61c:1008:a12:0:5
+1870 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000,f00+253,1100+3e2,1100+3ee gate=A3
+1871 on=1 arch=3 most=5 note=- prov=1 pe=1000 gate=N
+1872 on=1 arch=1 most=1 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=0 pe=2800,700+39e,500+53c gate=N
+1873 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2800,d00+205,800+1b0,1000+364 gate=A2
+1874 on=1 arch=3 most=5 note=- prov=0 pe=3000,1300+51b gate=N
+1875 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1000,d00+63,f00+100 gate=I:gate branch target does not start with cmp r8d, 1
+1876 on=0 arch=3 most=5 note=Built-in MFG Unlocker active. prov=1 pe=1000,600+48a gate=F:6af:6b1:576:8f7:1:5
+1877 on=0 arch=3 most=5 note=- prov=0 pe=1800,d00+201,1100+298 gate=A2
+1878 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2800,400+213,b00+185,d00+5f gate=F:bd6:bd8:259:ce1:0:3
+1879 on=1 arch=3 most=2 note=- prov=1 pe=1800 gate=N
+1880 on=0 arch=3 most=1 note=MFG Unlocker: nvngx_dlssg.dll lacks multi-frame gate (update DLSS-G to 310.7+); held at 2x prov=0 pe=2000,f00+283,d00+52a gate=A2
+1881 on=1 arch=3 most=1 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=1 pe=none
+1882 on=0 arch=3 most=3 note=Built-in MFG Unlocker active. prov=1 pe=none
+1883 on=1 arch=3 most=5 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=0 pe=none
+1884 on=0 arch=1 most=5 note=- prov=1 pe=1800,500+50a,1300+2f7,c00+489 gate=A4
+1885 on=1 arch=2 most=5 note=- prov=0 pe=1800,1000+2f4,c00+30f,1200+33b gate=A3
+1886 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2800,600+4a,1200+2fa gate=F:611:613:1008:a09:0:3
+1887 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000,900+172,600+443 gate=F:a52:a54:259:b5d:0:3
+1888 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2000,600+3b2,700+146 gate=N
+1889 on=1 arch=1 most=4 note=- prov=0 pe=1000,500+29e gate=F:5ff:601:1008:9f7:0:5
+1890 on=1 arch=3 most=1 note=- prov=1 pe=1000 gate=N
+1891 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2000,c00+393 gate=N
+1892 on=1 arch=3 most=1 note=MFG Unlocker: external DLL active. prov=0 pe=2000,e00+2e8,400+355,600+464 gate=N
+1893 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1894 on=1 arch=1 most=2 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=3000,e00+44,700+4ca gate=I:gate branch target does not start with cmp r8d, 1
+1895 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1800 gate=N
+1896 on=1 arch=1 most=1 note=MFG Unlocker: nvngx_dlssg.dll lacks multi-frame gate (update DLSS-G to 310.7+); held at 2x prov=0 pe=1800 gate=N
+1897 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1000,700+4fc,c00+400,400+1d5 gate=F:4d7:4d9:259:5e2:1:3
+1898 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1899 on=0 arch=3 most=2 note=- prov=0 pe=none
+1900 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2000,1000+8b gate=N
+1901 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1902 on=0 arch=3 most=2 note=Built-in MFG Unlocker active (Ada gate patched, up to 3x). prov=0 pe=1000 gate=N
+1903 on=0 arch=3 most=4 note=- prov=0 pe=3000 gate=N
+1904 on=1 arch=3 most=2 note=- prov=1 pe=2800,700+2ba gate=N
+1905 on=0 arch=3 most=3 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=1800 gate=N
+1906 on=0 arch=3 most=5 note=- prov=1 pe=2800,800+3bb gate=F:988:98a:1008:d80:0:5
+1907 on=0 arch=0 most=5 note=Built-in MFG Unlocker active (Ada gate patched, up to 6x). prov=1 pe=1000,600+326,500+452 gate=A2
+1908 on=0 arch=3 most=1 note=MFG Unlocker: external DLL active. prov=1 pe=1000,600+3dc gate=A2
+1909 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2800 gate=N
+1910 on=0 arch=1 most=1 note=MFG Unlocker: nvngx_dlssg.dll lacks multi-frame gate (update DLSS-G to 310.7+); held at 2x prov=0 pe=1800,f00+4f6 gate=I:gate site and branch target do not share valid SEH entries in this image
+1911 on=0 arch=3 most=1 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=3000 gate=N
+1912 on=1 arch=1 most=5 note=- prov=0 pe=1800,f00+e1 gate=F:f12:f14:259:101d:1:3
+1913 on=0 arch=3 most=4 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=3000,b00+49,e00+2a1,900+44a gate=N
+1914 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1800,700+33d gate=N
+1915 on=1 arch=0 most=4 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=0 pe=none
+1916 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2000 gate=N
+1917 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000,1000+1e6 gate=F:10cb:10cd:1008:14c3:0:5
+1918 on=0 arch=1 most=4 note=- prov=0 pe=none
+1919 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000,400+133,1200+1fc gate=A3
+1920 on=1 arch=3 most=1 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1921 on=1 arch=3 most=2 note=MFG Unlocker: external DLL active. prov=1 pe=3000 gate=N
+1922 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2000,c00+405 gate=F:f37:f39:16:f4f:0:5
+1923 on=0 arch=3 most=3 note=Built-in MFG Unlocker active. prov=1 pe=1000,500+d6,a00+22c gate=A3
+1924 on=1 arch=0 most=5 note=- prov=0 pe=none
+1925 on=1 arch=1 most=1 note=MFG Unlocker: external DLL active. prov=0 pe=2800,e00+1ec gate=N
+1926 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1927 on=0 arch=1 most=3 note=Built-in MFG Unlocker active (Ada gate patched, up to 4x). prov=0 pe=none
+1928 on=0 arch=1 most=4 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=1 pe=1000,e00+200,b00+dc gate=F:b27:b29:259:c32:0:5
+1929 on=0 arch=2 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2000,1200+444 gate=N
+1930 on=0 arch=3 most=5 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=0 pe=1000 gate=N
+1931 on=1 arch=3 most=1 note=Built-in MFG Unlocker active. prov=1 pe=3000,b00+289 gate=F:bd5:bd7:1008:fcd:0:5
+1932 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1933 on=1 arch=0 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000,1200+285 gate=N
+1934 on=0 arch=1 most=5 note=- prov=1 pe=3000 gate=N
+1935 on=1 arch=3 most=4 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=none
+1936 on=1 arch=3 most=1 note=Built-in MFG Unlocker active. prov=1 pe=3000 gate=N
+1937 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1800,1000+47a gate=N
+1938 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2000 gate=N
+1939 on=1 arch=1 most=4 note=- prov=1 pe=none
+1940 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1941 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1942 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1800,500+189,1000+1f5 gate=F:5b2:5b4:1008:9aa:0:5
+1943 on=1 arch=3 most=3 note=- prov=0 pe=1800 gate=N
+1944 on=0 arch=3 most=1 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=0 pe=1000,900+56,700+44b gate=N
+1945 on=0 arch=1 most=5 note=- prov=0 pe=2800,c00+166 gate=N
+1946 on=0 arch=3 most=2 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=1800,f00+3b8,800+1a0 gate=N
+1947 on=1 arch=3 most=3 note=- prov=0 pe=3000 gate=N
+1948 on=0 arch=1 most=5 note=Built-in MFG Unlocker active. prov=1 pe=1000 gate=N
+1949 on=1 arch=3 most=5 note=- prov=0 pe=1800,d00+47e gate=F:ef4:ef6:576:113c:1:5
+1950 on=1 arch=1 most=1 note=MFG Unlocker: nvngx_dlssg.dll lacks multi-frame gate (update DLSS-G to 310.7+); held at 2x prov=0 pe=1000 gate=N
+1951 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1800 gate=N
+1952 on=0 arch=3 most=2 note=- prov=1 pe=2800,d00+489 gate=N
+1953 on=0 arch=3 most=5 note=- prov=0 pe=none
+1954 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1955 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1800,a00+2ab,500+2f7 gate=N
+1956 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1000,b00+184,d00+300 gate=N
+1957 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1958 on=1 arch=3 most=1 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=2800 gate=N
+1959 on=1 arch=0 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1000,c00+2e0,400+1a4 gate=A3
+1960 on=0 arch=1 most=4 note=- prov=0 pe=none
+1961 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1800,d00+2ac gate=N
+1962 on=1 arch=3 most=5 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=2000,1200+4ef gate=I:gate branch target does not start with cmp r8d, 1
+1963 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2800,800+4ce gate=N
+1964 on=1 arch=3 most=3 note=MFG Unlocker: external DLL active. prov=1 pe=3000,1200+349 gate=N
+1965 on=0 arch=1 most=4 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=1 pe=2000,800+118,a00+527,1200+4f3 gate=N
+1966 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=3000,700+d8,a00+d8 gate=A2
+1967 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1968 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2000 gate=N
+1969 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none
+1970 on=1 arch=3 most=5 note=Built-in MFG Unlocker active (Ada). prov=1 pe=2800 gate=N
+1971 on=0 arch=1 most=1 note=- prov=0 pe=2000,400+321,c00+3c3,400+42d gate=A4
+1972 on=0 arch=3 most=5 note=- prov=1 pe=2000 gate=N
+1973 on=0 arch=1 most=5 note=- prov=1 pe=none
+1974 on=0 arch=0 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2000 gate=N
+1975 on=1 arch=1 most=4 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=0 pe=2800,1000+108 gate=N
+1976 on=1 arch=3 most=3 note=Built-in MFG Unlocker active. prov=0 pe=3000,800+424,500+3f1 gate=N
+1977 on=1 arch=0 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=1800,1300+34b,d00+4ba gate=F:10d1:10d3:1008:14c9:0:5
+1978 on=1 arch=3 most=4 note=MFG Unlocker: external DLL active. prov=0 pe=1800 gate=N
+1979 on=1 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=2800 gate=N
+1980 on=0 arch=1 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=1800 gate=N
+1981 on=1 arch=3 most=2 note=- prov=1 pe=none
+1982 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1983 on=0 arch=3 most=5 note=Built-in MFG Unlocker active. prov=0 pe=3000 gate=N
+1984 on=1 arch=1 most=5 note=Built-in MFG Unlocker active (Blackwell native, up to 6x). prov=1 pe=2000 gate=N
+1985 on=0 arch=3 most=1 note=Built-in MFG Unlocker active (Ada gate patched, up to 2x). prov=1 pe=2000,700+457,500+da gate=A3
+1986 on=0 arch=3 most=1 note=Built-in MFG Unlocker active. prov=1 pe=2800 gate=N
+1987 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1988 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2800,1100+53e gate=N
+1989 on=0 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=3000,1200+3aa,c00+48d,1000+34f gate=A5
+1990 on=1 arch=3 most=1 note=Built-in MFG Unlocker active (Ada gate patched, up to 2x). prov=0 pe=1000,f00+100 gate=N
+1991 on=0 arch=3 most=2 note=- prov=0 pe=none
+1992 on=1 arch=0 most=5 note=Built-in MFG Unlocker active (RTX 30/20 requires external mfg\winmm.dll for DLSS-G). prov=1 pe=1000,600+ea gate=A2
+1993 on=1 arch=3 most=5 note=Built-in MFG Unlocker active. prov=1 pe=none
+1994 on=1 arch=1 most=1 note=- prov=1 pe=2000,1200+449,e00+1aa gate=N
+1995 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=2800 gate=N
+1996 on=1 arch=1 most=1 note=- prov=1 pe=2800 gate=N
+1997 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=1 pe=none
+1998 on=1 arch=1 most=1 note=MFG Unlocker: nvngx_dlssg.dll lacks multi-frame gate (update DLSS-G to 310.7+); held at 2x prov=1 pe=1000 gate=N
+1999 on=1 arch=3 most=5 note=MFG Unlocker: external DLL active. prov=0 pe=none

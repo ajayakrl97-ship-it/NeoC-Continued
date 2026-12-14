@@ -1,0 +1,83 @@
+Neo RR: the compact overlay line without the trend line, with the card memory always
+
+Purpose: User request (2026-12-14): the compact line (F9 mini, rr/0343) drops its trend line of frame times and shows the card memory in use of its budget at all times ("8.9 / 11.0 GB" over "VRAM", amber from 85 %), in the line, in place of the chip that showed under it only from 85 %.
+Roadmap: none (the Neo RR project, larp-neo-rr/rr-project/PROGRESS.md).
+Switch: none.
+Quality: unchanged (overlay only).
+Cache: none (no shader change).
+Measured: pending.
+Applies-to: release 06c7b857 after Neo's series.release and rr/0301-0367, in this order.
+
+diff --git a/crates/larp-gpu/src/overlay/painted/small.rs b/crates/larp-gpu/src/overlay/painted/small.rs
+index 0ebb35d..44007f9 100755
+--- a/crates/larp-gpu/src/overlay/painted/small.rs
++++ b/crates/larp-gpu/src/overlay/painted/small.rs
+@@ -1,8 +1,8 @@
+ //! The small performance panel (F9's first size), the Neo overlay's compact line
+ //! (patches/rust/rr/0343; the design "Neo RR overlay and menu"): a dark rounded box with the frame
+-//! rate, a trend line of the last frames' times, the frame time and the 1 % low, and the
+-//! upscaler's badge (what upscales and its quality); under it, only while something needs a
+-//! look, a chip (the card's memory nearly full).
++//! rate, the frame time and the 1 % low, the card's memory in use of its budget (always; amber from
++//! 85 %), and the upscaler's badge (what upscales and its quality). (rr/0368: no trend line, the
++//! memory in the line in place of the chip under it.)
+ 
+ use super::super::panels;
+ use super::canvas::{Canvas, Face};
+@@ -51,23 +51,33 @@ pub(super) fn paint(s: &Snapshot, height: u32) -> Canvas {
+     let badge = s.badge.as_ref().filter(|b| !b.0.is_empty());
+     let badge_w = badge.map_or(0.0, |b| c.measure(px(9.5), 700, &b.0) / k + 12.0);
+     let mode_w = badge.filter(|b| !b.1.is_empty()).map_or(0.0, |b| c.measure(px(9.5), 600, &b.1) / k + 12.0);
+-    let spark_w = if s.spark.len() >= 8 { 66.0 } else { 0.0 };
++    // rr/0368: no trend line.
++    let spark_w = 0.0;
++    // rr/0368: the card's memory, always: "VRAM" over "8.9 / 11.0 GB".
++    let vram = s.vram.filter(|&(_, budget)| budget > 0).map(|(used, budget)| {
++        let gb = |b: u64| b as f64 / 1e9;
++        (format!("{:.1} / {:.1} GB", gb(used), gb(budget)), used as f64 / budget as f64 >= VRAM_CHIP)
++    });
++    c.face = Face::Names;
++    let vram_w = vram.as_ref().map_or(0.0, |(t, _)| c.measure(px(12.5), 600, t) / k);
++    c.face = Face::Ui;
++    let vram_w = vram_w.max(c.measure(px(10.0), 400, "VRAM") / k);
+ 
+     let mut w = pad_x + fps_w + 4.0 + fps_label_w.max(shown_w) + 12.0;
+     if spark_w > 0.0 {
+         w += spark_w + 12.0;
+     }
+     w += ms_w.max(low_w);
++    if vram.is_some() {
++        w += 12.0 + 1.0 + 12.0 + vram_w;
++    }
+     if badge.is_some() {
+         w += 12.0 + 1.0 + 12.0 + badge_w.max(mode_w);
+     }
+     w += pad_x;
+ 
+     // The chip under the line, while the card's memory is nearly full.
+-    let chip = s.vram.and_then(|(used, budget)| {
+-        let share = used as f64 / budget.max(1) as f64;
+-        (budget > 0 && share >= VRAM_CHIP).then(|| format!("VRAM {:.0}%", share * 100.0))
+-    });
++    let chip: Option<String> = None;
+     let chip_w = chip.as_ref().map_or(0.0, |t| c.measure(px(9.5), 700, t) / k + 16.0);
+     let total_w = w.max(chip_w);
+     let total_h = if chip.is_some() { box_h + 6.0 + 18.0 } else { box_h };
+@@ -112,6 +122,17 @@ pub(super) fn paint(s: &Snapshot, height: u32) -> Canvas {
+     c.text(px(x), px(top(mid + 8.0, 10.0)), px(10.0), 400, N_LABEL, 1.0, super::canvas::Align::Left, &low);
+     x += ms_w.max(low_w);
+ 
++    if let Some((t, full)) = &vram {
++        x += 12.0;
++        c.round_rect(px(x), px(mid - 13.0), px(1.0).max(1.0), px(26.0), 0.0, [255, 255, 255], 0.12);
++        x += 1.0 + 12.0;
++        c.face = Face::Names;
++        c.text(px(x), px(top(mid - 6.0, 12.5)), px(12.5), 600, if *full { N_AMBER } else { N_TEXT }, 1.0, super::canvas::Align::Left, t);
++        c.face = Face::Ui;
++        c.text(px(x), px(top(mid + 8.0, 10.0)), px(10.0), 400, N_LABEL, 1.0, super::canvas::Align::Left, "VRAM");
++        x += vram_w;
++    }
++
+     if let Some(b) = badge {
+         x += 12.0;
+         c.round_rect(px(x), px(mid - 13.0), px(1.0).max(1.0), px(26.0), 0.0, [255, 255, 255], 0.12);

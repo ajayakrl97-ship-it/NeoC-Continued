@@ -1,0 +1,434 @@
+Neo RR: LarpCity GPU-layer fixes of 12-11/12-12 (texture upload accounting, mip images outside the lock)
+
+Purpose: #3732 aad14254 (texevents): a late texture read released during read_late no longer cuts upload memory or leaves its reservation in the queue: read_late reserves only while its entry is still Bytes::Reading (Queue::may_reserve, under QUEUE), remembers the drain epoch, and its undo (settle_reading -> Queue::unreserve) leaves q.bytes alone once a drain took that epoch (Queue::taken). Before, a release could subtract from newer reservations or leak queue bytes (upload pacing off). #4448 13d9b4f1 (mips): level_image copies a loaded level from its upload memory after the mips lock is released (the buffer cloned keeps the mapping), so the texture thread and streaming are not held while the image is made. Not taken: #4620 f6c29944 (already in this tree).
+Roadmap: none (upstream sync, rr-project/PROGRESS.md 2026-12-12 23:45).
+Switch: none.
+Quality: none (accounting and locking).
+Cache: none (larp-shader untouched).
+Measured: pending (build + test run). Not compiled here (larp-gpu needs the Windows target): the PC build checks it.
+Source: github.com/larpcity/larp (GPL-3.0) aad14254, 13d9b4f1.
+Applies-to: release 06c7b857 after Neo's series.release and rr/0301-0353, in this order.
+
+diff --git a/crates/larp-gpu/src/mips.rs b/crates/larp-gpu/src/mips.rs
+index 1a14bbe..66cfc16 100755
+--- a/crates/larp-gpu/src/mips.rs
++++ b/crates/larp-gpu/src/mips.rs
+@@ -2311,13 +2311,13 @@ struct Loading {
+ /// A loaded handle's upload memory, kept until its upload is on the queue.
+ struct Unsent {
+     /// Keeps the memory mapped.
+-    _buffer: ID3D12Resource,
++    buffer: ID3D12Resource,
+     /// The mapping's start: the footprints' offsets are from there.
+     base: *const u8,
+     copies: Vec<(u32, D3D12_PLACED_SUBRESOURCE_FOOTPRINT)>,
+ }
+-// SAFETY: the mapping of a live upload buffer the card only reads; it is
+-// read under the handles' lock.
++// SAFETY: detiling finishes before publication. The upload allocation is
++// dedicated or cut from an append-only arena, and the card only reads it.
+ unsafe impl Send for Unsent {}
+ 
+ thread_local! {
+@@ -2395,7 +2395,7 @@ pub fn hand_out_loaded(l: &Loaded) -> u64 {
+             if let Some(Op::Upload { buffer, copies, .. }) = &d.upload
+                 && let Some(loading) = record.loaded.as_mut()
+             {
+-                loading.unsent = Some(Unsent { _buffer: buffer.clone(), base: d.base, copies: copies.clone() });
++                loading.unsent = Some(Unsent { buffer: buffer.clone(), base: d.base, copies: copies.clone() });
+             }
+             ops.extend(d.upload);
+             ops.push(Op::Shows { handle: 0, hosted: hosted.clone() });
+@@ -2685,7 +2685,7 @@ pub(crate) fn sent(handle: u64) {
+ pub fn level_image(handle: u64, level: u32) -> Option<CpuImage> {
+     let _zone = larp_tracy::zone!("mips: a loaded level's image");
+     enum Got {
+-        Image(CpuImage),
++        Upload(ID3D12Resource, *const u8, Plan),
+         Card(Arc<Hosted>, Plan),
+     }
+     let got = with_mips(|m| {
+@@ -2711,28 +2711,19 @@ pub fn level_image(handle: u64, level: u32) -> Option<CpuImage> {
+             premise(NOT_READ, || format!("level {level} of loaded handle {handle:#x} asked for: it has no texture"));
+             return None;
+         };
+-        let Some(plan) = plan(&shape, &hosted, level) else {
++        let Some(mut plan) = plan(&shape, &hosted, level) else {
+             premise(NOT_READ, || format!("level {level} of loaded handle {handle:#x} asked for: it does not hold it"));
+             return None;
+         };
+         match &l.unsent {
+             Some(u) => {
+-                // Each piece where the detiling put it.
+-                let mut at = Vec::with_capacity(plan.parts.len());
+-                for &(sub, _) in &plan.parts {
+-                    let Some(&(_, f)) = u.copies.iter().find(|c| c.0 == sub) else {
+-                        premise(NOT_READ, || {
+-                            format!("level {level} of loaded handle {handle:#x} asked for: subresource {sub} was not detiled")
+-                        });
+-                        return None;
+-                    };
+-                    at.push((sub, f));
++                if let Err(sub) = upload_footprints(&mut plan.parts, &u.copies) {
++                    premise(NOT_READ, || {
++                        format!("level {level} of loaded handle {handle:#x} asked for: subresource {sub} was not detiled")
++                    });
++                    return None;
+                 }
+-                // SAFETY: the upload memory's mapping holds each footprint
+-                // (the buffer is kept under the lock held here).
+-                let bytes = unsafe { tight(u.base, &at, plan.rows, plan.row_bytes) };
+-                add(IMAGES_UPLOAD, 1);
+-                Some(Got::Image(plan.image(bytes)))
++                Some(Got::Upload(u.buffer.clone(), u.base, plan))
+             }
+             None if l.sent => Some(Got::Card(hosted, plan)),
+             None => {
+@@ -2742,7 +2733,15 @@ pub fn level_image(handle: u64, level: u32) -> Option<CpuImage> {
+         }
+     })?;
+     let (hosted, plan) = match got {
+-        Got::Image(image) => return Some(image),
++        Got::Upload(buffer, base, plan) => {
++            // SAFETY: the cloned resource keeps the mapping alive even if
++            // the handle is sent or released. The footprints name an
++            // immutable upload cut; the drain can read it concurrently.
++            let bytes = unsafe { tight(base, &plan.parts, plan.rows, plan.row_bytes) };
++            drop(buffer);
++            add(IMAGES_UPLOAD, 1);
++            return Some(plan.image(bytes));
++        }
+         Got::Card(hosted, plan) => (hosted, plan),
+     };
+     let began = std::time::Instant::now();
+@@ -2882,6 +2881,17 @@ fn plan(shape: &Shape, hosted: &Hosted, level: u32) -> Option<Plan> {
+     })
+ }
+ 
++/// Substitute the detiler's offsets and pitches without changing slice order.
++fn upload_footprints(
++    parts: &mut [(u32, D3D12_PLACED_SUBRESOURCE_FOOTPRINT)],
++    copies: &[(u32, D3D12_PLACED_SUBRESOURCE_FOOTPRINT)],
++) -> Result<(), u32> {
++    for (sub, footprint) in parts {
++        *footprint = copies.iter().find(|c| c.0 == *sub).ok_or(*sub)?.1;
++    }
++    Ok(())
++}
++
+ /// The pieces `parts` (footprints from `base`) as one plain image: per
+ /// piece, per depth slice, `rows` rows of `row_bytes`.
+ ///
+@@ -2901,6 +2911,28 @@ unsafe fn tight(base: *const u8, parts: &[(u32, D3D12_PLACED_SUBRESOURCE_FOOTPRI
+     out
+ }
+ 
++#[cfg(test)]
++mod upload_image_tests {
++    use super::*;
++
++    #[test]
++    fn unsent_image_uses_upload_footprints_in_level_order() {
++        let footprint = |offset, pitch| D3D12_PLACED_SUBRESOURCE_FOOTPRINT {
++            Offset: offset,
++            Footprint: D3D12_SUBRESOURCE_FOOTPRINT { RowPitch: pitch, Depth: 1, ..Default::default() },
++        };
++        let mut level = [(2, footprint(0, 2)), (6, footprint(4, 2))];
++        let copies = [(6, footprint(0, 3)), (2, footprint(8, 4))];
++        upload_footprints(&mut level, &copies).unwrap();
++
++        let mapped = [21, 22, 0, 23, 24, 0, 0, 0, 11, 12, 0, 0, 13, 14];
++        // SAFETY: both remapped footprints are within `mapped`.
++        let image = unsafe { tight(mapped.as_ptr(), &level, 2, 2) };
++        assert_eq!(image, [11, 12, 13, 14, 21, 22, 23, 24]);
++        assert_eq!(upload_footprints(&mut level, &copies[..1]), Err(2));
++    }
++}
++
+ /// At the end of a place on this thread (`crate::streamed::placed`, with
+ /// the place's chunks, title addresses and bytes): the 4 KiB pages of the
+ /// streaming arena that lie wholly inside the ranges of the loaded
+diff --git a/crates/larp-gpu/src/texevents.rs b/crates/larp-gpu/src/texevents.rs
+index 62759d6..7c01b66 100755
+--- a/crates/larp-gpu/src/texevents.rs
++++ b/crates/larp-gpu/src/texevents.rs
+@@ -1026,6 +1026,39 @@ impl Late {
+     }
+ }
+ 
++fn drop_for_release(state: &Mutex<Bytes>, settled: &std::sync::Condvar) -> Option<u64> {
++    let mut guard = state.lock().unwrap_or_else(|e| e.into_inner());
++    let freed = match std::mem::replace(&mut *guard, Bytes::Dropped) {
++        Bytes::Dropped => return None,
++        Bytes::Read(_, bytes) => bytes,
++        Bytes::Waiting | Bytes::Reading => 0,
++    };
++    drop(guard);
++    settled.notify_all();
++    Some(freed)
++}
++
++fn settle_reading(
++    state: &Mutex<Bytes>,
++    settled: &std::sync::Condvar,
++    to: Bytes,
++    reserved: u64,
++    by_drain: bool,
++    release_bytes: impl FnOnce(u64),
++) -> bool {
++    let mut guard = state.lock().unwrap_or_else(|e| e.into_inner());
++    let kept = matches!(*guard, Bytes::Reading);
++    if kept {
++        *guard = to;
++    }
++    drop(guard);
++    settled.notify_all();
++    if !kept && !by_drain {
++        release_bytes(reserved);
++    }
++    kept
++}
++
+ /// Reads and detiles `late`'s bytes unless that is done, being done by the
+ /// other reader (a drain then waits for it) or of no use any more.
+ /// `by_drain`: a drain reads what the texture thread has not reached; the
+@@ -1045,16 +1078,7 @@ fn read_late(late: &Late, by_drain: bool) {
+     #[cfg(feature = "diagnostics")]
+     let began = std::time::Instant::now();
+     // No lock is held over the read: a release marks the upload and goes on.
+-    let settle = |to: Bytes| {
+-        let mut state = late.state();
+-        let kept = matches!(*state, Bytes::Reading);
+-        if kept {
+-            *state = to;
+-        }
+-        drop(state);
+-        late.settled.notify_all();
+-        kept
+-    };
++    let settle = |to: Bytes| settle_reading(&late.state, &late.settled, to, 0, true, |_| {});
+     // The host texture, if no slot needed it yet: here, on the texture
+     // thread, for nearly every one. One the host has no memory for has no
+     // copy, and its entry leaves: its views read null.
+@@ -1078,16 +1102,18 @@ fn read_late(late: &Late, by_drain: bool) {
+     let memory = footprints.and_then(|f| {
+         upload_then(
+             f.total,
+-            |q| by_drain || q.bytes == 0 || q.bytes + f.total <= BOUND,
++            // A release may have dropped it while the host texture was made
++            // (no lock held): no memory is cut and nothing reserved then.
++            |q| q.may_reserve(matches!(*late.state(), Bytes::Reading), by_drain, f.total),
+             |q, cut| {
+                 if !by_drain {
+                     q.bytes += f.total;
+                 }
+-                cut
++                (cut, q.epoch)
+             },
+         )
+     });
+-    let (Some(f), Some((buffer, offset, at))) = (footprints, memory) else {
++    let (Some(f), Some(((buffer, offset, at), epoch))) = (footprints, memory) else {
+         // No upload memory: the drain's turn, which goes without the copy.
+         settle(if by_drain { Bytes::Read(None, 0) } else { Bytes::Waiting });
+         return;
+@@ -1101,8 +1127,15 @@ fn read_late(late: &Late, by_drain: bool) {
+         crate::texture::detile_into(&late.shape.layout, tiled, at, &f.parts)
+     });
+     let counted = if by_drain { 0 } else { f.total };
+-    if !settle(Bytes::Read(detiled.then_some((buffer, offset)), counted)) {
+-        // Released while it was read: the bytes may be anything.
++    if !settle_reading(
++        &late.state,
++        &late.settled,
++        Bytes::Read(detiled.then_some((buffer, offset)), counted),
++        f.total,
++        by_drain,
++        |n| with_queue(|q| q.unreserve(epoch, n)),
++    ) {
++        // Released while it was read: the bytes may be anything; queue accounting was undone above.
+         add(READ_RELEASED, 1);
+         return;
+     }
+@@ -1178,6 +1211,10 @@ struct Queue {
+     unbind: Vec<(u64, Arc<Hosted>)>,
+     /// Upload bytes waiting.
+     bytes: u64,
++    /// Raised each time a drain takes the queue and sets `bytes` to 0
++    /// ([`Queue::taken`]): bytes a read reserved in an earlier epoch are no
++    /// longer in `bytes`, so its undo leaves `bytes` alone ([`Queue::unreserve`]).
++    epoch: u64,
+     arena: Option<Arena>,
+     /// Arenas made and not cut from yet, for the next that is short of room
+     /// (`LARP_UPLOAD_ARENA_SHARED`, [`upload_then_shared`]).
+@@ -1228,6 +1265,30 @@ fn make_upload(want: Want) -> Option<Made> {
+ }
+ 
+ impl Queue {
++    /// Whether a read of `total` bytes may cut upload memory now: only while
++    /// its entry is still being read (`reading`: a release has not dropped
++    /// it, so its memory is still the title's), and for the texture thread
++    /// only within the upload bound. Decided under `QUEUE`, which a release
++    /// also holds while it drops entries, so none drops it between this and
++    /// the reservation.
++    fn may_reserve(&self, reading: bool, by_drain: bool, total: u64) -> bool {
++        reading && (by_drain || self.bytes == 0 || self.bytes + total <= BOUND)
++    }
++
++    /// Takes back `n` bytes reserved in `epoch`, unless a drain has taken
++    /// the queue since (and with it every byte reserved before).
++    fn unreserve(&mut self, epoch: u64, n: u64) {
++        if self.epoch == epoch {
++            self.bytes = self.bytes.saturating_sub(n);
++        }
++    }
++
++    /// A drain took the queue: no byte reserved so far is waiting any more.
++    fn taken(&mut self) {
++        self.bytes = 0;
++        self.epoch = self.epoch.wrapping_add(1);
++    }
++
+     /// `len` bytes of upload memory on [`PLACEMENT`], cut from the arena, or
+     /// what must be made first. `made`, memory made for an earlier `Want` of
+     /// the same `len`: a buffer of its own is taken; an arena replaces the
+@@ -3073,14 +3134,8 @@ fn release(start: u64, len: u64, why: usize) -> u64 {
+             // thrown away (`read_late`), and none starts.
+             let mut freed = 0;
+             for p in q.uploads.iter().filter(|p| (start..end).contains(&p.late.address)) {
+-                let mut state = p.late.state();
+-                match std::mem::replace(&mut *state, Bytes::Dropped) {
+-                    Bytes::Dropped => continue,
+-                    Bytes::Read(_, bytes) => freed += bytes,
+-                    Bytes::Waiting | Bytes::Reading => {}
+-                }
+-                drop(state);
+-                p.late.settled.notify_all();
++                let Some(bytes) = drop_for_release(&p.late.state, &p.late.settled) else { continue };
++                freed += bytes;
+                 add(DROPPED, 1);
+             }
+             q.bytes = q.bytes.saturating_sub(freed);
+@@ -4117,7 +4172,7 @@ pub(crate) fn take() -> Option<Drained> {
+             if q.uploads.is_empty() && q.mirrors.is_empty() && q.unbind.is_empty() {
+                 return Some(None);
+             }
+-            q.bytes = 0;
++            q.taken();
+             Some(Some((std::mem::take(&mut q.uploads), std::mem::take(&mut q.mirrors), std::mem::take(&mut q.unbind))))
+         });
+         match taken {
+@@ -5378,6 +5433,113 @@ pub mod mips {
+     }
+ }
+ 
++#[cfg(test)]
++mod tests {
++    use std::sync::{Condvar, Mutex};
++
++    use super::{BOUND, Bytes, Queue, drop_for_release, settle_reading};
++
++    /// A read released after it reserved, across a drain and a new
++    /// reservation (`release -> drain -> reserve -> settle_reading`): its
++    /// undo belongs to the taken epoch and leaves the new bytes alone.
++    #[test]
++    fn a_release_across_a_drain_does_not_take_a_newer_reservation() {
++        let (f_total, newer) = (16384u64, 4096u64);
++        let mut q = Queue::default();
++        q.bytes += f_total;
++        let reserved_in = q.epoch;
++        let state = Mutex::new(Bytes::Reading);
++        let settled = Condvar::new();
++        assert_eq!(drop_for_release(&state, &settled), Some(0));
++        q.taken();
++        assert_eq!(q.bytes, 0);
++        q.bytes += newer;
++        let kept = settle_reading(&state, &settled, Bytes::Read(None, f_total), f_total, false, |n| {
++            q.unreserve(reserved_in, n)
++        });
++        assert!(!kept);
++        assert_eq!(q.bytes, newer);
++
++        // In the same epoch the undo takes back exactly the read's bytes.
++        q.bytes += f_total;
++        let now = q.epoch;
++        q.unreserve(now, f_total);
++        assert_eq!(q.bytes, newer);
++    }
++
++    /// A read released while its host texture was made
++    /// (`release -> upload_then`): no upload memory is cut for it and
++    /// nothing is reserved, by the texture thread or a drain.
++    #[test]
++    fn a_dropped_read_reserves_nothing() {
++        let q = Queue { bytes: 0, ..Queue::default() };
++        for by_drain in [false, true] {
++            assert!(!q.may_reserve(false, by_drain, 16384));
++            assert!(q.may_reserve(true, by_drain, 16384));
++        }
++        let full = Queue { bytes: BOUND, ..Queue::default() };
++        assert!(!full.may_reserve(true, false, 1));
++        assert!(full.may_reserve(true, true, 1));
++    }
++
++    #[test]
++    fn read_late_release_during_read_restores_queue_bytes_without_affecting_unrelated_uploads() {
++        let unrelated = 4096u64;
++        let f_total = 16384u64;
++
++        // Non-drain thread reserves f.total in q.bytes, is released while Bytes::Reading,
++        // and settle_reading undoes only f.total while preserving unrelated upload bytes.
++        let mut q_bytes = unrelated + f_total;
++        let state = Mutex::new(Bytes::Reading);
++        let settled = Condvar::new();
++
++        // Release during Reading keeps reservation untouched until settle_reading observes it.
++        assert_eq!(drop_for_release(&state, &settled), Some(0));
++        assert!(matches!(*state.lock().unwrap(), Bytes::Dropped));
++        assert_eq!(q_bytes, unrelated + f_total);
++
++        let kept = settle_reading(&state, &settled, Bytes::Read(None, f_total), f_total, false, |n| {
++            q_bytes = q_bytes.saturating_sub(n);
++        });
++        assert!(!kept);
++        assert_eq!(q_bytes, unrelated);
++
++        // Drain path does not reserve q.bytes and must not subtract f.total on release.
++        let drain_state = Mutex::new(Bytes::Reading);
++        let drain_settled = Condvar::new();
++        assert_eq!(drop_for_release(&drain_state, &drain_settled), Some(0));
++        let mut drain_q_bytes = unrelated;
++        let kept_drain = settle_reading(&drain_state, &drain_settled, Bytes::Read(None, 0), f_total, true, |n| {
++            drain_q_bytes = drain_q_bytes.saturating_sub(n);
++        });
++        assert!(!kept_drain);
++        assert_eq!(drain_q_bytes, unrelated);
++
++        // Normal completion without release keeps the reservation until a later release.
++        let mut normal_q_bytes = unrelated + f_total;
++        let normal_state = Mutex::new(Bytes::Reading);
++        let normal_settled = Condvar::new();
++        let kept_normal =
++            settle_reading(&normal_state, &normal_settled, Bytes::Read(None, f_total), f_total, false, |n| {
++                normal_q_bytes = normal_q_bytes.saturating_sub(n);
++            });
++        assert!(kept_normal);
++        assert_eq!(normal_q_bytes, unrelated + f_total);
++        let freed = drop_for_release(&normal_state, &normal_settled).expect("Read transitions to Dropped");
++        normal_q_bytes = normal_q_bytes.saturating_sub(freed);
++        assert_eq!(normal_q_bytes, unrelated);
++    }
++
++    #[test]
++    fn drop_for_release_handles_waiting_and_is_idempotent_when_already_dropped() {
++        let state = Mutex::new(Bytes::Waiting);
++        let settled = Condvar::new();
++        assert_eq!(drop_for_release(&state, &settled), Some(0));
++        assert!(matches!(*state.lock().unwrap(), Bytes::Dropped));
++        assert_eq!(drop_for_release(&state, &settled), None);
++    }
++}
++
+ #[cfg(test)]
+ mod slots_showing_batch_tests {
+     use std::collections::BTreeMap;

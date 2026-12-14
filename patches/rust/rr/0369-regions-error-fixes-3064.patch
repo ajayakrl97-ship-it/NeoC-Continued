@@ -1,0 +1,393 @@
+Neo RR: skip stale pre-reset heap-pass slots over GPU-taken buffers and guard pieces reservation overlap (LarpCity #3064 / Clancy cfb21b3)
+
+Purpose: fixes the larp_gpu::regions "memory the GPU owns" ERROR lines (20-45 per session since #5698). Ports LarpCity #3064 / #5071 (3d4ebb94), which skips mirroring untouched heap-pass slots whose watched range overlaps a GPU-owned (taken) buffer without a registered buffer covering it, notifies stage::changed with the full released end when a taken buffer is released, and (superset of Clancy 1.8.4 cfb21b3) rejects loose CPU windows over asks that start below the pieces reservation and run into it (plus bounds-checks copy.left against the ask length).
+Roadmap: none (upstream stability sync, rr-project/PROGRESS.md 2026-12-14).
+Switch: none.
+Quality: none (stability; fixes spurious regions ERRORs / stale loose windows).
+Cache: none (larp-shader untouched).
+Measured: pending (build + test run).
+Source: github.com/larpcity/larp 3d4ebb94 (#3064/#5071); supersedes github.com/ka1qux/clancy-larp cfb21b3.
+Applies-to: release 06c7b857 after Neo's series.release and rr/0301-0368, in this order.
+diff --git a/crates/larp-gpu/src/draw.rs b/crates/larp-gpu/src/draw.rs
+index 6ab8a00..2f93b4f 100644
+--- a/crates/larp-gpu/src/draw.rs
++++ b/crates/larp-gpu/src/draw.rs
+@@ -1763,6 +1763,25 @@ struct Span<T = crate::shadow::Shadow> {
+     max_to: u64,
+ }
+ 
++/// Returns true when a heap-pass slot was NOT written since the last pass,
++/// its previously watched range `[watch.0, watch.1)` now overlaps a GPU-owned
++/// (`taken`) buffer (e.g. a newly sized UAV buffer after a renderer reset,
++/// #3064), and no registered buffer covers that range. Skipping `host.mirror`
++/// and `buffer_copy_watched` for such untouched pre-reset slots avoids
++/// creating/refreshing stale 4 MiB loose windows over GPU-owned memory; if the
++/// title writes the slot again (`was_written == true`), it mirrors normally.
++fn should_skip_stale_taken_slot(
++    was_written: bool,
++    watch: (u64, u64),
++    touches_taken: impl FnOnce() -> bool,
++    has_registered: impl FnOnce() -> bool,
++) -> bool {
++    if was_written || watch.1 <= watch.0 {
++        return false;
++    }
++    touches_taken() && !has_registered()
++}
++
+ /// Monotonic per-frame gate for [`State::heap_buffers`]: `0` means no pass has
+ /// run yet and `frame + 1` stamps `frame`, so out-of-order recorder arrivals
+ /// (`11, 10, 11`) cannot regress the gate and re-admit a frame.
+@@ -1801,6 +1820,44 @@ fn forget_heap_at(host_ptr: usize) {
+ }
+ 
+ impl<T> Picks<T> {
++    /// An untouched placed view over GPU-owned memory keeps its watch for the next
++    /// change or release, but no copy for the heap pass to refresh.
++    fn defer_taken(
++        &mut self,
++        slot: u32,
++        written: bool,
++        touches_taken: impl FnOnce(u64, u64) -> bool,
++        has_registered: impl FnOnce(u64, u64) -> bool,
++        live_table_placed: impl FnOnce() -> bool,
++    ) -> bool {
++        let Some(pick) = self.slots.get(&slot) else { return false };
++        let (from, to) = pick.watch;
++        if !should_skip_stale_taken_slot(written, pick.watch, || touches_taken(from, to), || has_registered(from, to)) {
++            return false;
++        }
++        // Large placed addresses can require a table entry. An ended entry or a
++        // resource-backed view must still go through the ordinary mirror path.
++        if pick.entry.is_some() && !live_table_placed() {
++            return false;
++        }
++        if pick.copy.is_some() {
++            self.update(slot, Some(Picked { copy: None, watch: pick.watch, entry: pick.entry }));
++        }
++        true
++    }
++
++    fn name_changed(&self, slots: &mut Vec<u32>, changes: Vec<(u64, u64)>) {
++        if changes.is_empty() {
++            return;
++        }
++        let changes = joined(changes);
++        for (watch, at) in &self.by_watch {
++            if meets(&changes, *watch) {
++                slots.extend(at.iter().copied());
++            }
++        }
++    }
++
+     fn take(&mut self, slot: u32) -> Option<Picked<T>> {
+         let was = self.slots.remove(&slot)?;
+         if let Some(entry) = was.entry {
+@@ -4238,6 +4295,9 @@ impl State {
+         let changes = crate::descriptor::stage::changes_in(picks.seq, seq);
+         let entries = crate::descriptor::ended_in(picks.ended, ended);
+         let mut slots = host.buffer_changes();
++        let mut written_slots = slots.clone();
++        written_slots.sort_unstable();
++        written_slots.dedup();
+         let mut why = [0u64; 5];
+         let all = match (picks.passes, changes, entries) {
+             (1.., Some(changes), Some(entries)) => {
+@@ -4246,14 +4306,7 @@ impl State {
+                     slots.extend(picks.by_entry.range((entry, 0)..=(entry, u32::MAX)).map(|&(_, slot)| slot));
+                 }
+                 let released = slots.len();
+-                if !changes.is_empty() {
+-                    let changes = joined(changes);
+-                    for (watch, at) in &picks.by_watch {
+-                        if meets(&changes, *watch) {
+-                            slots.extend(at.iter().copied());
+-                        }
+-                    }
+-                }
++                picks.name_changed(&mut slots, changes);
+                 why[0] = written as u64;
+                 why[1] = (released - written) as u64;
+                 why[2] = (slots.len() - released) as u64;
+@@ -4313,6 +4366,21 @@ impl State {
+             let swept = (n >= named)
+                 .then(|| (host.buffer_changed(index), crate::descriptor::stage::seq(), crate::descriptor::ended_count()));
+             let handle = heap.handle(index);
++            let was_written = written_slots.binary_search(&index).is_ok();
++            if picks.defer_taken(
++                index,
++                was_written,
++                |from, to| crate::regions::touches_taken(from as usize, (to - from) as usize),
++                |from, to| crate::shadow::keep_mirror(from, to - from),
++                || {
++                    matches!(
++                        handle.and_then(crate::descriptor::view),
++                        Some(crate::descriptor::View::Placed(_, resource, _)) if resource[0] == 1
++                    )
++                },
++            ) {
++                continue;
++            }
+             let view = handle.and_then(|handle| host.mirror(index, handle, true));
+             let now = match (&view, handle) {
+                 (Some(view), Some(handle)) => {
+diff --git a/crates/larp-gpu/src/pieces.rs b/crates/larp-gpu/src/pieces.rs
+index 5963a96..a0dc97a 100644
+--- a/crates/larp-gpu/src/pieces.rs
++++ b/crates/larp-gpu/src/pieces.rs
+@@ -167,6 +167,47 @@ pub fn open(base: usize, len: usize) {
+     );
+ }
+ 
++#[cfg(test)]
++mod lookup_tests {
++    use super::*;
++
++    #[test]
++    #[ignore = "requires D3D12 and a private pieces reservation"]
++    fn a_lookup_must_fit_the_backing_buffer_even_inside_one_slot() {
++        const CHILD: &str = "LARP_TEST_PIECE_BUFFER_CHILD";
++        if std::env::var_os(CHILD).is_none() {
++            let out = std::process::Command::new(std::env::current_exe().expect("this test binary"))
++                .args([
++                    "--exact",
++                    "pieces::lookup_tests::a_lookup_must_fit_the_backing_buffer_even_inside_one_slot",
++                    "--ignored",
++                    "--nocapture",
++                ])
++                .env(CHILD, "1")
++                .output()
++                .expect("the test binary started again");
++            let report = String::from_utf8_lossy(&out.stdout);
++            eprint!("{}", String::from_utf8_lossy(&out.stderr));
++            assert!(out.status.success() && report.contains("test result: ok. 1 passed;"), "{report}");
++            return;
++        }
++        if crate::host::host().is_none() {
++            eprintln!("skipped: no compatible D3D12 device");
++            return;
++        }
++        let base = 0x7000_0000u64;
++        let bytes = 64 << 10;
++        open(base as usize, LARGE as usize);
++        let mut table = State::default();
++        assert_eq!(table.new_buffer(1, bytes, false), Some(0));
++        let last = base + bytes - 16;
++        let copy = crate::shadow::find(last, 16).expect("a view ending at the buffer boundary");
++        assert_eq!(copy.span(), (base, bytes));
++        assert!(crate::shadow::find(last, 17).is_none());
++        assert!(crate::shadow::find(base + bytes, 1).is_none());
++    }
++}
++
+ /// The address range could not be reserved: no buffer gets a piece (said).
+ pub fn not_reserved(len: usize) {
+     tracing::warn!(
+@@ -183,6 +224,13 @@ pub fn holds(at: u64, len: u64) -> bool {
+     at.wrapping_sub(base) < size
+ }
+ 
++/// Whether the watch `[start, end)` touches the synthetic address
++/// reservation. A watch can start below it, unlike an address passed to `answer`.
++pub(crate) fn meets_reservation(start: u64, end: u64) -> bool {
++    let (base, size) = (RANGE[0].load(Relaxed), RANGE[1].load(Relaxed));
++    start < end && size != 0 && end > base && (start < base || start - base < size)
++}
++
+ /// The classes of buffer objects a piece is counted by: the vtables of a
+ /// buffer placed in a streamed resource (`gbuf_place_from_resource`) and of
+ /// a vertex buffer (`gbuf_vertex_buffer_create`; in the arena, a vertex
+diff --git a/crates/larp-gpu/src/regions.rs b/crates/larp-gpu/src/regions.rs
+index db3654a..d969a71 100644
+--- a/crates/larp-gpu/src/regions.rs
++++ b/crates/larp-gpu/src/regions.rs
+@@ -915,10 +915,10 @@ pub(crate) fn take(start: usize, len: usize) -> bool {
+ }
+ 
+ /// The taken buffer at `start` is no longer the GPU's (its release, or a
+-/// creation that failed). False if none was taken there.
+-pub(crate) fn untake(start: usize) -> bool {
++/// creation that failed). Returns the exclusive end of the released range.
++pub(crate) fn untake(start: usize) -> Option<usize> {
+     let mut owned = OWNED.write();
+-    let Some(end) = owned.remove_taken(start) else { return false };
++    let end = owned.remove_taken(start)?;
+     TAKEN_FRAME.lock().unwrap_or_else(|e| e.into_inner()).remove(&start);
+     let left = TAKEN_NOW[0].fetch_sub(1, Relaxed) - 1;
+     TAKEN_NOW[1].fetch_sub((end - start) as u64, Relaxed);
+@@ -926,7 +926,7 @@ pub(crate) fn untake(start: usize) -> bool {
+     if left == 0 {
+         ANY_TAKEN.store(false, Release);
+     }
+-    true
++    Some(end)
+ }
+ 
+ /// Taken buffers now and their bytes.
+@@ -2037,7 +2037,7 @@ mod tests {
+         assert!(ANY_TAKEN.load(Acquire));
+         assert!(in_taken(base, 0x1000));
+         assert!(touches_taken(base + 0x800, 0x1000));
+-        assert!(untake(base));
++        assert_eq!(untake(base), Some(base + 0x1000));
+         assert!(!in_taken(base, 0x1000));
+         assert!(!touches_taken(base, 0x1000));
+         // (Not that `ANY_TAKEN` is clear: other tests of this binary take and
+diff --git a/crates/larp-gpu/src/shadow.rs b/crates/larp-gpu/src/shadow.rs
+index bb53e39..bcbe60b 100644
+--- a/crates/larp-gpu/src/shadow.rs
++++ b/crates/larp-gpu/src/shadow.rs
+@@ -3973,27 +3973,27 @@ pub(crate) fn readback_written(start: u64) -> bool {
+     true
+ }
+ 
+-/// The taken buffer at `start` is released (`crate::wcheap`): out of the
+-/// table with its copy, which the lists that hold it keep alive. Returns
+-/// whether one was there.
+-pub(crate) fn let_go_taken(start: u64) -> bool {
+-    let gone: Vec<Option<Arc<Shadow>>> = {
++/// Removes the taken copy and tells the heap pass which addresses can be mirrored
++/// again. The ownership range can outlive the shadow table entry.
++pub(crate) fn let_go_taken(start: u64, released_end: Option<usize>) {
++    let gone = {
+         let mut map = buffers_mut();
+         let keys: Vec<(u64, usize)> =
+             map.range((start, 0)..=(start, usize::MAX)).filter(|(_, e)| e.taken).map(|(k, _)| *k).collect();
+-        keys.into_iter()
+-            .filter_map(|k| map.remove(&k))
+-            .map(|e| {
+-                crate::descriptor::stage::changed(start, e.end);
+-                e.shadow
+-            })
+-            .collect()
++        let mut end = released_end.map_or(start, |end| end as u64);
++        let mut gone = Vec::new();
++        for key in keys {
++            if let Some(entry) = map.remove(&key) {
++                end = end.max(entry.end);
++                gone.extend(entry.shadow);
++            }
++        }
++        crate::descriptor::stage::changed(start, end);
++        gone
+     };
+-    let any = !gone.is_empty();
+-    for shadow in gone.into_iter().flatten() {
++    for shadow in gone {
+         crate::host::retire(shadow);
+     }
+-    any
+ }
+ 
+ /// Why a taken buffer's or a buffer object's bytes go up from title
+@@ -4385,14 +4385,30 @@ pub(crate) fn find(address: u64, len: u64) -> Option<Arc<Shadow>> {
+     found(address, len).map(Found::shared)
+ }
+ 
++/// Keep the ordinary mirror path for any watch touching the pieces reservation
++/// or covered by a registered buffer. This does not resolve a view or open a window.
++pub(crate) fn keep_mirror(address: u64, len: u64) -> bool {
++    let Some(end) = address.checked_add(len.max(1)) else {
++        return false;
++    };
++    if crate::pieces::meets_reservation(address, end) {
++        return true;
++    }
++    let map = buffers();
++    holding_span(&map, address, end).is_some()
++}
++
+ /// [`find`], with the copy as the calling thread has it ([`Found`]): for an
+ /// ask that uses the copy and lets it go.
+ #[track_caller]
+ pub(crate) fn found(address: u64, len: u64) -> Option<Found> {
+     let end = address.checked_add(len.max(1))?;
+-    // A piece's address (`crate::pieces`): its buffer's host copy object.
+-    if crate::pieces::holds(address, len) {
+-        return crate::pieces::answer(address).map(Found::Shared);
++    // Raw pages and rounded views can extend past a suballocation, but never
++    // past its backing buffer. Synthetic bytes cannot use a loose CPU window.
++    if crate::pieces::meets_reservation(address, end) {
++        return crate::pieces::answer(address)
++            .filter(|copy| copy.left(address) >= end - address)
++            .map(Found::Shared);
+     }
+     // An address of the streaming allocator's arena reaching the card with
+     // no piece: answered as any title memory, and counted with its asker.
+@@ -5759,7 +5775,7 @@ mod window_reach_tests {
+         // An unsized ask below the buffer reads on into it; one above does not.
+         assert!(reaches_taken(taken - 0x40, taken - 0x3f, window_end, true));
+         assert!(!reaches_taken(view, view + 1, window_end, true));
+-        assert!(untake(taken as usize));
++        assert!(untake(taken as usize).is_some());
+     }
+ 
+     /// A sized ask through a window made before a buffer in it was taken,
+@@ -5776,7 +5792,7 @@ mod window_reach_tests {
+         assert!(reaches_taken(ask, ask + 0x200, window_end, false));
+         // One that ends below the buffer does not.
+         assert!(!reaches_taken(ask, ask + 0x100, window_end, false));
+-        assert!(untake(taken as usize));
++        assert!(untake(taken as usize).is_some());
+     }
+ }
+ 
+diff --git a/crates/larp-gpu/src/wcheap.rs b/crates/larp-gpu/src/wcheap.rs
+index b896cc4..9c4d3a9 100644
+--- a/crates/larp-gpu/src/wcheap.rs
++++ b/crates/larp-gpu/src/wcheap.rs
+@@ -356,8 +356,8 @@ pub fn create_ended(ok: bool) {
+             // Counted as readback objects, not as taken buffers.
+             if !ok {
+                 crate::copyback::readbacks::released(start);
+-                crate::regions::untake(start);
+-                crate::shadow::let_go_taken(start as u64);
++                let end = crate::regions::untake(start);
++                crate::shadow::let_go_taken(start as u64, end);
+             }
+             let _ = len;
+         } else if ok {
+@@ -374,8 +374,8 @@ pub fn create_ended(ok: bool) {
+             #[cfg(not(feature = "diagnostics"))]
+             let _ = len;
+         } else {
+-            crate::regions::untake(start);
+-            crate::shadow::let_go_taken(start as u64);
++            let end = crate::regions::untake(start);
++            crate::shadow::let_go_taken(start as u64, end);
+             #[cfg(feature = "diagnostics")]
+             counts::add(counts::FAILED, 1);
+         }
+@@ -924,8 +924,8 @@ pub fn released(memory: usize, cpu_kind: u8) {
+     crate::bufobj::seen::gone(memory, false);
+     // A readback object (either heap): no longer the GPU's.
+     if crate::copyback::readbacks::released(memory) {
+-        crate::regions::untake(memory);
+-        crate::shadow::let_go_taken(memory as u64);
++        let end = crate::regions::untake(memory);
++        crate::shadow::let_go_taken(memory as u64, end);
+         if registry_on() {
+             registry().remove(&memory);
+         }
+@@ -934,8 +934,8 @@ pub fn released(memory: usize, cpu_kind: u8) {
+     if cpu_kind > 1 {
+         return;
+     }
+-    if crate::regions::untake(memory) {
+-        crate::shadow::let_go_taken(memory as u64);
++    if let Some(end) = crate::regions::untake(memory) {
++        crate::shadow::let_go_taken(memory as u64, Some(end));
+         #[cfg(feature = "diagnostics")]
+         counts::add(counts::TAKEN_RELEASED, 1);
+     }
+@@ -977,8 +977,8 @@ fn stale_takes(resource: &Resource) -> Option<usize> {
+         }
+         // A readback object's entry goes with its take, as at its release.
+         crate::copyback::readbacks::released(start);
+-        crate::regions::untake(start);
+-        crate::shadow::let_go_taken(start as u64);
++        let end = crate::regions::untake(start);
++        crate::shadow::let_go_taken(start as u64, end);
+         if STALE_TAKES.fetch_add(1, Relaxed) == 0 {
+             tracing::warn!(
+                 taken = format_args!("{start:#x}"),

@@ -1,0 +1,95 @@
+Neo RR: the GI temporal accumulation hands DLSS Ray Reconstruction more of each frame (shader-replace rr variant)
+
+Purpose: The title's GI temporal accumulation (34fb51b8a0312e82, which runs as VODKA's replacement in bin\shader-replace) blends up to 15 frames of history (blend 1 - 1/N); under DLSS Ray Reconstruction that history is what smears and lags bounce light. A run that starts with Ray Reconstruction on now uses the folder's `rr` subfolder variant of a replacement when one is there (attach_variants, like heap-2097152 and nvidia-od): bin\shader-replace\rr\34fb51b8a0312e82.compute.dxil is the same VODKA source (rr-project/shaders/34fb51b8a0312e82.compute.hlsl; compiled unchanged it is byte-for-byte the installed file) with -DLARP_NEO_RR_GI_HISTORY=4: the blend keeps at most 4 frames (0.75 history, 0.25 the new frame); the stored history age stays the title's. Said once in play.log as an `rr-gi` line.
+Roadmap: none (the Neo RR project, rr-project/PROGRESS.md handover item "GI step 2").
+Switch: LARP_NEO_RR_GI=0 (or off) keeps the base files; otherwise on whenever Ray Reconstruction is asked at the start (rrbridge::ray_reconstruction_asked: the F10 setting, which arrives before the GPU starts). F10 mid-run does not swap pipelines; the next start does.
+Quality: with RR on: GI follows lighting changes faster and smears less; more GI noise reaches RR, which denoises it. RR off: none.
+Cache: NONE for the shader cache (larp-shader untouched). The variant's bytes name its pipelines' blobs, and the replacements' identity (the warm manifest's) now includes the rr folder and whether it is used, so the warm manifest is rebuilt once.
+Measured: pending (build + test run).
+Applies-to: release 06c7b857 after Neo's series.release and rr/0301-0350, in this order.
+
+diff --git a/crates/larp-gpu/src/shader_replace.rs b/crates/larp-gpu/src/shader_replace.rs
+index 5fd87f1..9bc52ad 100755
+--- a/crates/larp-gpu/src/shader_replace.rs
++++ b/crates/larp-gpu/src/shader_replace.rs
+@@ -166,6 +166,9 @@ struct File {
+     wide: Option<Box<File>>,
+     /// Sidecar `-Od` build for drivers whose compiler OOMs on the `-O3` binary.
+     od: Option<Box<File>>,
++    /// The Neo RR project (rr/0351): the file of the folder's `rr` subfolder, used in its place
++    /// when the run starts with DLSS Ray Reconstruction on ([`neo_rr_variants`]).
++    rr: Option<Box<File>>,
+ }
+ 
+ /// The usable files of the folder, or why the folder was not read.
+@@ -191,6 +194,8 @@ static READ_IDENTITY: OnceLock<[u8; 32]> = OnceLock::new();
+ pub(crate) fn identity() -> [u8; 32] {
+     let mut hash = blake3::Hasher::new();
+     hash.update(&[u8::from(switched_off())]);
++    // rr/0351: which of a program's files a run uses follows Ray Reconstruction at the start.
++    hash.update(&[u8::from(neo_rr_variants())]);
+     match FOLDER.get() {
+         None => {
+             hash.update(b"unopened");
+@@ -217,7 +222,7 @@ fn folder_identity(dir: &Path) -> [u8; 32] {
+         hash.update(bytes);
+     };
+     part(dir.as_os_str().as_encoded_bytes());
+-    for sub in ["", "heap-2097152", "nvidia-od", "nvidia-od/heap-2097152"] {
++    for sub in ["", "heap-2097152", "nvidia-od", "nvidia-od/heap-2097152", "rr"] {
+         let at = if sub.is_empty() { dir.to_path_buf() } else { dir.join(sub) };
+         let Ok(entries) = std::fs::read_dir(&at) else {
+             part(format!("{sub}: none").as_bytes());
+@@ -566,9 +571,28 @@ fn attach_variants(dir: &Path, files: &mut HashMap<(String, &'static str), File>
+             .map(Box::new);
+             file.od = Some(Box::new(od));
+         }
++        file.rr = load_variant(&dir.join("rr").join(&fname), file, "Neo RR", refused).map(Box::new);
+     }
+ }
+ 
++/// The Neo RR project (rr/0351): whether the folder's `rr` variants are used, read once at the
++/// start: while Ray Reconstruction is asked (`rrbridge::ray_reconstruction_asked`: the settings'
++/// answer, which comes before the GPU starts; before it `LARP_NEO_RR_ON`) unless
++/// `LARP_NEO_RR_GI=0` (or `off`). A variant there (today the GI temporal accumulation,
++/// 34fb51b8a0312e82, with its history blend capped at 4 frames) hands Ray Reconstruction more
++/// of each frame. The pipelines are made once, so switching RR in the F10 menu mid-run does not
++/// swap them; the next start does.
++fn neo_rr_variants() -> bool {
++    static ON: OnceLock<bool> = OnceLock::new();
++    *ON.get_or_init(|| {
++        let gi_off = std::env::var("LARP_NEO_RR_GI")
++            .is_ok_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "0" | "off" | "false" | "no"));
++        let on = crate::rrbridge::ray_reconstruction_asked() && !gi_off;
++        tracing::info!(on, "Neo RR: shader-replace rr variants (LARP_NEO_RR_GI=0 keeps the base files)");
++        on
++    })
++}
++
+ /// The file names of `paths` (those that are not valid Unicode left out).
+ fn file_names(paths: &[PathBuf]) -> Vec<String> {
+     paths.iter().filter_map(|p| p.file_name()?.to_str().map(str::to_owned)).collect()
+@@ -779,6 +803,7 @@ fn load(path: &Path) -> Result<((String, &'static str), File), String> {
+         interface: None,
+         wide: None,
+         od: None,
++        rr: None,
+     };
+     Ok(((hash, stage), file))
+ }
+@@ -1044,7 +1069,14 @@ pub fn apply(hash: &str, stage: &str, host: &mut HostShader) -> Option<&'static
+             }
+         }
+     } else {
+-        o3_variant?
++        // rr/0351: the folder's `rr` variant while the run started with Ray Reconstruction on;
++        // a variant without the heap layout this run needs falls back to the base file.
++        let rr = base.rr.as_deref().filter(|_| neo_rr_variants()).and_then(pick_heap_variant);
++        static SAID_RR: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
++        if rr.is_some() && !SAID_RR.swap(true, Relaxed) {
++            println!("rr-gi          {hash}: the Neo RR variant (bin\\shader-replace\\rr) is used: its history blend is capped for Ray Reconstruction");
++        }
++        rr.or(o3_variant)?
+     };
+     let with = match with_views(host, &file.views) {
+         Ok(with) => with,

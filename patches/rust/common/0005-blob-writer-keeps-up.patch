@@ -1,0 +1,202 @@
+Neo patch: the pipeline blobs' writer keeps up during the warm-up, and the end writes what it has queued
+
+Purpose: Compiled pipelines reach the disk, so the next start finds them. The release writes each blob on
+  one thread below normal priority and waits 2 s for its queue at the end. During a first start's warm-up
+  the workers (normal priority) starve it: in the Test 3 run of 2026-12-09 it wrote about 100 blobs a minute
+  while 44,861 were queued, then 54,000 in two minutes once the workers were done. A run closed before the
+  queue is empty loses the rest while the list of creations is saved whole, and the next start makes them
+  all again: one tester's later start found 8,432 blobs for 83,635 pipelines (created_without_blob=75,203
+  with shader_cache_misses=0). The writer now runs at normal priority while 1,024 or more are queued (until
+  64 are left), and the end waits for the queue up to LARP_NEO_BLOB_FLUSH_S seconds (default 90, 2 to 600)
+  with the writer at normal priority, and says at info level how many were queued and whether all were written.
+Roadmap: none (Test 3 reports: "a second start compiles the pipelines again"; t31 notes).
+Switch: LARP_NEO_BLOB_WRITER, default ON (the same files are written, only sooner; 0 or off: the release's
+  2 s and below-normal writer). LARP_NEO_BLOB_FLUSH_S=<seconds>, default 90.
+Quality: none (when blob files are written, not what). Closing the game can take longer while the queue is
+  written (about 600 blobs a second on the measured PC). Unit tests: `neo::blobs::tests`.
+Cache: none (crates/larp-gpu/src/pipeline/blobs.rs and neo/ are not in the shader cache's key).
+Measured: the write rate from the blob files' times of the Test 3 run (above). The effect on a closed first
+  start: PENDING, the next tester log (the "neo pipeline blobs:" lines at the end of play.log).
+Applies-to: release 06c7b857 and amd 15c6efcd.
+Moves-to-C++: with the flip of pipeline/blobs (src/gpu/pipeline_blobs_win.cpp has the port).
+
+diff --git a/crates/larp-gpu/src/neo.rs b/crates/larp-gpu/src/neo.rs
+index 04e3a5d..1c08325 100644
+--- a/crates/larp-gpu/src/neo.rs
++++ b/crates/larp-gpu/src/neo.rs
+@@ -13,2 +13,4 @@ pub(crate) mod advisor;
+ pub(crate) mod card;
++// LarpCity Neo: the pipeline blobs' writer keeps up (common/0005).
++pub(crate) mod blobs;
+ 
+diff --git a/crates/larp-gpu/src/neo/blobs.rs b/crates/larp-gpu/src/neo/blobs.rs
+new file mode 100644
+index 0000000..ea4573c
+--- /dev/null
++++ b/crates/larp-gpu/src/neo/blobs.rs
+@@ -0,0 +1,148 @@
++//! LarpCity Neo: the pipeline blobs' writer keeps up with the pipelines made,
++//! and what it still has queued when the run ends is written before the
++//! process goes (`LARP_NEO_BLOB_WRITER`, on unless 0).
++//!
++//! The release writes each compiled pipeline's blob on one thread below
++//! normal priority (`crate::pipeline::blobs`), and at the end waits 2 s for
++//! its queue. While the pipeline workers (normal priority, three quarters of
++//! the threads) make the first start's pipelines, that thread hardly runs:
++//! in one Test 3 run it wrote about 100 blobs a minute during the warm-up,
++//! with 44,861 queued at the peak, and 54,000 in the two minutes after the
++//! workers were done. A run closed before the queue is empty loses the rest,
++//! while the list of the title's creations is saved whole, so the next start
++//! makes them all again: one tester's second start found 8,432 blobs for
++//! 83,635 pipelines.
++//!
++//! With this switch the writer runs at normal priority while its queue is
++//! long ([`RAISE_AT`] or more, until it is down to [`LOWER_AT`]), and the end
++//! waits for the queue up to `LARP_NEO_BLOB_FLUSH_S` seconds (default
++//! [`FLUSH_DEFAULT_S`]), with the writer at normal priority. What is written
++//! is the same; only when.
++
++use std::cell::Cell;
++use std::sync::OnceLock;
++use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
++use std::time::Duration;
++
++/// Whether the switch is on (unless `LARP_NEO_BLOB_WRITER=0`).
++pub(crate) fn on() -> bool {
++    static ON: OnceLock<bool> = OnceLock::new();
++    super::opt_out(
++        &ON,
++        "LARP_NEO_BLOB_WRITER",
++        "the pipeline blobs' writer runs at normal priority while its queue is long, and the end waits for its queue",
++    )
++}
++
++/// The queue at which the writer is raised to normal priority, and the one
++/// at which it goes back below normal.
++const RAISE_AT: u64 = 1024;
++const LOWER_AT: u64 = 64;
++
++/// The most seconds the end waits for the writer, by default, and the
++/// bounds of `LARP_NEO_BLOB_FLUSH_S`. The release's own wait is 2 s.
++const FLUSH_DEFAULT_S: u64 = 90;
++const FLUSH_LEAST_S: u64 = 2;
++const FLUSH_MOST_S: u64 = 600;
++
++/// The run is ending (`end_wait` was called): the writer stays at normal
++/// priority to the last job.
++static ENDING: AtomicBool = AtomicBool::new(false);
++
++thread_local! {
++    /// Whether this thread (the writer) is at normal priority now.
++    static RAISED: Cell<bool> = const { Cell::new(false) };
++}
++
++/// Whether the writer runs at normal priority, with `queued` entries given
++/// to it and not written, `raised` now, the run `ending`.
++fn wants_normal(queued: u64, raised: bool, ending: bool) -> bool {
++    ending || queued >= RAISE_AT || (raised && queued > LOWER_AT)
++}
++
++/// The writer, before each job: its priority for a queue of `queued`.
++pub(crate) fn writer_pace(queued: u64) {
++    if !on() {
++        return;
++    }
++    let raised = RAISED.get();
++    let want = wants_normal(queued, raised, ENDING.load(Relaxed));
++    if want == raised {
++        return;
++    }
++    RAISED.set(want);
++    // SAFETY: a plain call on the calling thread's own pseudo handle.
++    unsafe {
++        use windows::Win32::System::Threading::*;
++        let priority = if want { THREAD_PRIORITY_NORMAL } else { THREAD_PRIORITY_BELOW_NORMAL };
++        let _ = SetThreadPriority(GetCurrentThread(), priority);
++    }
++}
++
++/// `LARP_NEO_BLOB_FLUSH_S`: seconds, within the bounds; the default unset
++/// or for anything but a number.
++fn flush_s(value: Option<&str>) -> u64 {
++    value
++        .and_then(|v| v.trim().parse::<u64>().ok())
++        .map_or(FLUSH_DEFAULT_S, |s| s.clamp(FLUSH_LEAST_S, FLUSH_MOST_S))
++}
++
++/// At the end (`crate::pipeline::blobs::end`), with `queued` entries not
++/// written: how long the end waits for them. 2 s, as the release, with the
++/// switch off.
++pub(crate) fn end_wait(queued: u64) -> Duration {
++    if !on() {
++        return Duration::from_secs(FLUSH_LEAST_S);
++    }
++    ENDING.store(true, Relaxed);
++    let limit = flush_s(std::env::var("LARP_NEO_BLOB_FLUSH_S").ok().as_deref());
++    if queued > 0 {
++        tracing::info!(
++            queued,
++            at_most_s = limit,
++            "neo pipeline blobs: writing the compiled pipelines still queued, for the next start (LARP_NEO_BLOB_FLUSH_S)"
++        );
++    }
++    Duration::from_secs(limit)
++}
++
++/// After the end's wait: says what was left, if anything was queued.
++pub(crate) fn ended(left: u64, waited: Duration) {
++    if !on() || !ENDING.load(Relaxed) {
++        return;
++    }
++    if left > 0 {
++        tracing::warn!(
++            left,
++            waited_s = waited.as_secs(),
++            "neo pipeline blobs: the end did not wait for every queued blob; the next start compiles those again"
++        );
++    } else if waited >= Duration::from_millis(100) {
++        tracing::info!(waited_ms = waited.as_millis() as u64, "neo pipeline blobs: every queued blob written");
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::{FLUSH_DEFAULT_S, LOWER_AT, RAISE_AT, flush_s, wants_normal};
++
++    #[test]
++    fn the_writer_is_raised_for_a_long_queue_and_lowered_once_it_is_short() {
++        assert!(!wants_normal(0, false, false));
++        assert!(!wants_normal(RAISE_AT - 1, false, false), "below normal until the queue is long");
++        assert!(wants_normal(RAISE_AT, false, false));
++        assert!(wants_normal(LOWER_AT + 1, true, false), "stays raised down to the lower mark");
++        assert!(!wants_normal(LOWER_AT, true, false));
++        assert!(wants_normal(0, false, true), "normal to the last job at the end");
++    }
++
++    #[test]
++    fn the_flush_limit_is_a_bounded_number_of_seconds() {
++        assert_eq!(flush_s(None), FLUSH_DEFAULT_S);
++        assert_eq!(flush_s(Some("")), FLUSH_DEFAULT_S);
++        assert_eq!(flush_s(Some("soon")), FLUSH_DEFAULT_S);
++        assert_eq!(flush_s(Some(" 30 ")), 30);
++        assert_eq!(flush_s(Some("0")), 2, "never under the release's own 2 s");
++        assert_eq!(flush_s(Some("99999")), 600);
++    }
++}
+diff --git a/crates/larp-gpu/src/pipeline/blobs.rs b/crates/larp-gpu/src/pipeline/blobs.rs
+index a1854c1..e31b234 100644
+--- a/crates/larp-gpu/src/pipeline/blobs.rs
++++ b/crates/larp-gpu/src/pipeline/blobs.rs
+@@ -866,2 +866,3 @@ fn send(job: Job) -> bool {
+             for job in jobs {
++                crate::neo::blobs::writer_pace(COUNTS.queue.load(Relaxed));
+                 match job {
+@@ -950,5 +951,7 @@ pub(crate) fn end() {
+     let began = Instant::now();
+-    while COUNTS.queue.load(Relaxed) > 0 && began.elapsed() < Duration::from_secs(2) {
++    let limit = crate::neo::blobs::end_wait(COUNTS.queue.load(Relaxed));
++    while COUNTS.queue.load(Relaxed) > 0 && began.elapsed() < limit {
+         std::thread::sleep(Duration::from_millis(10));
+     }
++    crate::neo::blobs::ended(COUNTS.queue.load(Relaxed), began.elapsed());
+     say("the end");

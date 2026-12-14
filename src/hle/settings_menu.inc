@@ -1,0 +1,865 @@
+// The settings menu over the game: port of larp-hle settings/menu.rs at
+// 06c7b857 (the classic panel). A part of settings_win.cpp, included at its
+// end inside `larp::hle::settings`: the menu works on the settings' state
+// (`State`, `Opt`, `ours`, `save`), which that file keeps to itself.
+//
+// As the Rust: the Picture and Untested tabs list the options of the table
+// by page; a change is written to the settings file at once and given to
+// the layer or queued for the title's settings manager, or waits for the
+// next start, as `Opt`'s `when` says.
+//
+// Differences from the Rust, each said in the panel:
+// - The Controls tab shows `controls.ini`'s options as they are read and
+//   changes nothing (gameinput/controls.h: writing that file is not ported,
+//   nor the key rebinding).
+// - The menu style, export and import rows are there and answer with a
+//   note (settings/look.rs and settings/share.rs are not ported). The
+//   menu's own file (`menu_style.ini`) is not written; a `style = new` in
+//   it shows the classic panel.
+// - The texts are English (settings_menu.h).
+
+namespace menu {
+
+namespace {
+
+using detail::Instant;
+using detail::Swallow;
+using game::settings::Page;
+using game::settings::When;
+
+constexpr u32 DIRECTIONS = UP | DOWN | LEFT | RIGHT;
+
+constexpr u16 COLUMNS = 76;
+// Options shown at once; the list scrolls past them.
+constexpr usize VISIBLE = 11;
+constexpr u16 LABEL_AT = 2;
+constexpr u16 VALUE_AT = 34;
+constexpr u16 WHEN_AT = 60;
+// Rows of the selected option's description.
+constexpr usize ABOUT_ROWS = 2;
+// Rows of when its change takes effect.
+constexpr usize EFFECT_ROWS = 2;
+
+// The menu's style as a row of the classic panel (not one of the options),
+// and the settings export and import after it.
+constexpr usize STYLE_ROW = static_cast<usize>(-1);
+constexpr usize EXPORT_ROW = static_cast<usize>(-1) - 1;
+constexpr usize IMPORT_ROW = static_cast<usize>(-1) - 2;
+
+// The file the released build's export writes beside the settings file.
+constexpr std::string_view kExportFileName = "larp-settings-export.ini";
+
+constexpr std::string_view kNoNewLook = "The new look is not in NeoC yet: the classic panel is the menu.";
+constexpr std::string_view kNoExport = "The settings export is not in NeoC yet.";
+constexpr std::string_view kNoImport = "The settings import is not in NeoC yet.";
+constexpr std::string_view kControlsReadOnly =
+    "Not changed here in NeoC yet: edit controls.ini and start the game again.";
+
+std::atomic<bool> g_menu_open{false};
+
+// The panel last shown, for the unit tests.
+std::mutex g_shown_mu;
+std::optional<Panel> g_shown;
+
+void show_panel(Panel panel) {
+  if (host().show) host().show(panel);
+  const std::lock_guard lock(g_shown_mu);
+  g_shown = std::move(panel);
+}
+
+// The Neo menu (patches/rust/rr/0345): the painted view where the host draws one, else the
+// classic panel; the classic panel is kept for the tests either way.
+void show_view_or_panel(const View& view, Panel panel) {
+  if (host().show_view) {
+    host().show_view(view);
+    const std::lock_guard lock(g_shown_mu);
+    g_shown = std::move(panel);
+    return;
+  }
+  show_panel(std::move(panel));
+}
+
+// The line under a tab's name.
+std::string_view page_about_text(usize page) {
+  if (page == TAB_NEO)
+    return "This build's own switches. Each is read when the game starts: changes apply at the next start.";
+  return texts::text(page != TAB_UNTESTED ? "menu.page_about.picture" : "menu.page_about.untested");
+}
+
+// The tabs' names (patches/rust/rr/0345).
+std::vector<std::string> tab_names() {
+  return {"Display", "Upscaling", "Frame gen & latency", "Graphics", "NeoC",
+          std::string(texts::lookup("menu.page.controls").value_or("Controls")), "Advanced (untested)"};
+}
+
+std::string browse_hints(bool pad) {
+  return pad ? "LB / RB   Tabs        A   Change        B   Close"
+             : "Q / E   Tabs        Enter   Change        Space   Default        Esc   Close";
+}
+
+std::string edit_hints(bool pad) {
+  return pad ? "Left / Right   Choose        A   Keep        B   Cancel"
+             : "Left / Right   Choose        Enter   Keep        Esc   Cancel";
+}
+
+void hide_panel() {
+  if (host().hide) host().hide();
+  const std::lock_guard lock(g_shown_mu);
+  g_shown.reset();
+}
+
+// Whether a row of a page is one of the three and no option.
+constexpr usize SHADOW_OFF_ROW = IMPORT_ROW - 1;
+constexpr bool special(usize o) noexcept { return o >= SHADOW_OFF_ROW; }
+
+// Where `pick` stands in an option's picks: the default first.
+constexpr usize index_of(Pick pick) noexcept { return pick ? *pick + 1 : 0; }
+constexpr Pick pick_of(usize index) noexcept { return index == 0 ? Pick{} : Pick{index - 1}; }
+
+// When a change of `o` takes effect in this run (settings.rs `Opt::when`).
+// One of the layer's own options does not go through the title's settings
+// manager. The virtual HUD's case is not here: this build has none.
+When when_of(const Opt& o, bool live) {
+  const When w = o.def->when;
+  const bool now_or_reset = w.tag == When::Tag::Now || w.tag == When::Tag::Reset;
+  if (now_or_reset && !live && o.def->target.in_block())
+    return When::start("no hook of the condition of the settings manager's update");
+  if (w.tag == When::Tag::Reset && (o.def->target.tag == Tag::Upscaler || o.def->target.tag == Tag::UpscalerScale) &&
+      !(host().upscaler_live && host().upscaler_live()))
+    return When::start("neither DLSS nor FSR is there, or no hook of the title's frame reset");
+  return w;
+}
+
+// Look at the highlighted value while an option is being edited. Language
+// selection is unavailable even at "auto" in this English-only menu.
+bool unavailable(const Opt& o, Pick pick) noexcept {
+  if (o.env) return missing_part(o, o.env->second);
+  if (o.def->target.tag == Tag::Language || o.def->target.tag == Tag::NvapiCvv) return true;
+  return pick && missing_part(o, o.def->choices[*pick].value);
+}
+
+// A language's own name by its tag (the locales' `name`).
+std::optional<std::string_view> language_name(std::string_view tag) noexcept {
+  static constexpr std::pair<std::string_view, std::string_view> kNames[] = {
+      {"en", "English"},
+      {"de", "Deutsch"},
+      {"fr", "Fran\303\247ais"},
+      {"pl", "Polski"},
+      {"tr", "T\303\274rk\303\247""e"},
+      {"zh-CN", "\347\256\200\344\275\223\344\270\255\346\226\207"},
+      {"zh-TW", "\347\271\201\351\253\224\344\270\255\346\226\207"},
+      {"es", "Espa\303\261ol"},
+      {"pt-BR", "Portugu\303\252s (Brasil)"},
+      {"ru", "\320\240\321\203\321\201\321\201\320\272\320\270\320\271"},
+      {"it", "Italiano"},
+  };
+  for (const auto& [t, name] : kNames)
+    if (same_text(t, tag)) return name;
+  return std::nullopt;
+}
+
+// A choice's text as the panel shows it (settings.rs `display_choice`).
+std::string display_choice(const Target& target, std::string_view text) {
+  if (target.tag == Tag::Language) return std::string(language_name(text).value_or(text));
+  static constexpr std::pair<std::string_view, std::string_view> kKeys[] = {
+      {"off", "menu.choice.off"},
+      {"on", "menu.choice.on"},
+      {"low", "menu.choice.low"},
+      {"medium", "menu.choice.medium"},
+      {"high", "menu.choice.high"},
+      {"ultra", "menu.choice.ultra"},
+      {"native", "menu.choice.native"},
+      {"ultra quality", "menu.choice.ultra_quality"},
+      {"quality", "menu.choice.quality"},
+      {"balanced", "menu.choice.balanced"},
+      {"performance", "menu.choice.performance"},
+      {"ultra performance", "menu.choice.ultra_performance"},
+      {"boost", "menu.choice.boost"},
+      {"full", "menu.choice.full"},
+      {"1 level down", "menu.choice.1_level_down"},
+      {"2 levels down", "menu.choice.2_levels_down"},
+      {"auto", "menu.choice.auto"},
+  };
+  for (const auto& [t, key] : kKeys)
+    if (t == text) return std::string(texts::text(key));
+  return std::string(text);
+}
+
+// An option's value as the panel shows it (settings.rs `Opt::display_text`).
+std::string display_text(const Opt& o, Pick pick) {
+  if (pick) return display_choice(o.def->target, o.def->choices[*pick].text);
+  if (const auto ours_default = o.def->target.layer_default()) {
+    const std::string label = o.def->target.tag == Tag::Upscaler || o.def->target.tag == Tag::FrameGenerator
+                                  ? std::string(texts::text("menu.default.dlss_or_fsr"))
+                                  : display_choice(o.def->target, *ours_default);
+    return std::format("{} ({})", texts::text("menu.value.default"), label);
+  }
+  const std::string_view title_word = texts::text("menu.value.title");
+  if (o.title) return std::format("{} ({})", title_word, o.number(*o.title));
+  return std::string(title_word);
+}
+
+// How one of the layer's own options stands: a line for the menu, empty
+// with nothing to say (settings.rs `ours_status`).
+std::string ours_status(const Target& target) {
+  if (target.in_block() || !host().status) return {};
+  return host().status(target.tag);
+}
+
+// When a change takes effect, as the panel says it (file.rs `when_localized`).
+std::string when_localized(const When& w) {
+  switch (w.tag) {
+    case When::Tag::Now: return std::string(texts::text("menu.effect.now"));
+    case When::Tag::Reset: return std::string(texts::text("menu.effect.reset"));
+    case When::Tag::Start: break;
+  }
+  std::string_view why = w.reason;
+  if (why == "the title makes its window and back buffers at this size once, at start")
+    why = texts::text("setting.start_reason.resolution");
+  else if (why == "no hook of the condition of the settings manager's update")
+    why = texts::text("setting.start_reason.no_update_hook");
+  else if (why == "neither DLSS nor FSR is there, or no hook of the title's frame reset")
+    why = texts::text("setting.start_reason.no_upscaler_or_reset");
+  const std::string_view args[] = {why};
+  return texts::format("menu.effect.start", args);
+}
+
+std::pair<std::string_view, Tone> when_text(const When& w) {
+  switch (w.tag) {
+    case When::Tag::Now: return {texts::text("menu.when.now"), Tone::Now};
+    case When::Tag::Reset: return {texts::text("menu.when.reset"), Tone::Now};
+    case When::Tag::Start: break;
+  }
+  return {texts::text("menu.when.start"), Tone::Later};
+}
+
+std::string_view setting_label(const Setting& def) {
+  return texts::lookup(std::format("setting.{}.label", def.key)).value_or(def.label);
+}
+
+std::string_view setting_about(const Setting& def) {
+  if (def.target.tag == Tag::Language) return "The menu is available in English only.";
+  if (def.target.tag == Tag::NvapiCvv)
+    return g_layer.cpp_gpu ? "The renderer reads LARP_CVV at startup. It ignores this file option."
+                           : "This build cannot apply the NVAPI CVV option.";
+  return texts::lookup(std::format("setting.{}.about", def.key)).value_or(def.about);
+}
+
+// The tab of a Picture option (patches/rust/rr/0345): by what it is about, Graphics for the rest.
+usize tab_of(const Setting& def) {
+  const std::string_view k = def.key;
+  if (def.target.tag == Tag::NeoSwitch) return TAB_NEO;
+  for (const std::string_view x : {"language", "resolution", "frame_rate", "exposure", "hud_placement", "hud_scale",
+                                   "gamma", "sync_interval"})
+    if (k == x) return TAB_DISPLAY;
+  for (const std::string_view x :
+       {"upscaler", "upscaler_mode", "upscaler_sharpening", "ray_reconstruction", "scaling_mode", "taa"})
+    if (k == x) return TAB_UPSCALING;
+  for (const std::string_view x : {"frame_generation", "frame_generator", "reflex", "antilag2"})
+    if (k == x) return TAB_LATENCY;
+  return TAB_GRAPHICS;
+}
+
+// The options of a tab, by index: the Untested page's, or the Picture page's of that tab (the
+// classic first page's style, export and import rows, which only said "not in Neo yet", are gone).
+std::vector<usize> on_page(const State& s, usize page) {
+  std::vector<usize> list;
+  for (usize i = 0; i < s.opts.size(); ++i) {
+    const Setting& def = *s.opts[i].def;
+    if (page == TAB_UNTESTED ? def.page == Page::Untested
+                             : page <= TAB_NEO && def.page == Page::Picture && tab_of(def) == page)
+      list.push_back(i);
+  }
+  if (page == TAB_UNTESTED) list.insert(list.begin(), SHADOW_OFF_ROW);
+  return list;
+}
+
+// The Controls tab's rows: `controls.ini`'s options (menu.rs `ControlRow`,
+// without the bindings and the reset).
+enum class ControlRow : u8 {
+  Profile,
+  Enabled,
+  Sensitivity,
+  InvertY,
+  WheelInvert,
+  VehicleAutoCenter,
+  KeyboardDriving,
+};
+constexpr ControlRow kControlRows[] = {
+    ControlRow::Profile,     ControlRow::Enabled,           ControlRow::Sensitivity,     ControlRow::InvertY,
+    ControlRow::WheelInvert, ControlRow::VehicleAutoCenter, ControlRow::KeyboardDriving,
+};
+
+struct ControlInfo {
+  std::string_view label;
+  std::string value;
+  std::string_view about;
+};
+
+// A row's label, its value as the file gave it and what it is
+// (menu.rs `control_row_info`).
+ControlInfo control_row_info(ControlRow which) {
+  namespace mouse = gameinput::mouse;
+  const auto on_off = [](bool v) { return std::string(v ? "on" : "off"); };
+  switch (which) {
+    case ControlRow::Profile: {
+      const gameinput::controls::Controls* const c = gameinput::controls::active();
+      if (c->neo_default) {
+        return {"Controls profile", "Neo (built-in)",
+                "Shift runs, Ctrl crouches, Space jumps and M opens the map. To change bindings, place "
+                "controls.ini next to options.ini and restart."};
+      }
+      std::string_view label = "Custom";
+      if (c->profile == gameinput::controls::Profile::Modern) label = "Modern PC";
+      if (c->profile == gameinput::controls::Profile::Classic) label = "Classic PC";
+      return {"Controls profile", std::string(label),
+              "Neo loaded your controls.ini. Edit that file and restart to change the bindings."};
+    }
+    case ControlRow::Enabled:
+      return {"Mouse & keyboard", on_off(mouse::live_enabled()),
+              "Enable PC mouse & keyboard input (controllers still work; LARP_CONTROLS=pad locks off)."};
+    case ControlRow::Sensitivity:
+      return {"Mouse sensitivity", std::format("{:.2f}", mouse::look_sensitivity()),
+              "Mouse look speed multiplier (works for both stick and direct camera; [ and ] adjust live)."};
+    case ControlRow::InvertY:
+      return {"Invert mouse Y", on_off(mouse::look_invert_y()), "Invert vertical mouse camera look."};
+    case ControlRow::WheelInvert:
+      return {"Invert wheel scroll", on_off(mouse::wheel_invert()),
+              "Reverse scroll wheel direction for weapon/radio cycling."};
+    case ControlRow::VehicleAutoCenter: {
+      std::string value = "on";
+      if (mouse::vehicle_auto_center_mode() == vehicle::AutoCenterMode::Off) value = "off";
+      if (mouse::vehicle_auto_center_mode() == vehicle::AutoCenterMode::Auto) value = "auto (1.5s)";
+      return {"Vehicle auto-center", std::move(value),
+              "Vehicle camera auto-center: on (stock), auto (1.5s mouse hold), or off (F8 cycles live when hooked)."};
+    }
+    case ControlRow::KeyboardDriving: break;
+  }
+  // A file can request driving even when controller mode prevents vehicle
+  // setup. Report what is available this run without rewriting the profile.
+  const auto label = texts::text("controls.keyboard_driving.label");
+  if (!mouse::keyboard_driving_wanted())
+    return {label, std::string(texts::text("menu.choice.off")), texts::text("controls.about.keyboard_driving")};
+  if (!mouse::live_enabled())
+    return {label, "off (input disabled)",
+            "Select Keyboard & Mouse in the launcher and restart. Your profile already enables keyboard driving."};
+  if (!vehicle::keyboard_driving())
+    return {label, "unavailable this run",
+            "Your profile enables driving. Check the vehicle controls message in the log for game build support."};
+  if (mouse::detail::force_on_foot())
+    return {label, "paused by F5", "Close this menu and press F5 to restore keyboard driving."};
+  return {label, std::string(texts::text("menu.choice.on")),
+          "Use the forward and back keys for throttle and brake. F5 switches to on-foot controls."};
+}
+
+Span span(u16 column, std::string_view text, Tone tone) { return Span{column, std::string(text), tone}; }
+Row row(Band band, std::vector<Span> spans = {}) { return Row{band, std::move(spans)}; }
+Row rule() { return row(Band::Rule); }
+
+Row title_row(usize page) {
+  std::vector<Span> title{span(1, texts::text("menu.title"), Tone::Heading)};
+  const std::vector<std::string> names = tab_names();
+  const std::string_view page_names[PAGE_COUNT] = {names[0], names[1], names[2], names[3],
+                                                   names[4], names[5], names[6]};
+  u16 tabs_width = 0;
+  for (const std::string_view name : page_names)
+    tabs_width = static_cast<u16>(tabs_width + texts::display_width(name) + 4);
+  u16 column = static_cast<u16>(COLUMNS - 2) > tabs_width ? static_cast<u16>(COLUMNS - 2 - tabs_width) : u16{0};
+  for (usize i = 0; i < PAGE_COUNT; ++i) {
+    const std::string text = i == page ? std::format("[{}]", page_names[i]) : std::format(" {} ", page_names[i]);
+    const u16 width = static_cast<u16>(texts::display_width(text) + 2);
+    title.push_back(span(column, text, i == page ? Tone::Value : Tone::Dim));
+    column = static_cast<u16>(column + width);
+  }
+  return row(Band::Title, std::move(title));
+}
+
+// `lines` as exactly `count` rows of `tone`, from column 1.
+void push_lines(std::vector<Row>& rows, std::vector<std::string> lines, usize count, Tone tone) {
+  lines.resize(count);
+  for (std::string& line : lines) rows.push_back(row(Band::Plain, {span(1, line, tone)}));
+}
+
+void show_controls(const State& s) {
+  const usize count = std::size(kControlRows);
+  const usize at = std::min(s.menu.cursor[TAB_CONTROLS], count - 1);
+  const usize top = s.menu.top[TAB_CONTROLS];
+  std::vector<Row> rows;
+  rows.push_back(title_row(TAB_CONTROLS));
+  const bool builtin = gameinput::controls::active()->neo_default;
+  const std::string_view source = builtin ? "Built-in keyboard and mouse settings." : "Keyboard and mouse settings from controls.ini.";
+  rows.push_back(row(Band::Plain, {span(1, source, Tone::Dim),
+                                   span(WHEN_AT + 6, std::format("{}/{}", at + 1, count), Tone::Dim)}));
+  rows.push_back(rule());
+  for (usize slot = 0; slot < VISIBLE; ++slot) {
+    if (top + slot >= count) {
+      rows.push_back(row(Band::Plain));
+      continue;
+    }
+    const bool selected = top + slot == at;
+    const ControlInfo info = control_row_info(kControlRows[top + slot]);
+    rows.push_back(row(selected ? Band::Selected : Band::Plain,
+                       {span(LABEL_AT, info.label, selected ? Tone::Heading : Tone::Text),
+                        span(VALUE_AT, info.value, Tone::Value),
+                        span(WHEN_AT, builtin ? "built-in" : "controls.ini", Tone::Later)}));
+  }
+  rows.push_back(rule());
+  push_lines(rows, detail::wrap(control_row_info(kControlRows[at]).about, COLUMNS - 2), ABOUT_ROWS, Tone::Text);
+  push_lines(rows, detail::wrap(kControlsReadOnly, COLUMNS - 2), EFFECT_ROWS, Tone::Later);
+  rows.push_back(row(Band::Plain, {span(1, s.menu.note.value_or(std::string()), Tone::Later)}));
+  rows.push_back(rule());
+  rows.push_back(row(Band::Plain, {span(1, "Up/Down move  Left/Right tab  Esc close  F10 hide", Tone::Dim)}));
+  View view;
+  view.tabs = tab_names();
+  view.tab = TAB_CONTROLS;
+  view.page_about = "Mouse & Keyboard settings, as controls.ini gave them.";
+  view.total = count;
+  view.first = top;
+  view.at = at;
+  for (usize slot = 0; slot < VISIBLE && top + slot < count; ++slot) {
+    const ControlInfo info = control_row_info(kControlRows[top + slot]);
+    ViewRow r;
+    r.label = std::string(info.label);
+    r.value = info.value;
+    r.when = "controls.ini";
+    r.selected = top + slot == at;
+    r.locked = true;
+    r.when_tone = 1;
+    view.rows.push_back(std::move(r));
+  }
+  const ControlInfo sel = control_row_info(kControlRows[at]);
+  view.label = std::string(sel.label);
+  view.about = std::string(sel.about);
+  view.effect = std::string(kControlsReadOnly);
+  view.effect_tone = 1;
+  view.key = "controls.ini";
+  view.status = s.menu.note.value_or(std::string());
+  view.hints = browse_hints(s.menu.pad);
+  show_view_or_panel(view, Panel{COLUMNS, std::move(rows)});
+}
+
+// The classic panel for the menu as it stands, shown from the next present.
+void show(const State& s) {
+  const usize page = s.menu.page;
+  if (page == TAB_CONTROLS) {
+    show_controls(s);
+    return;
+  }
+  const std::vector<usize> list = on_page(s, page);
+  const usize at = std::min(s.menu.cursor[page], list.empty() ? usize{0} : list.size() - 1);
+  const usize top = s.menu.top[page];
+  std::vector<Row> rows;
+  rows.push_back(title_row(page));
+  rows.push_back(
+      row(Band::Plain,
+          {span(1, page_about_text(page), Tone::Dim),
+           span(WHEN_AT + 6, std::format("{}/{}", at + 1, list.size()), Tone::Dim)}));
+  rows.push_back(rule());
+  for (usize slot = 0; slot < VISIBLE; ++slot) {
+    if (top + slot >= list.size()) {
+      rows.push_back(row(Band::Plain));
+      continue;
+    }
+    const usize o = list[top + slot];
+    const bool selected = top + slot == at;
+    if (o == SHADOW_OFF_ROW) {
+      rows.push_back(row(selected ? Band::Selected : Band::Plain,
+                         {span(LABEL_AT, "Turn off five shadow effects", selected ? Tone::Heading : Tone::Text)}));
+      continue;
+    }
+    if (special(o)) {
+      const std::string_view label = o == STYLE_ROW    ? "look.menu_style.label"
+                                     : o == EXPORT_ROW ? "look.share.export.label"
+                                                       : "look.share.import.label";
+      const std::string_view value = o == STYLE_ROW    ? "look.menu_style.classic"
+                                     : o == EXPORT_ROW ? "look.share.export.value"
+                                                       : "look.share.import.value";
+      rows.push_back(row(selected ? Band::Selected : Band::Plain,
+                         {span(LABEL_AT, texts::text(label), selected ? Tone::Heading : Tone::Text),
+                          span(VALUE_AT, texts::text(value), Tone::Value),
+                          span(WHEN_AT, texts::text("menu.when.now"), Tone::Now)}));
+      continue;
+    }
+    const Opt& opt = s.opts[o];
+    std::vector<Span> spans{span(LABEL_AT, setting_label(*opt.def), selected ? Tone::Heading : Tone::Text)};
+    if (opt.env) {
+      spans.push_back(span(VALUE_AT, opt.env->first, Tone::Fixed));
+      spans.push_back(span(WHEN_AT, texts::text("menu.when.env"), Tone::Fixed));
+    } else {
+      const bool editing = selected && s.menu.edit.has_value();
+      const Pick pick = editing ? pick_of(*s.menu.edit) : opt.wanted;
+      const std::string value = display_text(opt, pick);
+      spans.push_back(span(VALUE_AT, editing ? std::format("< {} >", value) : value, Tone::Value));
+      if (unavailable(opt, pick)) {
+        spans.push_back(span(WHEN_AT, "unavailable", Tone::Fixed));
+      } else {
+        const auto [w, t] = when_text(when_of(opt, s.live));
+        spans.push_back(span(WHEN_AT, w, t));
+      }
+    }
+    // A value longer than its column: the when-column gives way to it.
+    if (std::any_of(spans.begin(), spans.end(), [](const Span& sp) {
+          return sp.column == VALUE_AT && static_cast<u16>(texts::display_width(sp.text)) >= WHEN_AT - VALUE_AT;
+        }))
+      std::erase_if(spans, [](const Span& sp) { return sp.column == WHEN_AT; });
+    rows.push_back(row(selected ? Band::Selected : Band::Plain, std::move(spans)));
+  }
+  rows.push_back(rule());
+  const std::optional<usize> cursor_row = at < list.size() ? std::optional<usize>(list[at]) : std::nullopt;
+  const Opt* const selected = cursor_row && !special(*cursor_row) ? &s.opts[*cursor_row] : nullptr;
+  std::vector<std::string> about;
+  if (selected != nullptr) {
+    about = detail::wrap(setting_about(*selected->def), COLUMNS - 2);
+  } else if (cursor_row == SHADOW_OFF_ROW) {
+    about = detail::wrap("Turn off distant-light RT, moving-object RT, tinted, long and particle shadows.", COLUMNS - 2);
+  } else if (cursor_row == STYLE_ROW) {
+    about = detail::wrap(texts::text("look.menu_style.about"), COLUMNS - 2);
+  } else if (cursor_row == EXPORT_ROW) {
+    const std::string_view args[] = {kExportFileName};
+    about = detail::wrap(texts::format("look.share.export.about", args), COLUMNS - 2);
+  } else if (cursor_row) {
+    about = detail::wrap(texts::text("look.share.import.about"), COLUMNS - 2);
+  }
+  push_lines(rows, std::move(about), ABOUT_ROWS, Tone::Text);
+  std::string effect;
+  Tone effect_tone = Tone::Dim;
+  std::string state_line;
+  if (selected != nullptr) {
+    const bool missing = unavailable(*selected, s.menu.edit ? pick_of(*s.menu.edit) : selected->wanted);
+    if (selected->env && selected->def->env) {
+      const std::string_view args[] = {*selected->def->env, selected->env->first};
+      effect = texts::format("menu.effect.env", args);
+      effect_tone = Tone::Fixed;
+      if (missing) state_line = "This choice is unavailable in this build.";
+    } else if (missing) {
+      effect = "Saving this choice has no effect in this build.";
+      effect_tone = Tone::Fixed;
+    } else {
+      const When when = when_of(*selected, s.live);
+      const bool at_once = when.tag == When::Tag::Now || when.tag == When::Tag::Reset;
+      effect_tone = at_once ? Tone::Now : Tone::Later;
+      if (selected->wanted != selected->running && !at_once) {
+        const std::string running = display_text(*selected, selected->running);
+        const std::string_view args[] = {running};
+        state_line = texts::format("menu.status.this_run", args);
+      } else {
+        state_line = ours_status(selected->def->target);
+      }
+      effect = when_localized(when);
+    }
+  }
+  push_lines(rows, detail::wrap(effect, COLUMNS - 2), EFFECT_ROWS, effect_tone);
+  rows.push_back(row(Band::Plain, {span(1, s.menu.note ? *s.menu.note : state_line, Tone::Later)}));
+  if (s.manager == nullptr && selected != nullptr && selected->def->target.in_block())
+    rows.back() = row(Band::Plain, {span(1, texts::text("menu.status.no_hooks"), Tone::Fixed)});
+  rows.push_back(rule());
+  rows.push_back(
+      row(Band::Plain, {span(1, texts::text(s.menu.edit ? "menu.hints.edit" : "menu.hints.browse"), Tone::Dim)}));
+  // The Neo menu's view of the same (patches/rust/rr/0345).
+  View view;
+  view.tabs = tab_names();
+  view.tab = page;
+  view.page_about = std::string(page_about_text(page));
+  view.total = list.size();
+  view.first = top;
+  view.at = at;
+  for (usize slot = 0; slot < VISIBLE && top + slot < list.size(); ++slot) {
+    const usize o = list[top + slot];
+    if (special(o)) continue;
+    const Opt& opt = s.opts[o];
+    ViewRow r;
+    r.label = std::string(setting_label(*opt.def));
+    r.selected = top + slot == at;
+    r.editing = r.selected && s.menu.edit.has_value();
+    if (opt.env) {
+      r.value = opt.env->first;
+      r.when = std::string(texts::text("menu.when.env"));
+      r.when_tone = 2;
+      r.locked = true;
+    } else {
+      const auto [w, t] = when_text(when_of(opt, s.live));
+      r.when = std::string(w);
+      r.when_tone = t == Tone::Now ? 0 : 1;
+      r.value = r.editing ? display_text(opt, pick_of(*s.menu.edit)) : display_text(opt, opt.wanted);
+    }
+    r.choices.push_back(std::string(texts::text("menu.value.default")));
+    for (const auto& c : opt.def->choices) r.choices.push_back(display_choice(opt.def->target, c.text));
+    if (!opt.env) r.chosen = static_cast<i32>(r.editing ? *s.menu.edit : index_of(opt.wanted));
+    view.rows.push_back(std::move(r));
+  }
+  if (selected != nullptr) {
+    view.label = std::string(setting_label(*selected->def));
+    view.about = std::string(setting_about(*selected->def));
+    view.effect = effect;
+    view.effect_tone = selected->env ? 2 : effect_tone == Tone::Now ? 0 : 1;
+    view.def = display_text(*selected, Pick{});
+    view.key = std::string(selected->def->key);
+  }
+  view.status = s.menu.note ? *s.menu.note : state_line;
+  if (s.manager == nullptr && selected != nullptr && selected->def->target.in_block())
+    view.status = std::string(texts::text("menu.status.no_hooks"));
+  view.hints = s.menu.edit ? edit_hints(s.menu.pad) : browse_hints(s.menu.pad);
+  show_view_or_panel(view, Panel{COLUMNS, std::move(rows)});
+}
+
+void close(State& s, Instant now) {
+  s.menu.open = false;
+  g_menu_open.store(false, std::memory_order_relaxed);
+  s.menu.edit.reset();
+  s.menu.repeat.reset();
+  s.menu.note.reset();
+  s.menu.swallow = Swallow::start(s.menu.held, s.menu.last_pad_buttons, s.menu.last_vks, now);
+  hide_panel();
+}
+
+void keep_cursor_in_view(State& s) {
+  const usize page = s.menu.page;
+  const usize at = s.menu.cursor[page];
+  usize& top = s.menu.top[page];
+  if (at < top) {
+    top = at;
+  } else if (at >= top + VISIBLE) {
+    top = at + 1 - VISIBLE;
+  }
+}
+
+// The file's value of option `o` becomes `to`: written to the file at once,
+// and given to the title at once or at the next start.
+void change(State& s, usize o, Pick to) {
+  Opt& opt = s.opts[o];
+  if (opt.wanted == to) return;
+  const std::string was = opt.text(opt.wanted);
+  const Setting& def = *opt.def;
+  opt.wanted = to;
+  s.file.set(def.key, to ? def.choices[*to].text : std::string_view("default"), def.page);
+  const std::string shown = utf8(s.path);
+  std::string why;
+  if (s.protect_file) why = "the file could not be read at startup";
+  const bool written = !s.protect_file && save(s.path, s.file.text(), &why);
+  if (!written) {
+    s.menu.note = s.protect_file ? "Not saved. The settings file was unreadable at startup."
+                                 : "Not saved. Check that you can write to the settings folder.";
+  }
+  const std::string saved = written ? std::format("written to {}", shown)
+                                    : std::format("not written to {} ({})", shown, why);
+  const When w = when_of(opt, s.live);
+  std::string when;
+  if (w.tag == When::Tag::Start) {
+    when = written ? std::format("at the next start ({})", w.reason) : "requires a successful save and restart";
+  } else if (!def.target.in_block()) {
+    opt.running = to;
+    ours(def.target, to ? std::optional<double>(def.choices[*to].value) : std::nullopt);
+    when = w.tag == When::Tag::Now ? "at once, by the layer" : "at the title's frame reset, which the layer asks for";
+  } else {
+    opt.queued = to;
+    g_queued.store(true, std::memory_order_release);
+    when = w.tag == When::Tag::Now ? "at once" : "at once, by the title's frame reset";
+  }
+  if (unavailable(opt, to)) when = "unavailable in this build";
+  say("settings       menu: {} {} -> {}, {}; {}", def.key, was, opt.text(to), when, saved);
+}
+
+void act_on_controls(State& s, u32 act, Instant now) {
+  const usize count = std::size(kControlRows);
+  const usize at = std::min(s.menu.cursor[TAB_CONTROLS], count - 1);
+  s.menu.note.reset();
+  if (act & UP) {
+    s.menu.cursor[TAB_CONTROLS] = (at + count - 1) % count;
+  } else if (act & DOWN) {
+    s.menu.cursor[TAB_CONTROLS] = (at + 1) % count;
+  } else if (act & (LEFT | PREV_PAGE)) {
+    s.menu.page = (TAB_CONTROLS + PAGE_COUNT - 1) % PAGE_COUNT;
+  } else if (act & (RIGHT | NEXT_PAGE)) {
+    s.menu.page = (TAB_CONTROLS + 1) % PAGE_COUNT;
+  } else if (act & CONFIRM) {
+    s.menu.note = std::string(kControlsReadOnly);
+  } else if (act & BACK) {
+    close(s, now);
+    return;
+  }
+  keep_cursor_in_view(s);
+}
+
+void act_on(State& s, u32 act, Instant now) {
+  const usize page = s.menu.page;
+  if (page == TAB_CONTROLS) {
+    act_on_controls(s, act, now);
+    return;
+  }
+  const std::vector<usize> list = on_page(s, page);
+  if (list.empty()) return;
+  const usize at = std::min(s.menu.cursor[page], list.size() - 1);
+  const usize o = list[at];
+  s.menu.note.reset();
+  if (o == SHADOW_OFF_ROW && (act & CONFIRM)) {
+    constexpr std::string_view keys[] = {"rt_lod_light_shadows", "rt_dynamic_shadows", "shadow_alpha_tinted_shadows",
+                                         "shadow_long_shadows", "shadow_particle_shadows"};
+    if (s.protect_file) {
+      s.menu.note = "Not saved. The settings file was unreadable at startup.";
+      return;
+    }
+    // Save once, and only after validating the complete set. No option
+    // should change if another one is unavailable or the file is locked.
+    std::array<std::pair<Opt*, Pick>, std::size(keys)> changes{};
+    auto updated = s.file;
+    bool restart = false;
+    for (usize i = 0; i < changes.size(); ++i) {
+      const auto it = std::ranges::find_if(s.opts, [&](const Opt& opt) { return opt.def->key == keys[i]; });
+      if (it == s.opts.end() || it->env || it->def->page != game::settings::Page::Untested) {
+        s.menu.note = "No changes. A shadow setting is unavailable.";
+        return;
+      }
+      const auto to = parse(*it->def, "off");
+      if (!to || !*to || unavailable(*it, *to)) {
+        s.menu.note = "No changes. A shadow setting is unavailable.";
+        return;
+      }
+      updated.set(it->def->key, "off", it->def->page);
+      changes[i] = {&*it, *to};
+      restart |= when_of(*it, s.live).tag == When::Tag::Start;
+    }
+    std::string why;
+    if (!save(s.path, updated.text(), &why)) {
+      s.menu.note = "Not saved. Check that you can write to the settings folder.";
+      return;
+    }
+    s.file = std::move(updated);
+    for (auto& [opt, to] : changes) {
+      opt->wanted = to;
+      if (when_of(*opt, s.live).tag != When::Tag::Start) opt->queued = to;
+    }
+    if (s.live) g_queued.store(true, std::memory_order_release);
+    s.menu.note = restart ? "Saved. Restart to apply all five shadow changes." : "Five shadow switches set to off.";
+    return;
+  }
+  if (special(o) && (act & CONFIRM)) {
+    s.menu.note = std::string(o == STYLE_ROW ? kNoNewLook : o == EXPORT_ROW ? kNoExport : kNoImport);
+    return;
+  }
+  if (s.menu.edit && !special(o)) {
+    const usize e = *s.menu.edit;
+    const usize n = s.opts[o].def->choices.size() + 1;
+    if (act & (UP | LEFT)) {
+      s.menu.edit = (e + n - 1) % n;
+    } else if (act & (DOWN | RIGHT)) {
+      s.menu.edit = (e + 1) % n;
+    } else if (act & CONFIRM) {
+      s.menu.edit.reset();
+      change(s, o, pick_of(e));
+    } else if (act & BACK) {
+      s.menu.edit.reset();
+    }
+    return;
+  }
+  if (act & UP) {
+    s.menu.cursor[page] = (at + list.size() - 1) % list.size();
+  } else if (act & DOWN) {
+    s.menu.cursor[page] = (at + 1) % list.size();
+  } else if (act & (LEFT | PREV_PAGE)) {
+    s.menu.page = (page + PAGE_COUNT - 1) % PAGE_COUNT;
+  } else if (act & (RIGHT | NEXT_PAGE)) {
+    s.menu.page = (page + 1) % PAGE_COUNT;
+  } else if ((act & CONFIRM) && !special(o)) {
+    const Opt& opt = s.opts[o];
+    if (opt.def->env && opt.env) {
+      const std::string_view args[] = {*opt.def->env};
+      s.menu.note = texts::format("menu.note.fixed_by_env", args);
+    } else {
+      s.menu.edit = index_of(opt.wanted);
+    }
+  } else if (act & BACK) {
+    close(s, now);
+    return;
+  }
+  keep_cursor_in_view(s);
+}
+
+}  // namespace
+
+void from_pad(bool pad) noexcept {
+  const std::lock_guard lock(g_mu);
+  if (g_state) g_state->menu.pad = pad;
+}
+
+bool is_open() noexcept { return g_menu_open.load(std::memory_order_relaxed); }
+
+bool input_with_state(u32 held, u32 pad_buttons, std::span<const u8> raw_vks) {
+  return detail::input_at(held, pad_buttons, raw_vks, detail::Clock::now());
+}
+
+namespace detail {
+
+bool input_at(u32 held, u32 pad_buttons, std::span<const u8> raw_vks, Instant now) {
+  const std::lock_guard lock(g_mu);
+  if (!g_state) return false;
+  State& s = *g_state;
+  s.menu.last_pad_buttons = pad_buttons;
+  s.menu.last_vks.assign(raw_vks.begin(), raw_vks.end());
+  const u32 pressed = held & ~s.menu.held;
+  s.menu.held = held;
+  if ((pressed & FIRST_PERSON) && host().first_person_on) {
+    const auto o = std::find_if(s.opts.begin(), s.opts.end(),
+                                [](const Opt& x) { return x.def->target.tag == Tag::FirstPerson; });
+    if (o != s.opts.end()) {
+      // Its choices are off, on.
+      change(s, static_cast<usize>(o - s.opts.begin()), Pick{host().first_person_on() ? usize{0} : usize{1}});
+      if (s.menu.open) show(s);
+    }
+  }
+  if (pressed & TOGGLE) {
+    if (s.menu.open) {
+      close(s, now);
+    } else {
+      s.menu.open = true;
+      g_menu_open.store(true, std::memory_order_relaxed);
+      s.menu.swallow.reset();
+      show(s);
+    }
+    return true;
+  }
+  if (!s.menu.open) {
+    const std::optional<std::pair<u32, u32>> snapshot =
+        s.menu.swallow ? std::optional(std::pair(s.menu.swallow->actions(), s.menu.swallow->pad_buttons()))
+                       : std::nullopt;
+    const PostClose step = post_close_step(s.menu.swallow, held, pad_buttons, raw_vks, now);
+    if (step.expired_while_held && snapshot)
+      warn("settings menu: post-close input swallow expired after {} ms with closing input still held actions={} "
+           "pad_buttons={}",
+           SWALLOW_MAX.count(), held & snapshot->first, pad_buttons & snapshot->second);
+    return step.block;
+  }
+  u32 act = pressed;
+  if (pressed & DIRECTIONS) {
+    const u32 d = pressed & DIRECTIONS;
+    s.menu.repeat = std::pair(d & (0u - d), now + REPEAT_AFTER);
+  } else if (s.menu.repeat && (held & s.menu.repeat->first) == 0) {
+    s.menu.repeat.reset();
+  } else if (s.menu.repeat && now >= s.menu.repeat->second) {
+    act |= s.menu.repeat->first;
+    s.menu.repeat = std::pair(s.menu.repeat->first, now + REPEAT_EVERY);
+  }
+  if (act != 0) {
+    act_on(s, act, now);
+    if (s.menu.open) show(s);
+  }
+  return true;
+}
+
+std::optional<Panel> shown_for_test() {
+  const std::lock_guard lock(g_shown_mu);
+  return g_shown;
+}
+
+void reset_for_test() {
+  {
+    const std::lock_guard lock(g_mu);
+    if (g_state) g_state->menu = Menu{};
+  }
+  g_menu_open.store(false, std::memory_order_relaxed);
+  const std::lock_guard lock(g_shown_mu);
+  g_shown.reset();
+}
+
+}  // namespace detail
+
+}  // namespace menu

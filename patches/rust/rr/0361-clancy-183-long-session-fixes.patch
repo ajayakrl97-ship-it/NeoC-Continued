@@ -1,0 +1,256 @@
+Neo RR: Clancy 1.8.3's long-session and GPU fixes (views kept when asked for again, barrier ranges, card-side copies, idle geometry unmaps)
+
+Purpose: from ka1qux/clancy-larp 1.8.3 (GPL-3.0), crates/clancy-gpu = our larp-gpu. a9bd049 (descriptor.rs): views without a resource are kept to a million and freed oldest first; one the title asked for again since it last reached the front goes to the back once instead of being freed (driving back into a place seen long ago, its slots read as no view: missing textures/flicker in long sessions). f903b8d (host.rs, resource.rs): a barrier's subresource range stops at the texture's mips, slices and planes (an "all that remain" count past mip/slice 0 wrapped; a depth twin's copy could name subresources that don't exist). 04766f2 (shadow.rs lookup): a copy with a card side is listed in CARDED before it is published (a write between was carried a send late). 0149d09 (sparse.rs): idle chunks unmapped from a live geometry buffer also signal the geometry tile fence, so the copy queue's later writes wait for the unmapping (D3D12 message 1047). Not taken: 8ae3a24 (TLSF search; our tree has LarpCity's g_LarpTlsfNarrowSearch, a superset), da609f0 (= LarpCity aad14254/13d9b4f1, in rr/0354), launcher/FSR/AMD items.
+Roadmap: none (other-build sync, rr-project/PROGRESS.md 2026-12-13).
+Switch: none.
+Quality: none (correctness; long sessions).
+Cache: none (larp-shader untouched).
+Measured: pending (build + test run). Not compiled here (larp-gpu needs the Windows target). a9bd049 hunk 3, 04766f2, 0149d09 hunk 2 placed by hand.
+Source: github.com/ka1qux/clancy-larp a9bd049, f903b8d, 04766f2, 0149d09.
+Applies-to: release 06c7b857 after Neo's series.release and rr/0301-0360, in this order.
+
+diff --git a/crates/larp-gpu/src/descriptor.rs b/crates/larp-gpu/src/descriptor.rs
+index e917384..ee8ad83 100755
+--- a/crates/larp-gpu/src/descriptor.rs
++++ b/crates/larp-gpu/src/descriptor.rs
+@@ -517,6 +517,10 @@ struct Views {
+     /// ([`Views::entry`]). A placed view that no longer fits in a record
+     /// becomes one of these, and nothing else ever frees it.
+     ownerless: std::collections::VecDeque<(u32, u32)>,
++    /// Entries of [`Views::ownerless`] the title asked for again since they
++    /// were last at its front: the next time they reach it they go to its
++    /// back instead of being freed (a view still in use is not the oldest).
++    asked_again: std::collections::BTreeSet<u32>,
+     /// How many shapes of views of placed memory there are
+     /// ([`SHAPE_PAGES`]; the number of each: [`SHAPE_INDEX`]).
+     shapes: usize,
+@@ -528,10 +532,37 @@ static VIEWS: std::sync::Mutex<Views> = std::sync::Mutex::new(Views {
+     by_resource: std::collections::BTreeMap::new(),
+     free: Vec::new(),
+     ownerless: std::collections::VecDeque::new(),
++    asked_again: std::collections::BTreeSet::new(),
+     shapes: 0,
+ });
+ const VIEW_TAG: u32 = u32::from_le_bytes(*b"vVIE");
+ 
++#[test]
++fn an_ownerless_view_asked_for_again_outlives_its_turn_once() {
++    let mut v = Views {
++        list: Vec::new(),
++        index: std::collections::BTreeMap::new(),
++        by_resource: std::collections::BTreeMap::new(),
++        free: Vec::new(),
++        ownerless: std::collections::VecDeque::new(),
++        asked_again: std::collections::BTreeSet::new(),
++        shapes: 0,
++    };
++    let view = |n: u64| View::Constant(n << 8, 256);
++    let kept = |v: &Views, n: u64| v.index.contains_key(&view(n));
++    v.entry_kept(view(1), 2);
++    v.entry_kept(view(2), 2);
++    // 1 asked for again: when 3 comes, 2 goes in its place.
++    v.entry_kept(view(1), 2);
++    v.entry_kept(view(3), 2);
++    assert!(kept(&v, 1) && !kept(&v, 2) && kept(&v, 3));
++    // It went behind 3; not asked again since, it goes at its next turn.
++    v.entry_kept(view(4), 2);
++    assert!(kept(&v, 1) && !kept(&v, 3) && kept(&v, 4));
++    v.entry_kept(view(5), 2);
++    assert!(!kept(&v, 1) && kept(&v, 4) && kept(&v, 5));
++}
++
+ /// A record is the tag and two words, `i` and `generation` (the host keeps
+ /// them as one 64-bit key per slot). The top two bits of `generation` say
+ /// what the other 62 bits are: 0, entry `i` of the table at that
+@@ -903,11 +934,23 @@ impl Views {
+         let ownerless = view.resources() == [0, 0] && matches!(view, View::Constant(..) | View::Placed(..));
+         let fresh = !self.index.contains_key(&view);
+         let words = self.entry_made(view);
++        if ownerless && !fresh && cap != 0 {
++            // Clancy a9bd049: asked for again, kept past its turn once (driving back into a
++            // place seen long ago, its views are asked for again; freed, they read as no view).
++            self.asked_again.insert(words[0]);
++        }
+         if ownerless && fresh {
+             self.ownerless.push_back((words[0], words[1]));
++            // Each entry goes back at most once a turn (its mark is taken), so this ends
++            // within one pass over the entries.
+             while cap != 0 && self.ownerless.len() > cap {
+                 tell_once(1, || format!("views' table: entries without a resource reached their cap ({cap})"));
+                 let (i, generation) = self.ownerless.pop_front().expect("longer than cap");
++                let live = self.list.get(i as usize).is_some_and(|e| e.1 == generation);
++                if self.asked_again.remove(&i) && live {
++                    self.ownerless.push_back((i, generation));
++                    continue;
++                }
+                 self.free_ownerless(i, generation);
+             }
+             FILL[1].store(self.ownerless.len() as u64, std::sync::atomic::Ordering::Relaxed);
+diff --git a/crates/larp-gpu/src/host.rs b/crates/larp-gpu/src/host.rs
+index 1ee919e..bb00bfe 100755
+--- a/crates/larp-gpu/src/host.rs
++++ b/crates/larp-gpu/src/host.rs
+@@ -4136,14 +4136,13 @@ fn record_twin_copy(
+         unsafe {
+             if whole {
+                 list.CopyResource(to, from);
+-            } else if sub[1] == 0 {
+-                list.CopyTextureRegion(&subresource(to, sub[0]), 0, 0, 0, &subresource(from, sub[0]), None);
+             } else {
+-                for slice in sub[2]..(sub[2] + sub[3]).min(slices) {
+-                    for mip in sub[0]..(sub[0] + sub[1]).min(mips) {
+-                        let index = mip + slice * mips;
+-                        list.CopyTextureRegion(&subresource(to, index), 0, 0, 0, &subresource(from, index), None);
+-                    }
++                // The depth plane's subresources (the twin has that plane
++                // alone), none outside the texture: an index past it is an
++                // invalid copy on the host.
++                let plane = [sub[0], sub[1], sub[2], sub[3], 0, 1];
++                for index in crate::resource::subresources_named(plane, [mips, slices, 1]) {
++                    list.CopyTextureRegion(&subresource(to, index), 0, 0, 0, &subresource(from, index), None);
+                 }
+             }
+         }
+diff --git a/crates/larp-gpu/src/resource.rs b/crates/larp-gpu/src/resource.rs
+index e2ec706..6ab8451 100755
+--- a/crates/larp-gpu/src/resource.rs
++++ b/crates/larp-gpu/src/resource.rs
+@@ -425,6 +425,55 @@ pub(crate) fn twin_resource<'a>(
+     twin.map(|t| unsafe { &*std::ptr::from_ref(&t.colour.texture) })
+ }
+ 
++/// The flattened subresources a barrier's range `sub` names in a texture of
++/// `shape` (mips, slices, planes), none outside it. The range is
++/// `[first mip, mips, first slice, slices, first plane, planes]`, a count of
++/// `u32::MAX` being all that remain past the first; a mip count of 0 names
++/// one subresource, `sub[0]`, by its index (`u32::MAX`: every one). Summed
++/// unchecked, a first mip or slice past 0 with all that remain wrapped (the
++/// range then named nothing, or the wrong subresources).
++pub(crate) fn subresources_named(sub: [u32; 6], shape: [u32; 3]) -> Vec<u32> {
++    let [mips, slices, planes] = shape;
++    let Some(count) = mips.checked_mul(slices).and_then(|n| n.checked_mul(planes)) else {
++        return Vec::new();
++    };
++    if sub[1] == 0 {
++        return match sub[0] {
++            u32::MAX => (0..count).collect(),
++            index if index < count => vec![index],
++            _ => Vec::new(),
++        };
++    }
++    let end = |first: u32, n: u32, most: u32| first.saturating_add(n).min(most);
++    let (mip_end, slice_end, plane_end) = (end(sub[0], sub[1], mips), end(sub[2], sub[3], slices), end(sub[4], sub[5], planes));
++    let mut named = Vec::new();
++    for plane in sub[4]..plane_end {
++        for slice in sub[2]..slice_end {
++            for mip in sub[0]..mip_end {
++                named.push(mip + slice * mips + plane * mips * slices);
++            }
++        }
++    }
++    named
++}
++
++#[test]
++fn a_barrier_range_names_only_subresources_of_its_texture() {
++    // 4 mips, 3 slices, 1 plane.
++    let shape = [4, 3, 1];
++    assert_eq!(subresources_named([1, 2, 1, 2, 0, 1], shape), [5, 6, 9, 10]);
++    // All that remain after a first mip or slice past 0.
++    assert_eq!(subresources_named([1, u32::MAX, 0, 1, 0, 1], shape), [1, 2, 3]);
++    assert_eq!(subresources_named([0, 1, 1, u32::MAX, 0, 1], shape), [4, 8]);
++    assert_eq!(subresources_named([3, u32::MAX, 2, u32::MAX, 0, u32::MAX], shape), [11]);
++    // One by its index, inside the texture or not, and every one.
++    assert_eq!(subresources_named([11, 0, 0, 0, 0, 0], shape), [11]);
++    assert!(subresources_named([12, 0, 0, 0, 0, 0], shape).is_empty());
++    assert_eq!(subresources_named([u32::MAX, 0, 0, 0, 0, 0], shape).len(), 12);
++    // A second plane follows the first's subresources.
++    assert_eq!(subresources_named([0, 1, 0, 1, 1, 1], [2, 2, 2]), [4]);
++}
++
+ /// The texture of the twin of the depth plane of `this`, a depth texture
+ /// with a stencil plane, for the unordered access views of that plane.
+ pub(crate) fn twin_plane_resource<'a>(
+@@ -2079,24 +2128,20 @@ impl HostTexture {
+             layouts.each.clear();
+             return;
+         }
++        let named = subresources_named(sub, self.shape);
++        if named.is_empty() {
++            return;
++        }
+         if layouts.each.is_empty() {
+             if layouts.all == layout {
+                 return;
+             }
+             layouts.each = vec![layouts.all; (mips * slices * planes) as usize];
+         }
+-        if sub[1] == 0 {
+-            if let Some(l) = layouts.each.get_mut(sub[0] as usize) {
++        for index in named {
++            if let Some(l) = layouts.each.get_mut(index as usize) {
+                 *l = layout;
+             }
+-        } else {
+-            for plane in sub[4]..(sub[4] + sub[5]).min(planes) {
+-                for slice in sub[2]..(sub[2] + sub[3]).min(slices) {
+-                    for mip in sub[0]..(sub[0] + sub[1]).min(mips) {
+-                        layouts.each[(mip + slice * mips + plane * mips * slices) as usize] = layout;
+-                    }
+-                }
+-            }
+         }
+         if layouts.each.iter().all(|&l| l == layout) {
+             layouts.all = layout;
+diff --git a/crates/larp-gpu/src/shadow.rs b/crates/larp-gpu/src/shadow.rs
+index 87a5f3b..a70f8b7 100755
+--- a/crates/larp-gpu/src/shadow.rs
++++ b/crates/larp-gpu/src/shadow.rs
+@@ -4808,6 +4808,13 @@ fn lookup(address: u64, len: u64, end: u64) -> Option<Arc<Shadow>> {
+             if old.is_some() {
+                 crate::descriptor::stage::changed(key.0, entry.end);
+             }
++            // Clancy 04766f2: a copy with a card side is in the list of those the sends bring up
++            // to date (`card_dirty`) before any other thread can find it: a write between its
++            // publishing and its listing was seen a send late (the card side used stale
++            // meanwhile). The list's lock is taken under the table's and never the other way round.
++            if copy.card.is_some() {
++                CARDED.lock().unwrap_or_else(|e| e.into_inner()).push(Arc::downgrade(&copy));
++            }
+             entry.shadow = Some(copy.clone());
+             drop(map);
+             match sends {
+@@ -4818,9 +4825,6 @@ fn lookup(address: u64, len: u64, end: u64) -> Option<Arc<Shadow>> {
+             if let Some(old) = old {
+                 crate::host::retire(old);
+             }
+-            if copy.card.is_some() {
+-                CARDED.lock().unwrap_or_else(|e| e.into_inner()).push(Arc::downgrade(&copy));
+-            }
+             note_small(&copy);
+             return Some(copy);
+         }
+diff --git a/crates/larp-gpu/src/sparse.rs b/crates/larp-gpu/src/sparse.rs
+index 21821a5..127a3f3 100755
+--- a/crates/larp-gpu/src/sparse.rs
++++ b/crates/larp-gpu/src/sparse.rs
+@@ -479,7 +479,10 @@ pub(crate) fn send(host: &crate::host::Host) {
+     }
+     let now = crate::host::now_us();
+     let (mut maps, mut unmaps) = (Vec::new(), Vec::new());
+-    // Whether a chunk of the pieces' buffers is among those mapped (module comment).
++    // Whether a chunk of the pieces' buffers is among those mapped (module comment), or among
++    // the idle ones unmapped from a buffer still alive (Clancy 0149d09): the copy queue goes on
++    // writing that buffer's other chunks, and its writes after this are to wait for the unmapping
++    // as for a mapping (an ended buffer gets no more writes).
+     let mut geometry = false;
+     let mut back: Vec<crate::heaps::Tiles> = Vec::new();
+     let mut ended: Vec<ID3D12Resource> = Vec::new();
+@@ -514,6 +517,7 @@ pub(crate) fn send(host: &crate::host::Host) {
+                 continue;
+             }
+             let Some(k) = e.chunks.remove(&c) else { continue };
++            geometry |= e.class == Class::Geometry;
+             let tiles = (e.chunk / TILE) as u32;
+             unmaps.push(Op { resource: e.resource.clone(), tile: c * tiles, tiles, heap: None });
+             back.push(k.tiles);

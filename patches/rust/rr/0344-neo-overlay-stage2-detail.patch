@@ -1,0 +1,480 @@
+Neo RR: the new overlay, stage 2: the detailed F9 panel, painted
+
+Purpose: The design "Neo RR overlay and menu" (claude.ai design canvas), second stage. F9's medium size becomes one dark rounded panel (painted on a thread of its own, translucent) in the compact line's corner: the last second's rate (and the rate shown under frame generation), the frame time, the 1 % and 0.1 % lows, a bar graph of the last 60 frames' times (amber: half again as long as the median), the minute's longest frame; what limits it (the card's busy share: 90 % or more = the card, else the processor or game) and the title memory a frame copies; the card's memory in use against its budget, as a bar of the layer's four largest pools and the rest, with a legend; what upscales (overlay::upscaling: mode, quality, render and output sizes) and frame generation; the pipelines ready and being prepared; the last three long frames (3x the minute's mean and 60 ms or more), how long ago and whether pipelines were being prepared then. The text panel it replaces stays in the code (unused).
+Roadmap: none (the Neo RR project, larp-neo-rr/rr-project/PROGRESS.md).
+Switch: F9 as before (medium = the detailed panel).
+Quality: unchanged (overlay only).
+Cache: none (no shader change).
+Measured: pending (layout checked from pictures drawn with a stand-in font).
+Applies-to: release 06c7b857 after Neo's series.release and rr/0301-0343, in this order.
+
+diff --git a/crates/larp-gpu/src/dlss.rs b/crates/larp-gpu/src/dlss.rs
+index ab6476b..b542180 100755
+--- a/crates/larp-gpu/src/dlss.rs
++++ b/crates/larp-gpu/src/dlss.rs
+@@ -1824,6 +1824,7 @@ pub extern "system" fn dispatch(context: *mut *mut c_void, desc: *const u8) -> u
+             }
+             let reset = feature.history.needs_reset(dispatch, reset);
+             crate::overlay::upscaling::evaluated(feature.rr, feature.preset, feature.quality);
++            crate::overlay::upscaling::sizes(render, feature.output);
+             // The Neo RR project: Ray Reconstruction's guides and camera (larp-rr's inputs). The matrices
+             // live on this stack through the evaluation below, which reads them.
+             let matrices = guides.map(|g| (g.world_to_view, g.view_to_clip));
+diff --git a/crates/larp-gpu/src/overlay/painted.rs b/crates/larp-gpu/src/overlay/painted.rs
+index 31750b2..b7df1b4 100755
+--- a/crates/larp-gpu/src/overlay/painted.rs
++++ b/crates/larp-gpu/src/overlay/painted.rs
+@@ -4,6 +4,7 @@
+ //! VIctory and Darner (`painted/*`).
+ 
+ mod canvas;
++mod detail;
+ mod paint;
+ mod small;
+ pub(crate) mod toasts;
+@@ -133,6 +134,63 @@ impl Recorder {
+     }
+ }
+ 
++/// What the detailed panel is drawn from (patches/rust/rr/0344), made by `perf`'s sampler four
++/// times a second.
++pub(crate) struct Detail {
++    /// The last second's rate and frame time, and the rate shown under frame generation.
++    pub(crate) fps: Option<f32>,
++    pub(crate) frame_ms: f32,
++    pub(crate) shown: Option<f64>,
++    /// The last frames' times, oldest first, and their median.
++    pub(crate) bars: Vec<f32>,
++    pub(crate) median: f32,
++    /// The last minute's 1 % and 0.1 % lows and its longest frame (ms).
++    pub(crate) lows: Option<[f32; 3]>,
++    /// The card's busy share (%) and the title memory a frame copied (MB), the last second's.
++    pub(crate) busy: Option<f32>,
++    pub(crate) copied: Option<f32>,
++    /// The card's own memory in use and its budget, and the layer's pools on it (name, bytes,
++    /// colour), largest first.
++    pub(crate) vram: Option<(u64, u64)>,
++    pub(crate) pools: Vec<(String, u64, [u8; 3])>,
++    /// The upscaler's badge and sizes (`overlay::upscaling`), and frame generation's frames each.
++    pub(crate) badge: Option<(String, String, bool)>,
++    pub(crate) sizes: Option<String>,
++    pub(crate) generation: u32,
++    /// Pipelines ready, being made now, and queued with them.
++    pub(crate) pipelines: (u64, u64, u64),
++    /// The last long frames: seconds ago, milliseconds, and whether pipelines were being made.
++    pub(crate) hitches: Vec<(u64, f32, bool)>,
++    pub(crate) height: u32,
++}
++
++/// Paints `d` on the detailed panel's own thread and shows it in the corner (the newest only).
++pub(crate) fn show_detail(mut d: Detail) {
++    static TO: Mutex<Option<Sender<Detail>>> = Mutex::new(None);
++    d.height = output().1;
++    let mut to = TO.lock().unwrap_or_else(|e| e.into_inner());
++    let sender = to.get_or_insert_with(|| {
++        let (to, from) = std::sync::mpsc::channel::<Detail>();
++        let _ = std::thread::Builder::new().name("larp-perf-detail".into()).spawn(move || {
++            while let Ok(mut d) = from.recv() {
++                while let Ok(newer) = from.try_recv() {
++                    d = newer;
++                }
++                if super::perf::size() != super::perf::Size::Medium {
++                    continue;
++                }
++                let canvas = detail::paint(&d);
++                let strip = Arc::new((canvas.w, canvas.h, straight(&canvas.px)));
++                if super::perf::size() == super::perf::Size::Medium {
++                    super::show_painted_in_corner(shows(strip));
++                }
++            }
++        });
++        to
++    });
++    let _ = sender.send(d);
++}
++
+ fn output() -> (u32, u32) {
+     match OUTPUT.load(Ordering::Relaxed) {
+         0 => (1920, 1080),
+diff --git a/crates/larp-gpu/src/overlay/painted/detail.rs b/crates/larp-gpu/src/overlay/painted/detail.rs
+new file mode 100644
+index 0000000..bf58822
+--- /dev/null
++++ b/crates/larp-gpu/src/overlay/painted/detail.rs
+@@ -0,0 +1,222 @@
++//! The detailed performance panel (F9's second size), the Neo overlay's (patches/rust/rr/0344;
++//! the design "Neo RR overlay and menu"): one dark rounded panel in the same corner as the
++//! compact line, answering in order how smooth it is (rate, frame time, lows, the frames' times),
++//! what limits it, how full the card's memory is (by the layer's pools), what upscales, the
++//! pipelines, and the last long frames.
++
++use super::super::panels;
++use super::Detail;
++use super::canvas::{Align, Canvas, Face};
++use super::paint::{N_AMBER, N_LABEL, N_PANEL, N_SOFT, N_TEAL, N_TEXT};
++
++const W: f32 = 340.0;
++const PAD: f32 = 16.0;
++
++fn gb(bytes: u64) -> f64 {
++    bytes as f64 / f64::from(1u32 << 30)
++}
++
++fn size(bytes: u64) -> String {
++    if bytes >= 1 << 30 { format!("{:.1} GB", gb(bytes)) } else { format!("{} MB", bytes >> 20) }
++}
++
++struct Pen<'a> {
++    c: &'a mut Canvas,
++    k: f32,
++}
++
++impl Pen<'_> {
++    fn label(&mut self, x: f32, y: f32, size: f32, weight: i32, colour: [u8; 3], text: &str) -> f32 {
++        self.c.face = Face::Ui;
++        let k = self.k;
++        let px = move |v: f32| v * k;
++        self.c.text(px(x), px(y), px(size), weight, colour, 1.0, Align::Left, text) / k
++    }
++    fn figure(&mut self, x: f32, y: f32, size: f32, colour: [u8; 3], text: &str) -> f32 {
++        self.c.face = Face::Names;
++        let k = self.k;
++        let px = move |v: f32| v * k;
++        self.c.text(px(x), px(y), px(size), 600, colour, 1.0, Align::Left, text) / k
++    }
++    fn width(&mut self, face: Face, size: f32, weight: i32, text: &str) -> f32 {
++        self.c.face = face;
++        self.c.measure(size * self.k, weight, text) / self.k
++    }
++    /// A value ending at the panel's right padding.
++    fn right(&mut self, y: f32, size: f32, colour: [u8; 3], text: &str) {
++        let w = self.width(Face::Names, size, 600, text);
++        self.figure(W - PAD - w, y, size, colour, text);
++    }
++    /// A label at the left and its value at the right.
++    fn row(&mut self, y: f32, label: &str, value: &str, colour: [u8; 3]) {
++        self.label(PAD, y, 10.5, 400, N_LABEL, label);
++        self.right(y, 10.5, colour, value);
++    }
++    /// A section's rule and heading.
++    fn section(&mut self, y: f32, title: &str) -> f32 {
++        let k = self.k;
++        self.c.round_rect(PAD * k, y * k, (W - 2.0 * PAD) * k, (1.0 * k).max(1.0), 0.0, [255, 255, 255], 0.08);
++        self.label(PAD, y + 8.0, 9.0, 700, N_LABEL, title);
++        y + 26.0
++    }
++}
++
++/// The panel for `d`.
++pub(super) fn paint(d: &Detail) -> Canvas {
++    let k = super::small::scale(d.height) * panels::scale();
++    let mut canvas = Canvas::new((W * k).ceil() as u32 + 2, (760.0 * k).ceil() as u32);
++    canvas.k = k;
++    // The texts are drawn after the box, whose height is known once they are laid out: laid
++    // out on a scratch picture first (measuring only), then drawn.
++    let height = layout(&mut Canvas::new(1, 1), d, k, false);
++    canvas.round_rect(0.0, 0.0, W * k, height * k, 14.0 * k, N_PANEL, 0.9 * panels::opacity().max(0.6));
++    canvas.round_rect_line(0.0, 0.0, W * k, height * k, 14.0 * k, k.max(1.0), [255, 255, 255], 0.08);
++    layout(&mut canvas, d, k, true);
++    canvas.crop(0, (W * k).ceil() as u32 + 1, (height * k).ceil() as u32 + 1)
++}
++
++/// Lays the panel out (drawing it if `draw`), returning its height in reference units.
++fn layout(c: &mut Canvas, d: &Detail, k: f32, draw: bool) -> f32 {
++    c.k = k;
++    let mut p = Pen { c, k };
++    let mut y = 14.0;
++    if draw {
++        p.label(PAD, y, 9.0, 700, N_LABEL, "PERFORMANCE");
++        let hint = "F9: compact \u{b7} detailed \u{b7} off";
++        let w = p.width(Face::Ui, 9.0, 400, hint);
++        p.label(W - PAD - w, y, 9.0, 400, N_LABEL, hint);
++    }
++    y += 22.0;
++
++    // How smooth: the rate large, the frame time and the lows at the right.
++    if draw {
++        let fps = d.fps.map_or("--".to_owned(), |f| format!("{f:.0}"));
++        let fw = p.figure(PAD, y - 4.0, 34.0, [255, 255, 255], &fps);
++        p.label(PAD + fw + 5.0, y + 18.0, 10.5, 600, N_LABEL, "FPS");
++        if let Some(shown) = d.shown {
++            p.label(PAD + fw + 5.0, y + 4.0, 10.0, 600, N_TEAL, &format!("{shown:.0} shown"));
++        }
++        let col = PAD + 150.0;
++        let rows = [
++            ("Frame", if d.frame_ms > 0.0 { format!("{:.1} ms", d.frame_ms) } else { "--".into() }),
++            ("1% low", d.lows.map_or("--".into(), |l| format!("{:.0}", 1000.0 / l[0].max(0.001)))),
++            ("0.1% low", d.lows.map_or("--".into(), |l| format!("{:.0}", 1000.0 / l[1].max(0.001)))),
++        ];
++        for (i, (label, value)) in rows.iter().enumerate() {
++            let ry = y - 2.0 + 15.0 * i as f32;
++            p.label(col, ry, 10.0, 400, N_LABEL, label);
++            p.right(ry, 10.0, N_TEXT, value);
++        }
++    }
++    y += 50.0;
++
++    // The frames' times.
++    if draw && !d.bars.is_empty() {
++        let (gx, gw, gh) = (PAD, W - 2.0 * PAD, 46.0);
++        p.c.round_rect(gx * k, y * k, gw * k, gh * k, 8.0 * k, [255, 255, 255], 0.04);
++        let top = d.bars.iter().copied().fold(1000.0 / 30.0, f32::max);
++        let n = d.bars.len() as f32;
++        let step = (gw - 8.0) / n;
++        for (i, &ms) in d.bars.iter().enumerate() {
++            let bh = ((ms / top) * (gh - 8.0)).clamp(1.0, gh - 8.0);
++            let colour = if ms > 1.5 * d.median { N_AMBER } else { N_TEAL };
++            let bx = gx + 4.0 + step * i as f32;
++            p.c.round_rect(bx * k, (y + gh - 4.0 - bh) * k, (step - 1.5).max(1.0) * k, bh * k, 1.5 * k, colour, 0.95);
++        }
++    }
++    y += 50.0;
++    if draw {
++        p.label(PAD, y, 9.0, 400, N_LABEL, "Frame times (amber: a frame half again as long as most)");
++    }
++    y += 16.0;
++    if let Some(l) = d.lows {
++        if draw {
++            p.row(y, "Longest this minute", &format!("{:.0} ms", l[2]), N_SOFT);
++        }
++        y += 18.0;
++    }
++
++    // What limits it.
++    y = p.section(y + 4.0, "WHERE THE TIME GOES");
++    if draw {
++        let busy = d.busy.map_or("--".into(), |b| format!("{b:.0}% busy"));
++        p.row(y, "Graphics card", &busy, N_TEXT);
++        p.row(y + 17.0, "Copied a frame", &d.copied.map_or("--".into(), |m| format!("{m:.0} MB")), N_TEXT);
++        let (limit, colour) = match d.busy {
++            Some(b) if b >= 90.0 => ("Graphics card", N_TEAL),
++            Some(_) => ("Processor or game", N_AMBER),
++            None => ("--", N_LABEL),
++        };
++        p.row(y + 34.0, "Limited by", limit, colour);
++    }
++    y += 54.0;
++
++    // The card's memory.
++    if let Some((used, budget)) = d.vram {
++        y = p.section(y + 4.0, "GRAPHICS MEMORY");
++        let full = used as f64 >= 0.85 * budget.max(1) as f64;
++        if draw {
++            p.right(y - 18.0, 10.0, if full { N_AMBER } else { N_TEXT }, &format!("{:.1} / {:.1} GB", gb(used), gb(budget)));
++            let (bx, bw) = (PAD, W - 2.0 * PAD);
++            p.c.round_rect(bx * k, y * k, bw * k, 8.0 * k, 4.0 * k, [255, 255, 255], 0.08);
++            let scale = budget.max(used).max(1) as f32;
++            let mut x = bx;
++            for (_, bytes, colour) in &d.pools {
++                let w = bw * *bytes as f32 / scale;
++                if w >= 1.0 {
++                    p.c.round_rect(x * k, y * k, w * k, 8.0 * k, 2.0 * k, *colour, 1.0);
++                }
++                x += w;
++            }
++        }
++        y += 16.0;
++        for (name, bytes, colour) in &d.pools {
++            if draw {
++                p.c.round_rect(PAD * k, (y + 4.0) * k, 8.0 * k, 8.0 * k, 2.0 * k, *colour, 1.0);
++                p.label(PAD + 14.0, y, 10.0, 400, N_SOFT, name);
++                p.right(y, 10.0, N_TEXT, &size(*bytes));
++            }
++            y += 16.0;
++        }
++        y += 2.0;
++    }
++
++    // What upscales.
++    y = p.section(y + 4.0, "UPSCALING");
++    if draw {
++        let (mode, quality) = d.badge.as_ref().map_or(("Not running".to_owned(), String::new()), |b| (b.0.clone(), b.1.clone()));
++        p.row(y, "Mode", &mode, if d.badge.as_ref().is_some_and(|b| b.2) { N_TEAL } else { N_TEXT });
++        p.row(y + 17.0, "Quality", if quality.is_empty() { "--" } else { &quality }, N_TEXT);
++        p.row(y + 34.0, "Render \u{2192} output", d.sizes.as_deref().unwrap_or("--"), N_TEXT);
++        let fg = if d.generation > 1 { format!("{}x", d.generation) } else { "Off".into() };
++        p.row(y + 51.0, "Frame generation", &fg, N_TEXT);
++    }
++    y += 70.0;
++
++    // The pipelines.
++    y = p.section(y + 4.0, "SHADERS");
++    if draw {
++        p.row(y, "Ready", &format!("{}", d.pipelines.0), N_TEXT);
++        if d.pipelines.2 > 0 {
++            p.row(y + 17.0, "Being prepared", &format!("{}", d.pipelines.2), N_AMBER);
++        }
++    }
++    y += if d.pipelines.2 > 0 { 36.0 } else { 19.0 };
++
++    // The last long frames.
++    if !d.hitches.is_empty() {
++        y = p.section(y + 4.0, "RECENT HITCHES");
++        for (ago, ms, shaders) in &d.hitches {
++            if draw {
++                let when = if *ago < 60 { format!("{ago} s ago") } else { format!("{}:{:02} ago", ago / 60, ago % 60) };
++                p.label(PAD, y, 10.0, 400, N_LABEL, &when);
++                p.figure(PAD + 80.0, y, 10.0, N_AMBER, &format!("{ms:.0} ms"));
++                if *shaders {
++                    p.label(PAD + 140.0, y, 10.0, 400, N_SOFT, "while shaders were prepared");
++                }
++            }
++            y += 16.0;
++        }
++    }
++    y + 10.0
++}
+diff --git a/crates/larp-gpu/src/overlay/perf.rs b/crates/larp-gpu/src/overlay/perf.rs
+index c7850bb..7d52878 100755
+--- a/crates/larp-gpu/src/overlay/perf.rs
++++ b/crates/larp-gpu/src/overlay/perf.rs
+@@ -260,6 +260,9 @@ mod sampler {
+         /// narrow again as a row comes and goes or a figure loses a digit,
+         /// which would move every value at the refresh.
+         columns: u16,
++        /// The last long frames (when, ms, pipelines being made), newest last
++        /// (patches/rust/rr/0344).
++        hitches: VecDeque<(Instant, f32, bool)>,
+     }
+ 
+     static SAMPLER: Mutex<Option<Sampler>> = Mutex::new(None);
+@@ -297,6 +300,7 @@ mod sampler {
+                 refreshed: None,
+                 presents: VecDeque::with_capacity(PRESENT_SAMPLES + 1),
+                 columns: COLUMNS,
++                hitches: VecDeque::new(),
+             });
+         }
+         let s = held.as_mut().expect("made above");
+@@ -306,6 +310,15 @@ mod sampler {
+             while s.times.len() > graph(s.columns) {
+                 s.times.pop_front();
+             }
++            // A long frame: three times the minute's mean and 60 ms or more (patches/rust/rr/0344).
++            let mean = if s.minute.is_empty() { 0.0 } else { s.minute_ms / s.minute.len() as f32 };
++            if s.minute.len() >= 100 && ms >= 60.0 && ms >= 3.0 * mean {
++                let shaders = crate::pipeline::host_counts()[3] > 0;
++                s.hitches.push_back((now, ms, shaders));
++                while s.hitches.len() > 3 {
++                    s.hitches.pop_front();
++                }
++            }
+             s.minute.push_back(ms);
+             s.minute_ms += ms;
+             while s.minute.len() > 1 && s.minute_ms - s.minute[0] >= LOWS_OVER_MS {
+@@ -321,9 +334,8 @@ mod sampler {
+         if s.presents.len() > PRESENT_SAMPLES {
+             s.presents.pop_front();
+         }
+-        let panel = s.panel().fit(s.columns);
+-        s.columns = panel.columns;
+-        super::super::show_in_corner(panel);
++        // The Neo overlay's painted panel (patches/rust/rr/0344) in place of the text panel.
++        super::super::painted::show_detail(s.detail(now));
+     }
+ 
+     fn span(column: u16, text: impl Into<String>, tone: Tone) -> Span {
+@@ -444,6 +456,77 @@ mod sampler {
+     }
+ 
+     impl Sampler {
++        /// What the painted detailed panel shows (patches/rust/rr/0344).
++        fn detail(&self, now: Instant) -> super::super::painted::Detail {
++            let (mut n, mut sum) = (0u32, 0.0f32);
++            for &ms in self.times.iter().rev() {
++                if sum >= RATE_OVER_MS {
++                    break;
++                }
++                (n, sum) = (n + 1, sum + ms);
++            }
++            let (each, _, _, streamline) = super::generation();
++            let shown = if each > 1 && n > 0 {
++                if streamline {
++                    Some(f64::from(n) * 1000.0 / f64::from(sum) * f64::from(each))
++                } else {
++                    match (self.presents.front(), self.presents.back()) {
++                        (Some(&(t0, c0)), Some(&(t1, c1))) if t1 > t0 => Some((c1 - c0) as f64 / t1.duration_since(t0).as_secs_f64()),
++                        _ => None,
++                    }
++                }
++            } else {
++                None
++            };
++            let bars: Vec<f32> = {
++                let len = self.times.len();
++                self.times.iter().skip(len.saturating_sub(60)).copied().collect()
++            };
++            let mut sorted = bars.clone();
++            sorted.sort_by(f32::total_cmp);
++            let median = sorted.get(sorted.len() / 2).copied().unwrap_or(0.0);
++            let [busy, copied] = [&BUSY, &COPIED].map(|v| f32::from_bits(v.load(Ordering::Relaxed)));
++            let vram = crate::host::host().and_then(|h| h.video_memory_groups()).map(|g| (g[0][1], g[0][0]));
++            let mut pools: Vec<(String, u64, [u8; 3])> = Vec::new();
++            if let Some((used, _)) = vram {
++                let a = crate::hostmem::now();
++                let mut largest = a.largest(Place::Card);
++                largest.sort_by_key(|&(_, bytes)| std::cmp::Reverse(bytes));
++                for &(pool, bytes) in largest.iter().take(4) {
++                    pools.push((pool.name().to_owned(), bytes, colour(pool)));
++                }
++                let shown: u64 = pools.iter().map(|p| p.1).sum();
++                if used > shown {
++                    pools.push(("Other".to_owned(), used - shown, OTHER));
++                }
++            }
++            let [made, loaded, making, waiting] = crate::pipeline::host_counts();
++            super::super::painted::Detail {
++                fps: (n > 0).then(|| n as f32 * 1000.0 / sum),
++                frame_ms: if n > 0 { sum / n as f32 } else { 0.0 },
++                shown,
++                bars,
++                median,
++                lows: super::frame_lows(self.minute.iter().copied()),
++                busy: (!busy.is_nan()).then_some(busy),
++                copied: (!copied.is_nan()).then_some(copied),
++                vram,
++                pools,
++                badge: super::super::upscaling::badge(),
++                sizes: super::super::upscaling::sizes_text(),
++                generation: each,
++                pipelines: (made + loaded, making, waiting),
++                hitches: self
++                    .hitches
++                    .iter()
++                    .rev()
++                    .map(|&(at, ms, shaders)| (now.duration_since(at).as_secs(), ms, shaders))
++                    .collect(),
++                height: 0,
++            }
++        }
++
++        #[allow(dead_code)]
+         fn panel(&self) -> Panel {
+             // The title's frames: the last second's rate, large, and its
+             // frame time; after the rate, in brackets, what the swap chain
+diff --git a/crates/larp-gpu/src/overlay/upscaling.rs b/crates/larp-gpu/src/overlay/upscaling.rs
+index c69bc3e..843a807 100644
+--- a/crates/larp-gpu/src/overlay/upscaling.rs
++++ b/crates/larp-gpu/src/overlay/upscaling.rs
+@@ -51,3 +51,21 @@ pub(crate) fn badge() -> Option<(String, String, bool)> {
+     };
+     Some((text, mode.to_owned(), rr))
+ }
++
++/// The render and output sizes of the last evaluation (patches/rust/rr/0344), each as width << 16 | height.
++static SIZES: AtomicU64 = AtomicU64::new(0);
++
++/// DLSS evaluated a frame rendered at `render` into an output of `output`.
++pub(crate) fn sizes(render: [u32; 2], output: [u32; 2]) {
++    let pack = |s: [u32; 2]| u64::from(s[0].min(0xffff)) << 16 | u64::from(s[1].min(0xffff));
++    SIZES.store(pack(render) << 32 | pack(output), Relaxed);
++}
++
++/// "1488×832 → 2560×1440", while DLSS evaluated in the last second.
++pub(crate) fn sizes_text() -> Option<String> {
++    badge()?;
++    let v = SIZES.load(Relaxed);
++    let unpack = |p: u64| ((p >> 16) & 0xffff, p & 0xffff);
++    let ((rw, rh), (ow, oh)) = (unpack(v >> 32), unpack(v & 0xffff_ffff));
++    (rw > 0 && ow > 0).then(|| format!("{rw}\u{d7}{rh} \u{2192} {ow}\u{d7}{oh}"))
++}
