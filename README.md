@@ -11,7 +11,7 @@
 ![Language](https://img.shields.io/badge/Runtime-Pure%20C%2B%2B23%20%2F%20D3D12-00599C?style=for-the-badge&logo=cplusplus)
 ![VRAM](https://img.shields.io/badge/Peak%20VRAM-%3C%208.0%20GB-76B900?style=for-the-badge&logo=nvidia)
 
-[Download Latest Release](https://github.com/ajayakrl97-ship-it/NeoC-Continued/releases/latest) · [Benchmark Results](#-benchmark-results) · [Quick Start](#-quick-start) · [Reflex 2 Setup](#-nvidia-reflex-2-frame-warp) · [Changelog](#-optimization-waves-o1o14)
+[Download Latest Release](https://github.com/ajayakrl97-ship-it/NeoC-Continued/releases/latest) · [Benchmark Results](#-benchmark-results) · [Quick Start](#-quick-start) · [Reflex 2 Setup](#-nvidia-reflex-2-frame-warp) · [Changelog](#-optimization-waves-o1o18)
 
 </div>
 
@@ -36,7 +36,7 @@ All numbers measured on **RTX 4070 SUPER (12 GB)** · **2560×1440** · **Series
 
 ### Before vs. After (Route 1)
 
-| Metric | Early Baseline | **NeoC v1.0-O14** | Improvement |
+| Metric | Early Baseline | **NeoC v1.1-O18** | Improvement |
 | :--- | :---: | :---: | :---: |
 | **Route 1 Average FPS** | 33.2 fps | **36.3 fps** | **+3.1 fps (+9.3%)** |
 | **Route 1 Peak 5s FPS** | 39.8 fps | **45.9 fps** | **+6.1 fps** |
@@ -68,17 +68,17 @@ All numbers measured on **RTX 4070 SUPER (12 GB)** · **2560×1440** · **Series
 | **VRAM Safety Net** | Raised alias-pool sharing threshold to 12 GiB (protected by `R11G11B10_FLOAT` alias isolation) and tightened memory budget margin. | Drops VRAM by ~820+ MB and keeps 17-min peak under 8.0 GB, eliminating WDDM spill freezes. |
 | **HLE Worker Offload** | Enabled `LARP_AUDIO_DECODE_THREAD`, Pro Audio MMCSS `LARP_SOUND_THREADS`, and `LARP_DSTORAGE_WORKER_HANDLES` by default. | Offloads 99% of audio decode CPU time off the game/render thread. |
 | **Shader Compiler** | 17-pass DXIL optimizer, `FAST_FP` + `FAST_MUL_LEGACY`, branchless native DXIL `f16` ALU (`NativeF16Pass`), and `LanePairs` for shadow masks & visibility compute shaders. | Faster GPU execution across all compiled game shaders with zero visual regressions. |
-| **Anti-Flicker RT Fix** | Patched all 7 `RayDesc` queries in `6d7fe7745ab9c6d8.compute.dxil` (`RaytraceVBuffer_RayBinning_ShaderBinning_Mixed_WithFar`) with a safe `TMin` self-intersection bias (`min(0.02f, tmax * 0.25f)`). | Eliminates building/balcony reflection flicker on jittered frames **while keeping RT reflections intact** (+0.7 fps bonus). |
+| **Anti-Flicker RT Fix** | Patched all 39 `RayDesc` queries across all 8 RT V-Buffer & gather shaders (`6d7fe774`, `381ef164`, `8e5d070d`, `3592426e`, `aeb93e08`, `36f04a4e`, `3d121c93`, `be1e7049`) with a safe `TMin` self-intersection bias (`min(0.02f, tmax * 0.25f)`). | Eliminates building/balcony reflection flicker on jittered frames **while keeping RT reflections intact** (+0.7 fps bonus). |
 | **NVIDIA Reflex 2** | Integrated `NVSDK_NGX_Feature_Latewarp` (NGX feature 15) with NVIDIA-signed `nvngx_latewarp.dll` (`v310.7.0.0`) using pure-rotation camera warping. | Lower camera-turn latency with zero translation parallax cuts around the 3rd-person character. |
 
 ---
 
 ## Quick Start
 
-1. Download **`NeoC-v1.0-O14-win64.zip`** from [**Releases**](https://github.com/ajayakrl97-ship-it/NeoC-Continued/releases/latest).
+1. Download **`NeoC-v1.1-O18-win64.zip`** from [**Releases**](https://github.com/ajayakrl97-ship-it/NeoC-Continued/releases/latest).
 2. *(Optional)* Verify the download against `SHA256SUMS.txt`:
    ```powershell
-   Get-FileHash .\NeoC-v1.0-O14-win64.zip -Algorithm SHA256
+   Get-FileHash .\NeoC-v1.1-O18-win64.zip -Algorithm SHA256
    ```
 3. Extract the zip to a clean folder (do **not** overwrite an older install if you want to compare side by side).
 4. Launch **`NeoC.exe`**, point it to your game directory, select **Series X** (or **Series S**), and click **Play**.
@@ -120,7 +120,7 @@ LARP_FRAME_WARP_REACH=1.9
 ---
 
 <details>
-<summary><b>Optimization Waves (O1–O14) Full Breakdown</b></summary>
+<summary><b>Optimization Waves (O1–O18) Full Breakdown</b></summary>
 
 - **Waves O1–O5:** Pure-C++23 graphics port (`-DLARP_CPP_GPU=ON -DLARP_RUST_GPU=OFF`), standalone `NeoC.exe` launcher, `/GL /LTCG /arch:AVX2`, direct heap feed (`wcslots`), memory-mapped `pso.pack`, row-banded CPU detiles, `R11G11B10_FLOAT` alias isolation, `CS_GenerateShadowMasks*` & `CS_Visibility` `LanePairs`.
 - **Waves O6–O9:** 17-pass shader optimizer preset, `FAST_FP` + `FAST_MUL_LEGACY`, `SRWLOCK` `FastMutex` in `HostList`/`HostHeap`, `FastFpPass` integration.
@@ -128,6 +128,11 @@ LARP_FRAME_WARP_REACH=1.9
 - **Waves O11–O12:** `FastMutex::try_lock()`, replaced 11 hot `std::mutex` locks in `descriptor_stage`, 8 in `Shadow`/`Card`/`Lines` (-576 B per `Shadow`), `g_loose_lock`/`g_sends_lock`, and all 256 `heapfeed` stripe locks; ported branchless native DXIL `f16` ALU (`NativeF16Pass`).
 - **Wave O13:** 9.5 GB VRAM safety net (`kShareUnder = 12 GiB`, tightened budget target), HLE audio decode + Pro Audio MMCSS + DirectStorage worker threads defaulted on (`-823 MB` VRAM, `+1.3 fps` on Route 1).
 - **Wave O14:** Audited external shader/runtime drops (cleanly rejected unstable zero-GS shaders), fixed building/balcony RT flicker in `6d7fe7745ab9c6d8.compute.dxil` (`+0.7 fps`), and integrated pure-rotation NVIDIA Reflex 2 Frame Warp.
+
+- **Wave O15:** Direct zero-round-trip i16 -> half native ALU across all scalar & packed 16 ops (dd/sub/mul/fma/fmac/mad/mac/min/max/max3/min3/med3 + .clamp) and DXIL  x1f fast-math flags on TypeDef::Half (itcode.cpp, lower_valu_c.cpp, cache tag 34).
+- **Wave O16:** Static BLAS + TLAS PREFER_FAST_TRACE (LARP_RT_FAST_TRACE=all), LARP_OPT_EARLY_COPY_SIGNAL, LARP_OPT_FEED_CURSOR, and thread-local LARP_COPY_MEMO enabled by default (+1.2 fps 5s lows).
+- **Wave O17:** Extended anti-flicker TMin self-intersection bias to all 7 remaining RT V-Buffer & gather shaders (39 total RayDesc sites fixed, peak VRAM down to 7,771 MB).
+- **Wave O18:** In-place global barrier coalescing, kFull absorption, and pure read-to-read global barrier elision in arriers_win.cpp (zero heap allocations).
 
 </details>
 
@@ -155,6 +160,11 @@ LARP_NEO_TITLE_DENOISERS=on
 LARP_NEO_TITLE_SHADOWS=on
 LARP_PANEL_CORNER=bottom-right
 ```
+
+- **Wave O15:** Direct zero-round-trip i16 -> half native ALU across all scalar & packed 16 ops (dd/sub/mul/fma/fmac/mad/mac/min/max/max3/min3/med3 + .clamp) and DXIL  x1f fast-math flags on TypeDef::Half (itcode.cpp, lower_valu_c.cpp, cache tag 34).
+- **Wave O16:** Static BLAS + TLAS PREFER_FAST_TRACE (LARP_RT_FAST_TRACE=all), LARP_OPT_EARLY_COPY_SIGNAL, LARP_OPT_FEED_CURSOR, and thread-local LARP_COPY_MEMO enabled by default (+1.2 fps 5s lows).
+- **Wave O17:** Extended anti-flicker TMin self-intersection bias to all 7 remaining RT V-Buffer & gather shaders (39 total RayDesc sites fixed, peak VRAM down to 7,771 MB).
+- **Wave O18:** In-place global barrier coalescing, kFull absorption, and pure read-to-read global barrier elision in arriers_win.cpp (zero heap allocations).
 
 </details>
 
