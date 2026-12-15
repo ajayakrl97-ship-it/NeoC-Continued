@@ -982,6 +982,8 @@ struct State {
   descriptor::stage::Live live;
   Seen seen;
   std::unordered_map<RootUavKey, RootSlot, RootUavHash> root_uav_slots;
+  // Per-list dynamic null descriptor slots for promoted table SRVs/UAVs, keyed by (heap, is_uav, encoded_shape).
+  std::unordered_map<u64, u32> promoted_null_slots;
   std::array<std::vector<SlotTable>, 2> table_slots;
   std::unordered_map<u32, std::unique_ptr<Built>> persistent;
   std::vector<std::unique_ptr<Built>> built_pool;

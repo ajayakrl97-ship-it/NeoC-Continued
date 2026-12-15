@@ -331,7 +331,7 @@ target_sources(larp_gpu PRIVATE src/gpu/host_texsends.cpp
 target_sources(larp_gpu PRIVATE src/gpu/host_meter.cpp $<$<PLATFORM_ID:Windows>:src/gpu/host_meter_win.cpp>)
 target_sources(larp_gpu PRIVATE src/gpu/host_planes.cpp $<$<PLATFORM_ID:Windows>:src/gpu/host_planes_win.cpp>)
 target_sources(larp_gpu PRIVATE src/gpu/host_present.cpp $<$<PLATFORM_ID:Windows>:src/gpu/host_present_win.cpp>)
-target_sources(larp_gpu PRIVATE src/gpu/host_show.cpp $<$<PLATFORM_ID:Windows>:src/gpu/host_show_win.cpp> $<$<PLATFORM_ID:Windows>:src/gpu/framewarp_win.cpp>)
+target_sources(larp_gpu PRIVATE src/gpu/host_show.cpp $<$<PLATFORM_ID:Windows>:src/gpu/host_show_win.cpp>)
 target_sources(larp_gpu PRIVATE src/gpu/host_window.cpp $<$<PLATFORM_ID:Windows>:src/gpu/host_window_win.cpp>)
 target_sources(larp_gpu PRIVATE src/gpu/host_gone.cpp $<$<PLATFORM_ID:Windows>:src/gpu/host_gone_win.cpp>)
 
@@ -537,7 +537,6 @@ larp_library(larp_hle
   src/hle/modules/gameinput/bound_keys.cpp
   $<$<PLATFORM_ID:Windows>:src/hle/mapmouse_win.cpp>
   $<$<PLATFORM_ID:Windows>:src/hle/mousehook_win.cpp>
-  $<$<PLATFORM_ID:Windows>:src/hle/weather_win.cpp>
   $<$<PLATFORM_ID:Windows>:src/hle/vehicle_win.cpp>
   src/hle/inputnames.cpp
   $<$<PLATFORM_ID:Windows>:src/hle/modules/media_win.cpp>

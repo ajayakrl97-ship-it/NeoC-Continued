@@ -87,6 +87,12 @@ struct Interface {
   std::vector<std::pair<std::array<u32, 4>, bool>> samplers;
 };
 
+// What `<hash>.<stage>.srvs` declares: optional `shift <ud_dword>` and `<t_reg> <table_slot> <entry> <max_bytes>`.
+struct PromotedSrvs {
+  std::optional<u32> shift_dword;
+  std::vector<std::tuple<u8, u8, u32, u32>> entries;
+};
+
 // What shader_replace asks outside itself.
 struct ReplaceCalls {
   // std::fs::read_to_string(path): the text, or the error's Display.
@@ -130,6 +136,11 @@ struct Views {
 [[nodiscard]] std::expected<Views, std::string> views(std::string_view path);
 // read_interface(path).
 [[nodiscard]] std::expected<Interface, std::string> read_interface(std::string_view path);
+// VODKA v0.7.3 promoted binding sidecars: .cbvs, .srvs, .tsrvs, .tuavs.
+[[nodiscard]] std::expected<std::vector<std::tuple<u8, u8, u32>>, std::string> read_cbvs(std::string_view path);
+[[nodiscard]] std::expected<PromotedSrvs, std::string> read_srvs(std::string_view path);
+[[nodiscard]] std::expected<std::vector<std::tuple<u8, u8, u32, u8>>, std::string> read_tsrvs(std::string_view path);
+[[nodiscard]] std::expected<std::vector<std::tuple<u8, u8, u32, u8>>, std::string> read_tuavs(std::string_view path);
 
 // Whether the host declares binding `b` at `register` for a stage translated as `host`.
 [[nodiscard]] bool declared(const HostShader& host, const Binding& b, u32 register_) noexcept;
@@ -189,6 +200,12 @@ struct File {
   bool heap = false;
   // Its `.interface` file, for a program that does not translate.
   std::optional<Interface> interface;
+  // VODKA v0.7.3 promoted binding sidecars (.cbvs, .srvs, .tsrvs, .tuavs).
+  std::vector<std::tuple<u8, u8, u32>> promoted_cbvs;
+  std::optional<u32> promoted_srvs_shift;
+  std::vector<std::tuple<u8, u8, u32, u32>> promoted_srvs;
+  std::vector<std::tuple<u8, u8, u32, u8>> promoted_table_srvs;
+  std::vector<std::tuple<u8, u8, u32, u8>> promoted_table_uavs;
   // The same program for the 2M-slot descriptor heap; the -Od sidecar for drivers whose compiler fails on -O3.
   std::unique_ptr<File> wide;
   std::unique_ptr<File> od;

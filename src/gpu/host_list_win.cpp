@@ -76,6 +76,42 @@ void real_uav_barrier(ID3D12GraphicsCommandList* list) {
   list->ResourceBarrier(1, &b);
 }
 
+// VODKA v0.7.3 order_uav_inputs: per-resource scoped UAV barriers instead of a full-chip null UAV drain.
+void real_uav_barrier_resources(ID3D12GraphicsCommandList* list, std::span<ID3D12Resource* const> resources) {
+  if (resources.empty()) return;
+  D3D12_RESOURCE_BARRIER stack[16]{};
+  std::vector<D3D12_RESOURCE_BARRIER> heap;
+  usize count = 0;
+  const auto push = [&](ID3D12Resource* res) {
+    if (res == nullptr) return;
+    if (heap.empty()) {
+      for (usize i = 0; i < count; ++i)
+        if (stack[i].UAV.pResource == res) return;
+      if (count < 16) {
+        stack[count].Type = D3D12_RESOURCE_BARRIER_TYPE_UAV;
+        stack[count].Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE;
+        stack[count].UAV.pResource = res;
+        ++count;
+        return;
+      }
+      heap.assign(stack, stack + count);
+    }
+    for (const auto& b : heap)
+      if (b.UAV.pResource == res) return;
+    D3D12_RESOURCE_BARRIER b{};
+    b.Type = D3D12_RESOURCE_BARRIER_TYPE_UAV;
+    b.Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE;
+    b.UAV.pResource = res;
+    heap.push_back(b);
+  };
+  for (ID3D12Resource* res : resources) push(res);
+  if (!heap.empty()) {
+    list->ResourceBarrier(static_cast<UINT>(heap.size()), heap.data());
+  } else if (count > 0) {
+    list->ResourceBarrier(static_cast<UINT>(count), stack);
+  }
+}
+
 void real_copy_buffer_region(ID3D12GraphicsCommandList* list, ID3D12Resource* to, u64 to_at, ID3D12Resource* from,
                              u64 from_at, u64 bytes) {
   list->CopyBufferRegion(to, to_at, from, from_at, bytes);

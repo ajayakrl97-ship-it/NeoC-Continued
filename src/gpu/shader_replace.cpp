@@ -1,6 +1,7 @@
 // shader_replace.rs's declarations' side (gpu-mods-d-1). See gpu/shader_replace.h. The real calls are
 // shader_replace_win.cpp's.
 #include "larp/gpu/shader_replace.h"
+#include "larp/shader/emit/shader.h"
 
 #include <algorithm>
 #include <format>
@@ -299,15 +300,177 @@ std::expected<Interface, std::string> read_interface(std::string_view path) {
   return f;
 }
 
+std::expected<std::vector<std::tuple<u8, u8, u32>>, std::string> read_cbvs(std::string_view path) {
+  auto text = g_calls.read_text(path);
+  if (!text) return std::unexpected(std::format("unreadable: {}", text.error()));
+  std::vector<std::tuple<u8, u8, u32>> out;
+  const auto all = lines(*text);
+  for (usize n = 0; n < all.size(); ++n) {
+    const std::string_view line = trim(before_comment(all[n]));
+    if (line.empty()) continue;
+    const auto words = split_whitespace(line);
+    if (words.size() != 3) {
+      return std::unexpected(std::format("line {}: expected `<b_reg> <table_slot> <entry>`", n + 1));
+    }
+    const auto reg = parse_uint(words[0], 10, 0xFF);
+    const auto slot = parse_uint(words[1], 10, 0xFF);
+    const auto entry = parse_uint(words[2], 10, 0xFFFF'FFFFu);
+    if (!reg || !slot || !entry) {
+      return std::unexpected(std::format("line {}: invalid integer in .cbvs", n + 1));
+    }
+    out.emplace_back(static_cast<u8>(*reg), static_cast<u8>(*slot), static_cast<u32>(*entry));
+  }
+  return out;
+}
+
+std::expected<PromotedSrvs, std::string> read_srvs(std::string_view path) {
+  auto text = g_calls.read_text(path);
+  if (!text) return std::unexpected(std::format("unreadable: {}", text.error()));
+  PromotedSrvs out;
+  const auto all = lines(*text);
+  for (usize n = 0; n < all.size(); ++n) {
+    const std::string_view line = trim(before_comment(all[n]));
+    if (line.empty()) continue;
+    const auto words = split_whitespace(line);
+    if (words.size() == 2 && words[0] == "shift") {
+      const auto dw = parse_uint(words[1], 10, 0xFFFF'FFFFu);
+      if (!dw) return std::unexpected(std::format("line {}: invalid shift dword", n + 1));
+      out.shift_dword = static_cast<u32>(*dw);
+      continue;
+    }
+    if (words.size() != 4) {
+      return std::unexpected(std::format("line {}: expected `shift <dw>` or `<t_reg> <table_slot> <entry> <max_bytes>`", n + 1));
+    }
+    const auto reg = parse_uint(words[0], 10, 0xFF);
+    const auto slot = parse_uint(words[1], 10, 0xFF);
+    const auto entry = parse_uint(words[2], 10, 0xFFFF'FFFFu);
+    const auto max_b = parse_uint(words[3], 10, 0xFFFF'FFFFu);
+    if (!reg || !slot || !entry || !max_b) {
+      return std::unexpected(std::format("line {}: invalid integer in .srvs", n + 1));
+    }
+    out.entries.emplace_back(static_cast<u8>(*reg), static_cast<u8>(*slot), static_cast<u32>(*entry),
+                             static_cast<u32>(*max_b));
+  }
+  return out;
+}
+
+namespace {
+std::optional<u8> parse_promoted_shape(std::string_view s) noexcept {
+  u8 flag = 0;
+  if (s.size() > 1 && s[0] == 'u' && s != "u") {
+    flag = 0x80;
+    s.remove_prefix(1);
+  }
+  if (s == "raw") return flag == 0 ? std::optional<u8>{11} : std::nullopt;
+  if (s == "buf") return static_cast<u8>(10 | flag);
+  if (s == "tex1d") return static_cast<u8>(1 | flag);
+  if (s == "tex2d") return static_cast<u8>(2 | flag);
+  if (s == "tex3d") return static_cast<u8>(3 | flag);
+  if (s == "texcube") return static_cast<u8>(4 | flag);
+  if (s == "tex2dms") return static_cast<u8>(5 | flag);
+  if (s == "tex1da") return static_cast<u8>(6 | flag);
+  if (s == "tex2da") return static_cast<u8>(7 | flag);
+  if (s == "texcubea") return static_cast<u8>(8 | flag);
+  return std::nullopt;
+}
+
+std::expected<std::vector<std::tuple<u8, u8, u32, u8>>, std::string> read_promoted_table(std::string_view path,
+                                                                                          std::string_view ext) {
+  auto text = g_calls.read_text(path);
+  if (!text) return std::unexpected(std::format("unreadable: {}", text.error()));
+  std::vector<std::tuple<u8, u8, u32, u8>> out;
+  const auto all = lines(*text);
+  for (usize n = 0; n < all.size(); ++n) {
+    const std::string_view line = trim(before_comment(all[n]));
+    if (line.empty()) continue;
+    const auto words = split_whitespace(line);
+    if (words.size() != 4) {
+      return std::unexpected(std::format("line {}: expected `<reg> <table_slot> <entry> <shape>` in {}", n + 1, ext));
+    }
+    const auto reg = parse_uint(words[0], 10, 0xFF);
+    const auto slot = parse_uint(words[1], 10, 0xFF);
+    const auto entry = parse_uint(words[2], 10, 0xFFFF'FFFFu);
+    const auto shape = parse_promoted_shape(words[3]);
+    if (!reg || !slot || !entry || !shape) {
+      return std::unexpected(std::format("line {}: invalid entry or shape `{}` in {}", n + 1, words[3], ext));
+    }
+    out.emplace_back(static_cast<u8>(*reg), static_cast<u8>(*slot), static_cast<u32>(*entry), *shape);
+  }
+  return out;
+}
+}  // namespace
+
+std::expected<std::vector<std::tuple<u8, u8, u32, u8>>, std::string> read_tsrvs(std::string_view path) {
+  return read_promoted_table(path, ".tsrvs");
+}
+
+std::expected<std::vector<std::tuple<u8, u8, u32, u8>>, std::string> read_tuavs(std::string_view path) {
+  return read_promoted_table(path, ".tuavs");
+}
+
 bool declared(const HostShader& host, const Binding& b, u32 register_) noexcept {
   const auto root = [&](const std::vector<u8>& slots) {
     return b.space == kRootCbvSpace && register_ <= 0xFF && contains(slots, static_cast<u8>(register_));
   };
+  constexpr u32 kTableSpace = shader::emit::shader::kPromotedTableSrvSpace;
   switch (b.kind) {
-    case 2: return (b.space == kUserDataSpace && register_ == 0 && host.user_data_dwords() > 0) || root(host.root_cbvs);
-    case 4: return root(host.root_srvs) && (register_ <= 0xFF && is_rtas_slot(static_cast<u8>(register_))) == b.structure;
-    case 7: return root(host.root_uavs);
-    case 1: return b.space == kSamplerSpace && usize{register_} < host.static_samplers.size();
+    case 2: {
+      if ((b.space == kUserDataSpace && register_ == 0 && host.user_data_dwords() > 0) || root(host.root_cbvs)) {
+        return true;
+      }
+      if (b.space == kRootCbvSpace && register_ <= 0xFF) {
+        return std::any_of(host.promoted_cbvs.begin(), host.promoted_cbvs.end(),
+                           [&](const auto& p) { return std::get<0>(p) == static_cast<u8>(register_); });
+      }
+      return false;
+    }
+    case 3:
+    case 5: {
+      if (b.space == kTableSpace && !b.structure && register_ <= 0xFF) {
+        if (std::any_of(host.promoted_table_srvs.begin(), host.promoted_table_srvs.end(),
+                        [&](const auto& p) { return std::get<0>(p) == static_cast<u8>(register_); })) {
+          return true;
+        }
+      }
+      return false;
+    }
+    case 4: {
+      if (root(host.root_srvs) && (register_ <= 0xFF && is_rtas_slot(static_cast<u8>(register_))) == b.structure) {
+        return true;
+      }
+      if (!b.structure && b.space == kRootCbvSpace && register_ <= 0xFF) {
+        if (std::any_of(host.promoted_srvs.begin(), host.promoted_srvs.end(),
+                        [&](const auto& p) { return std::get<0>(p) == static_cast<u8>(register_); })) {
+          return true;
+        }
+      }
+      if (!b.structure && b.space == kTableSpace && register_ <= 0xFF) {
+        if (std::any_of(host.promoted_table_srvs.begin(), host.promoted_table_srvs.end(),
+                        [&](const auto& p) { return std::get<0>(p) == static_cast<u8>(register_); })) {
+          return true;
+        }
+      }
+      return false;
+    }
+    case 6:
+    case 7:
+    case 8:
+    case 9: {
+      if (b.kind == 7 && root(host.root_uavs)) return true;
+      if (b.space == kTableSpace && register_ <= 0xFF) {
+        return std::any_of(host.promoted_table_uavs.begin(), host.promoted_table_uavs.end(),
+                           [&](const auto& p) { return std::get<0>(p) == static_cast<u8>(register_); });
+      }
+      return false;
+    }
+    case 1: {
+      if (b.space == kSamplerSpace && usize{register_} < host.static_samplers.size()) return true;
+      if (b.space == kTableSpace && register_ <= 0xFF) {
+        return std::any_of(host.promoted_samplers.begin(), host.promoted_samplers.end(),
+                           [&](const auto& p) { return std::get<0>(p) == static_cast<u8>(register_); });
+      }
+      return false;
+    }
     default: return false;
   }
 }

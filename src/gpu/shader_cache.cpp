@@ -25,7 +25,7 @@ State& state() {
 }
 std::atomic<u64> g_hits{0}, g_misses{0};
 
-constexpr std::string_view kMagic = "VSH1";
+constexpr std::string_view kMagic = "VSH2";
 constexpr std::array<shader::HwStage, 8> kStageOrder = {
     shader::HwStage::Ls, shader::HwStage::Hs, shader::HwStage::Es, shader::HwStage::Gs,
     shader::HwStage::Vs, shader::HwStage::Ps, shader::HwStage::Ms, shader::HwStage::Cs,
@@ -254,6 +254,44 @@ std::vector<u8> encode(const HostShader& s) {
     word(out, slot);
     word(out, entry);
   }
+  // VODKA v0.7.2/v0.7.3 promoted direct bindings.
+  word(out, static_cast<u32>(s.promoted_cbvs.size()));
+  for (const auto& [b_reg, tslot, entry] : s.promoted_cbvs) {
+    word(out, b_reg);
+    word(out, tslot);
+    word(out, entry);
+  }
+  word(out, static_cast<u32>(s.promoted_srvs.size()));
+  for (const auto& [t_reg, tslot, entry, max_b] : s.promoted_srvs) {
+    word(out, t_reg);
+    word(out, tslot);
+    word(out, entry);
+    word(out, max_b);
+  }
+  word(out, static_cast<u32>(s.promoted_table_srvs.size()));
+  for (const auto& [t_reg, tslot, entry, shape] : s.promoted_table_srvs) {
+    word(out, t_reg);
+    word(out, tslot);
+    word(out, entry);
+    word(out, shape);
+  }
+  word(out, s.promoted_bundle);
+  word(out, static_cast<u32>(s.promoted_samplers.size()));
+  for (const auto& [first_s, tslot, first_entry, count] : s.promoted_samplers) {
+    word(out, first_s);
+    word(out, tslot);
+    word(out, first_entry);
+    word(out, count);
+  }
+  word(out, static_cast<u32>(s.promoted_table_uavs.size()));
+  for (const auto& [u_reg, tslot, entry, shape] : s.promoted_table_uavs) {
+    word(out, u_reg);
+    word(out, tslot);
+    word(out, entry);
+    word(out, shape);
+  }
+  word(out, s.raw_uav_shift_base);
+  word(out, s.packed_shifts ? 1u : 0u);
   return out;
 }
 
@@ -329,6 +367,43 @@ std::optional<HostShader> decode(std::span<const u8> bytes) {
     const u32 entry = r.word();
     if (r.ok) s.slot_views.emplace_back(slot, entry);
   }
+  for (u32 n = r.word(); r.ok && n > 0; --n) {
+    const u8 b_reg = r.byte_word();
+    const u8 tslot = r.byte_word();
+    const u32 entry = r.word();
+    if (r.ok) s.promoted_cbvs.emplace_back(b_reg, tslot, entry);
+  }
+  for (u32 n = r.word(); r.ok && n > 0; --n) {
+    const u8 t_reg = r.byte_word();
+    const u8 tslot = r.byte_word();
+    const u32 entry = r.word();
+    const u32 max_b = r.word();
+    if (r.ok) s.promoted_srvs.emplace_back(t_reg, tslot, entry, max_b);
+  }
+  for (u32 n = r.word(); r.ok && n > 0; --n) {
+    const u8 t_reg = r.byte_word();
+    const u8 tslot = r.byte_word();
+    const u32 entry = r.word();
+    const u8 shape = r.byte_word();
+    if (r.ok) s.promoted_table_srvs.emplace_back(t_reg, tslot, entry, shape);
+  }
+  s.promoted_bundle = r.byte_word();
+  for (u32 n = r.word(); r.ok && n > 0; --n) {
+    const u8 first_s = r.byte_word();
+    const u8 tslot = r.byte_word();
+    const u32 first_entry = r.word();
+    const u8 cnt = r.byte_word();
+    if (r.ok) s.promoted_samplers.emplace_back(first_s, tslot, first_entry, cnt);
+  }
+  for (u32 n = r.word(); r.ok && n > 0; --n) {
+    const u8 u_reg = r.byte_word();
+    const u8 tslot = r.byte_word();
+    const u32 entry = r.word();
+    const u8 shape = r.byte_word();
+    if (r.ok) s.promoted_table_uavs.emplace_back(u_reg, tslot, entry, shape);
+  }
+  s.raw_uav_shift_base = r.byte_word();
+  s.packed_shifts = r.word() != 0;
   if (!r.ok || !r.rest.empty()) return std::nullopt;
   return s;
 }

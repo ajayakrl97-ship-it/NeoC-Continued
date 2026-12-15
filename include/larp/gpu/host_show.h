@@ -112,9 +112,6 @@ struct ShowCalls {
                                                                ID3D12Resource* back, i32 format, u32 width,
                                                                u32 height) = nullptr;
   // NVIDIA Reflex 2 Frame Warp (opt-in via LARP_FRAME_WARP=1; unset: nothing).
-  ID3D12Resource* (*framewarp_record)(const Host& host, ID3D12GraphicsCommandList* list, ID3D12Resource* source,
-                                      u32 width, u32 height, i32 format) = nullptr;
-  void (*framewarp_before_resize)() = nullptr;
   // host::retire of the overlay's buffers (held until the list that copies from them has run).
   void (*retire)(std::vector<ID3D12Resource*> buffers) = nullptr;
   // Host::execute_own(list, textures) and Host::execute(&[list]) (host-17; unset: 0, nothing).

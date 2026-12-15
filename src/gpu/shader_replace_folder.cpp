@@ -340,6 +340,11 @@ std::unique_ptr<File> load_variant(std::string_view path, const File& base, std:
   v->views = base.views;
   v->interface = base.interface;
   v->heap = base.heap;
+  v->promoted_cbvs = base.promoted_cbvs;
+  v->promoted_srvs_shift = base.promoted_srvs_shift;
+  v->promoted_srvs = base.promoted_srvs;
+  v->promoted_table_srvs = base.promoted_table_srvs;
+  v->promoted_table_uavs = base.promoted_table_uavs;
   return v;
 }
 
@@ -598,11 +603,15 @@ std::expected<ReadFiles, std::string> read(std::string_view dir) {
     if (replace_calls().is_file(p)) paths.push_back(std::move(p));
   }
   const std::vector<std::string> names = file_names(paths);
-  std::vector<std::string> declarations, interfaces, containers;
+  std::vector<std::string> declarations, interfaces, cbvs_files, srvs_files, tsrvs_files, tuavs_files, containers;
   for (std::string& p : paths) {
     const auto e = wpath::extension(p);
     if (e && *e == "views") declarations.push_back(std::move(p));
     else if (e && *e == "interface") interfaces.push_back(std::move(p));
+    else if (e && *e == "cbvs") cbvs_files.push_back(std::move(p));
+    else if (e && *e == "srvs") srvs_files.push_back(std::move(p));
+    else if (e && *e == "tsrvs") tsrvs_files.push_back(std::move(p));
+    else if (e && *e == "tuavs") tuavs_files.push_back(std::move(p));
     else containers.push_back(std::move(p));
   }
   for (const std::string& path : containers) {
@@ -665,6 +674,56 @@ std::expected<ReadFiles, std::string> read(std::string_view dir) {
       ++refused;
       warn(std::format("shader replacement interface refused: {} file={}", *why, wpath::display(path)));
     }
+  }
+  for (const std::string& path : cbvs_files) {
+    std::optional<std::string> why;
+    const auto k = key(name_of(path), ".cbvs");
+    if (!k) why = "not named <16 lower-case hex digits>.<stage>.cbvs";
+    else {
+      const auto at = files.find(std::pair<std::string, std::string_view>{k->hash, k->stage});
+      if (at == files.end()) why = std::format("a .cbvs sidecar with no usable {}.{}.dxil beside it", k->hash, k->stage);
+      else if (auto r = read_cbvs(path)) at->second.promoted_cbvs = std::move(*r);
+      else { files.erase(at); why = std::move(r.error()); }
+    }
+    if (why) { ++refused; warn(std::format("shader replacement .cbvs refused: {} file={}", *why, wpath::display(path))); }
+  }
+  for (const std::string& path : srvs_files) {
+    std::optional<std::string> why;
+    const auto k = key(name_of(path), ".srvs");
+    if (!k) why = "not named <16 lower-case hex digits>.<stage>.srvs";
+    else {
+      const auto at = files.find(std::pair<std::string, std::string_view>{k->hash, k->stage});
+      if (at == files.end()) why = std::format("a .srvs sidecar with no usable {}.{}.dxil beside it", k->hash, k->stage);
+      else if (auto r = read_srvs(path)) {
+        at->second.promoted_srvs_shift = r->shift_dword;
+        at->second.promoted_srvs = std::move(r->entries);
+      } else { files.erase(at); why = std::move(r.error()); }
+    }
+    if (why) { ++refused; warn(std::format("shader replacement .srvs refused: {} file={}", *why, wpath::display(path))); }
+  }
+  for (const std::string& path : tsrvs_files) {
+    std::optional<std::string> why;
+    const auto k = key(name_of(path), ".tsrvs");
+    if (!k) why = "not named <16 lower-case hex digits>.<stage>.tsrvs";
+    else {
+      const auto at = files.find(std::pair<std::string, std::string_view>{k->hash, k->stage});
+      if (at == files.end()) why = std::format("a .tsrvs sidecar with no usable {}.{}.dxil beside it", k->hash, k->stage);
+      else if (auto r = read_tsrvs(path)) at->second.promoted_table_srvs = std::move(*r);
+      else { files.erase(at); why = std::move(r.error()); }
+    }
+    if (why) { ++refused; warn(std::format("shader replacement .tsrvs refused: {} file={}", *why, wpath::display(path))); }
+  }
+  for (const std::string& path : tuavs_files) {
+    std::optional<std::string> why;
+    const auto k = key(name_of(path), ".tuavs");
+    if (!k) why = "not named <16 lower-case hex digits>.<stage>.tuavs";
+    else {
+      const auto at = files.find(std::pair<std::string, std::string_view>{k->hash, k->stage});
+      if (at == files.end()) why = std::format("a .tuavs sidecar with no usable {}.{}.dxil beside it", k->hash, k->stage);
+      else if (auto r = read_tuavs(path)) at->second.promoted_table_uavs = std::move(*r);
+      else { files.erase(at); why = std::move(r.error()); }
+    }
+    if (why) { ++refused; warn(std::format("shader replacement .tuavs refused: {} file={}", *why, wpath::display(path))); }
   }
   attach_variants(dir, files, refused);
   g_refused.fetch_add(refused, std::memory_order_relaxed);

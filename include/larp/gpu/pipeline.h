@@ -252,6 +252,14 @@ struct Plan {
 // The cost of the exact root parameters emitted for one stage.
 [[nodiscard]] usize root_dwords(const HostShader& t, bool (*positions)(u8));
 
+// Bundled promoted descriptor table (SRV or UAV, VODKA v0.7.2/v0.7.3).
+struct BundlePlan {
+  u32 param = 0;
+  u8 count = 0;
+  // (reg_offset, raw_shift_idx_or_ff, table_slot, entry, encoded_shape)
+  std::vector<std::tuple<u8, u8, u8, u32, u8>> entries;
+};
+
 // One stage of a host pipeline and where its bindings go.
 struct Stage {
   std::shared_ptr<Shader> shader;
@@ -260,6 +268,19 @@ struct Stage {
   // Root parameters of its root views: (title root parameter, ours).
   std::vector<std::pair<u8, u32>> root_cbvs;
   std::vector<std::pair<u8, u32>> root_srvs;
+  // VODKA v0.7.2/v0.7.3 promoted direct bindings:
+  // (table_slot, entry, root_param)
+  std::vector<std::tuple<u8, u32, u32>> promoted_cbvs;
+  // (srv_idx 0..15, table_slot, entry, max_bytes, root_param)
+  std::vector<std::tuple<u8, u8, u32, u32, u32>> promoted_srvs;
+  // (raw_shift_idx_or_ff, table_slot, entry, encoded_shape, root_param)
+  std::vector<std::tuple<u8, u8, u32, u8, u32>> promoted_table_srvs;
+  std::optional<BundlePlan> promoted_bundle;
+  // (table_slot, first_entry, count, root_param)
+  std::vector<std::tuple<u8, u32, u8, u32>> promoted_samplers;
+  // (raw_shift_idx_or_ff, table_slot, entry, encoded_shape, root_param)
+  std::vector<std::tuple<u8, u8, u32, u8, u32>> promoted_table_uavs;
+  std::optional<BundlePlan> promoted_uav_bundle;
   // Root parameter of each space-3 table CBV and, when necessary, the
   // smaller translation chosen for this pipeline's combined root budget.
   std::vector<u32> table_cbvs;

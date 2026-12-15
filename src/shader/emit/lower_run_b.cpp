@@ -3,6 +3,7 @@
 #include "larp/shader/emit/dense.h"
 #include <algorithm>
 #include <bit>
+#include <cstdlib>
 #include <string>
 
 #include "larp/shader/spill.h"
@@ -11,6 +12,16 @@
 namespace larp::shader::emit::lower {
 
 namespace {
+
+bool promote_bindings_enabled() {
+  static const bool on = [] {
+    const char* v = std::getenv("LARP_PROMOTE_BINDINGS");
+    if (v == nullptr || v[0] == '\0') return false;
+    const std::string_view s{v};
+    return s == "1" || s == "on" || s == "true" || s == "ON" || s == "TRUE";
+  }();
+  return on;
+}
 
 // The first row after every element's: `inputs.filter_map(|e| e.row).map(|r| r + 1).max().unwrap_or(0)`.
 [[nodiscard]] u32 free_row(const std::vector<container::SigElement>& inputs) {
@@ -23,11 +34,67 @@ namespace {
 
 }  // namespace
 
+void Lower::plan_promoted_views() {
+  if (!promote_bindings_enabled()) return;
+  // Explicit root-budget retries and shader-replace translations set table_cbv_limit(0).
+  if (emit::detail::table_cbv_limit.has_value()) return;
+  // VODKA v0.7.3 (8ae22b02) RTX 40 dark 16x16 tile / blocky-artifact guard:
+  // keep depth processor (2f03a2df10503cef) and sun-tile classifier (9991e29feaa26e3e)
+  // on unpromoted bindings on NVIDIA.
+  if (emit::host_vendor() == HostVendor::Nvidia &&
+      (x_.program_hash == 0x2f03'a2df'1050'3cefull || x_.program_hash == 0x9991'e29f'eaa2'6e3eull)) {
+    return;
+  }
+  const usize max_srvs = x_.native.stage == HwStage::Cs ? 16u : x_.native.stage == HwStage::Ps ? 12u : 6u;
+  const usize max_uavs = x_.native.stage == HwStage::Cs ? 8u : x_.native.stage == HwStage::Ps ? 4u : 0u;
+  std::map<std::pair<u8, u32>, u64> srv_weight;
+  std::map<std::pair<u8, u32>, u64> uav_weight;
+  for (const auto& [key, src] : descriptors_) {
+    if (key.second || src == nullptr || src->kind != resource::Source::Loaded) continue;
+    if (std::ranges::find(x_.res.waterfall.loads, src->load) != x_.res.waterfall.loads.end()) continue;
+    const auto found = scalar_.find(src->load);
+    if (found == scalar_.end()) continue;
+    const resource::Address& a = found->second;
+    if (a.dynamic || a.param >= x_.native.layout.size()) continue;
+    const RootParam& rp = x_.native.layout[a.param];
+    if (rp.root != RootType::Table) continue;
+    const u32 byte = a.offset + 4u * src->first;
+    if (byte % 32 != 0 || byte >= 32u * 16384u) continue;
+    const u32 dword = byte / 4u;
+    const u32 entry = byte / 32u;
+    if (halves_only_.contains({rp.slot, dword})) continue;
+    bool has_srv = false, has_uav = false, has_other = false;
+    for (const UsedResource& u : x_.native.used) {
+      if (u.root == RootType::Table && u.slot == rp.slot && u.user_data == rp.user_data &&
+          u.table_offset_dwords == dword) {
+        if (u.kind == ResourceType::Srv) has_srv = true;
+        else if (u.kind == ResourceType::Uav) has_uav = true;
+        else has_other = true;
+      }
+    }
+    if (has_other || (has_srv == has_uav)) continue;
+    const std::pair<u8, u32> place{rp.slot, entry};
+    if (has_srv) srv_weight[place] += 1;
+    else uav_weight[place] += 1;
+  }
+  const auto pick_top = [](const std::map<std::pair<u8, u32>, u64>& weights, usize cap,
+                           std::set<std::pair<u8, u32>>& out) {
+    if (cap == 0 || weights.empty()) return;
+    std::vector<std::pair<std::pair<u8, u32>, u64>> ranked(weights.begin(), weights.end());
+    std::stable_sort(ranked.begin(), ranked.end(), [](const auto& a, const auto& b) { return a.second > b.second; });
+    if (ranked.size() > cap) ranked.resize(cap);
+    for (const auto& [place, w] : ranked) out.insert(place);
+  };
+  pick_top(srv_weight, max_srvs, promoted_srv_candidates_);
+  pick_top(uav_weight, max_uavs, promoted_uav_candidates_);
+}
+
 Lowered Lower::run() {
   // (the Rust's test-only record of heap handles is not ported: diagnostics)
   const ir::Program& p = x_.p;
   halves_only_ = places_read_as_halves();
   if (const u32 limit = table_cbv_limit()) rank_table_cbvs(limit);
+  plan_promoted_views();
   const std::vector<usize> order = ir::reverse_postorder(p.blocks);
   for (usize n = 0; n < order.size(); ++n) {
     rpo_[order[n]] = n;
@@ -196,6 +263,8 @@ Lowered Lower::run() {
   for (const auto& r : s_.root_cbvs) l.root_cbvs.push_back(r.first);
   for (const auto& r : s_.root_srvs) l.root_srvs.push_back(r.first);
   for (const auto& r : s_.root_uavs) l.root_uavs.push_back(r.first);
+  l.promoted_table_srvs = std::move(promoted_table_srvs_);
+  l.promoted_table_uavs = std::move(promoted_table_uavs_);
   l.table_cbvs = std::move(table_cbvs_);
   l.cmp_samplers = s_.cmp_samplers;
   l.wave_size = s_.wave_size;

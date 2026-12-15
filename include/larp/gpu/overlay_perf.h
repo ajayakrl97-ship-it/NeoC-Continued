@@ -252,6 +252,5 @@ struct MenuView {
 void show_menu(MenuView view);
 void show_pipeline_progress(std::string_view title, u64 made, u64 of, bool holding);
 void hide_pipeline_progress();
-void show_weather_toast(std::string_view title, std::string_view detail);
 
 }  // namespace larp::gpu::overlay

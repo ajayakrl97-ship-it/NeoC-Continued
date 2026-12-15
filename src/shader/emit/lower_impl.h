@@ -417,6 +417,14 @@ struct Lower {
   std::vector<resource::TableCbv> table_cbvs_;
   void rank_table_cbvs(u32 limit);
   std::optional<std::pair<V, V>> table_cbv(const resource::Source& src, std::optional<u32> end);
+  // VODKA v0.7.3 promoted 1-DWORD descriptor-table SRVs and UAVs (space2).
+  std::set<std::pair<u8, u32>> promoted_srv_candidates_;
+  std::set<std::pair<u8, u32>> promoted_uav_candidates_;
+  std::map<std::pair<u8, u32>, std::pair<u8, std::pair<u32, u32>>> promoted_srv_assigned_;
+  std::map<std::pair<u8, u32>, std::pair<u8, std::pair<u32, u32>>> promoted_uav_assigned_;
+  std::vector<std::tuple<u8, u8, u32, u8>> promoted_table_srvs_;
+  std::vector<std::tuple<u8, u8, u32, u8>> promoted_table_uavs_;
+  void plan_promoted_views();
   std::set<std::pair<u8, u32>> slot_entries_;
   std::set<std::pair<u8, u32>> halves_only_;
   std::vector<std::array<u32, 4>> samplers_;

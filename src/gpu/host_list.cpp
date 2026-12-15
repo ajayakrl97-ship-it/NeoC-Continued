@@ -51,6 +51,7 @@ std::optional<std::string> real_close(ID3D12GraphicsCommandList* list);
 void real_set_marker(ID3D12GraphicsCommandList* list, u32 metadata, const u16* text, u32 bytes);
 void real_begin_event(ID3D12GraphicsCommandList* list, u32 metadata, const u16* text, u32 bytes);
 void real_uav_barrier(ID3D12GraphicsCommandList* list);
+void real_uav_barrier_resources(ID3D12GraphicsCommandList* list, std::span<ID3D12Resource* const> resources);
 void real_copy_buffer_region(ID3D12GraphicsCommandList* list, ID3D12Resource* to, u64 to_at, ID3D12Resource* from,
                              u64 from_at, u64 bytes);
 void real_release_list(ID3D12GraphicsCommandList* list);
@@ -95,6 +96,7 @@ HostListCalls real_host_list_calls() noexcept {
   c.set_marker = real_set_marker;
   c.begin_event = real_begin_event;
   c.uav_barrier = real_uav_barrier;
+  c.uav_barrier_resources = real_uav_barrier_resources;
   c.copy_buffer_region = real_copy_buffer_region;
   c.release_list = real_release_list;
 #endif
@@ -143,6 +145,7 @@ void set_host_list_calls(const HostListCalls& c) noexcept {
   take(merged.set_marker, c.set_marker);
   take(merged.begin_event, c.begin_event);
   take(merged.uav_barrier, c.uav_barrier);
+  take(merged.uav_barrier_resources, c.uav_barrier_resources);
   take(merged.copy_buffer_region, c.copy_buffer_region);
   take(merged.release_list, c.release_list);
   take(merged.open_allocator, c.open_allocator);
@@ -627,7 +630,14 @@ ID3D12GraphicsCommandList* HostList::prelude(PreludeNotes& noted) const {
     // Behind what the flights' shaders wrote to the copies, into the scratch (in the common state, taken to the
     // copy state by the copy), which the list's draws then read.
     if (c.fill_late_prelude != nullptr) c.fill_late_prelude();
-    if (c.uav_barrier != nullptr) c.uav_barrier(side);
+    if (c.uav_barrier_resources != nullptr) {
+      std::vector<ID3D12Resource*> srcs;
+      srcs.reserve(fills.size());
+      for (const CardFill& f : fills) srcs.push_back(static_cast<ID3D12Resource*>(f.copy->buffer.get()));
+      c.uav_barrier_resources(side, srcs);
+    } else if (c.uav_barrier != nullptr) {
+      c.uav_barrier(side);
+    }
     std::vector<ID3D12Resource*> chunks;
     for (const CardFill& f : fills) {
       if (c.copy_buffer_region != nullptr) {

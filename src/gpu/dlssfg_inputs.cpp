@@ -9,7 +9,6 @@
 #include "larp/core/log.h"
 #include "larp/gpu/dlssfg.h"
 #ifdef _WIN32
-#include "larp/gpu/framewarp.h"
 #endif
 #include "larp/gpu/hudless.h"
 #include "larp/gpu/list.h"
@@ -145,15 +144,10 @@ ID3D12Resource* texture(const D3D12_RESOURCE_DESC& desc, i32 state) {
 }
 
 void dispatched(const list::HostList* list, object::This title_list, const Dispatched& d) {
-  // Streamline's frame generation (slfg) and Reflex 2 Frame Warp tag the same copies.
+  // Streamline's frame generation (slfg) tags the same copies.
   if (generated_each() == 0) {
     const bool live = calls().slfg_live && calls().slfg_live();
-#ifdef _WIN32
-    const bool fw = framewarp::wanted();
-#else
-    const bool fw = false;
-#endif
-    if (!fw && !(live && asked() != 0)) return;
+    if (!(live && asked() != 0)) return;
   }
   ID3D12Resource* depth = calls().host_resource ? calls().host_resource(d.depth) : nullptr;
   ID3D12Resource* vectors = calls().host_resource ? calls().host_resource(d.vectors) : nullptr;

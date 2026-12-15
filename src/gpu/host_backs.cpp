@@ -161,9 +161,13 @@ std::optional<std::pair<ID3D12Resource*, u64>> HostList::card_constants_at(const
     const host::Transition t{c.buffer, host::kConstantsState, host::kCopyDestState};
     lc.resource_barrier(list, std::span<const host::Transition>(&t, 1));
   }
-  // What shaders of this list wrote to the copy before, first.
-  lc.uav_barrier(list);
-  lc.copy_buffer_region(list, c.buffer, at, b.shadow_buffer(shadow), *offset, len);
+  // What shaders of this list wrote to the copy before, first (scoped to source buffer, VODKA v0.7.3).
+  ID3D12Resource* const src_buf = b.shadow_buffer(shadow);
+  if (lc.uav_barrier_resources != nullptr)
+    lc.uav_barrier_resources(list, std::span<ID3D12Resource* const>(&src_buf, 1));
+  else
+    lc.uav_barrier(list);
+  lc.copy_buffer_region(list, c.buffer, at, src_buf, *offset, len);
   {
     const host::Transition t{c.buffer, host::kCopyDestState, host::kConstantsState};
     lc.resource_barrier(list, std::span<const host::Transition>(&t, 1));
@@ -212,7 +216,10 @@ std::optional<u64> HostList::padded_constants(ID3D12Resource* source, u64 offset
   // buffers are generic read and the fed buffer promotes from COMMON.
   constexpr u32 kCopySource = 0x800;
   if (source == card_constants_.buffer) transition(source, host::kConstantsState, kCopySource);
-  lc.uav_barrier(list);
+  if (lc.uav_barrier_resources != nullptr)
+    lc.uav_barrier_resources(list, std::span<ID3D12Resource* const>(&source, 1));
+  else
+    lc.uav_barrier(list);
   lc.copy_buffer_region(list, c.buffer, at, source, offset, available);
   if (available < len)
     lc.copy_buffer_region(list, c.buffer, at + available, padding_zeros_->buffer, padding_zeros_->offset, len - available);

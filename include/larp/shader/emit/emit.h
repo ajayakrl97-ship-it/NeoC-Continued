@@ -331,6 +331,22 @@ struct HostShader {
   // as a view's heap slot alone; kEveryEntry for any entry of the table.
   std::vector<std::pair<u8, u32>> slot_views;
 
+  // VODKA v0.7.2/v0.7.3 promoted direct root-signature bindings:
+  // Static table CBVs promoted to root CBVs (b<b_reg>, space1): (b_reg, table_slot, entry).
+  std::vector<std::tuple<u8, u8, u32>> promoted_cbvs;
+  // Static const-offset table buffer SRVs promoted to root SRVs (t<t_reg>, space1): (t_reg, table_slot, entry, max_bytes).
+  std::vector<std::tuple<u8, u8, u32, u32>> promoted_srvs;
+  // Static table SRVs promoted to 1-DWORD descriptor tables (t<t_reg>, space2): (t_reg, table_slot, entry, dxil_shape).
+  std::vector<std::tuple<u8, u8, u32, u8>> promoted_table_srvs;
+  // Trailing count of promoted_table_srvs sharing one bundled descriptor table.
+  u8 promoted_bundle = 0;
+  // Promoted sampler tables (s<first_s_reg>.., space2): (first_s_reg, table_slot, first_entry, count).
+  std::vector<std::tuple<u8, u8, u32, u8>> promoted_samplers;
+  // Static table UAVs promoted to 1-DWORD descriptor tables (u<u_reg>, space2): (u_reg, table_slot, entry, dxil_shape).
+  std::vector<std::tuple<u8, u8, u32, u8>> promoted_table_uavs;
+  u8 raw_uav_shift_base = 0;
+  bool packed_shifts = false;
+
   // Size of the user-data buffer the shader declares, in dwords (a multiple
   // of 4; 0 when it reads none). Root constants must cover it.
   [[nodiscard]] u32 user_data_dwords() const noexcept;

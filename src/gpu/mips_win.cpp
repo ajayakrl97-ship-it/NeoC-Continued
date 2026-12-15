@@ -264,6 +264,8 @@ std::optional<u64> kept_cap() {
   return cap;
 }
 
+std::atomic<u64> g_kept_bytes_atomic{0};
+
 // Every complete mip texture on the card by its name. Under the handles'
 // lock.
 struct Store {
@@ -275,6 +277,8 @@ struct Store {
   std::deque<Going> going;
   std::optional<u64> looked;
   u64 limit = 0;
+
+  void sync_kept() const noexcept { g_kept_bytes_atomic.store(kept_bytes, std::memory_order_relaxed); }
 
   // The texture of `name` for a change of a handle of description `key`,
   // now one of its users; null: not on the card.
@@ -294,6 +298,7 @@ struct Store {
     if (s.users == 0) {
       kept.erase(s.since);
       kept_bytes = kept_bytes > s.bytes ? kept_bytes - s.bytes : 0;
+      sync_kept();
     }
     s.users += 1;
     return s.hosted;
@@ -307,6 +312,7 @@ struct Store {
       if (it->second.users > 0) return false;
       kept.erase(it->second.since);
       kept_bytes = kept_bytes > it->second.bytes ? kept_bytes - it->second.bytes : 0;
+      sync_kept();
     }
     by_name[name] = Stored{hosted, key, 1, 0, 0};
     return true;
@@ -330,6 +336,7 @@ struct Store {
     s.bytes = *bytes;
     kept[tick] = name;
     kept_bytes += *bytes;
+    sync_kept();
     trim();
   }
 
@@ -392,6 +399,7 @@ struct Store {
     // (The texture goes outside nothing: Hosted's end retires it.)
     by_name.erase(it);
     kept_bytes = kept_bytes > bytes ? kept_bytes - bytes : 0;
+    sync_kept();
     going.push_back(Going{host_started(), frame, bytes});
     if (g_hooks.cardmem_kept_dropped != nullptr) g_hooks.cardmem_kept_dropped(bytes);
     return bytes;
@@ -1561,8 +1569,7 @@ std::optional<CpuImage> cpu_image(u64 handle) {
 }
 
 u64 kept_bytes() {
-  const std::lock_guard lock(g_mu);
-  return mips_locked().store.kept_bytes;
+  return g_kept_bytes_atomic.load(std::memory_order_relaxed);
 }
 
 void submission() {

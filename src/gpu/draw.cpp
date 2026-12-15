@@ -545,6 +545,7 @@ void State::clear() {
   live.end();
   seen.clear();
   reuse_map(root_uav_slots);
+  reuse_map(promoted_null_slots);
   // (Kept with bounded vectors' room: a list reset forgets them.)
   for (auto& slots : table_slots)
     for (SlotTable& t : slots) t.forget();

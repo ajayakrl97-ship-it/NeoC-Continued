@@ -161,6 +161,14 @@ HostShader as_kept(const em::HostShader& s) {
   out.constant_reads.reserve(s.constant_reads.size());
   for (const auto& [a, b, c, d] : s.constant_reads) out.constant_reads.push_back({u32{a}, b, c, d});
   out.slot_views = s.slot_views;
+  out.promoted_cbvs = s.promoted_cbvs;
+  out.promoted_srvs = s.promoted_srvs;
+  out.promoted_table_srvs = s.promoted_table_srvs;
+  out.promoted_bundle = s.promoted_bundle;
+  out.promoted_samplers = s.promoted_samplers;
+  out.promoted_table_uavs = s.promoted_table_uavs;
+  out.raw_uav_shift_base = s.raw_uav_shift_base;
+  out.packed_shifts = s.packed_shifts;
   return out;
 }
 

@@ -41,7 +41,6 @@ bool before_resize() {
   return !calls().dlssfg_before_resize || calls().dlssfg_before_resize();
 }
 void resizing() {
-  if (calls().framewarp_before_resize) calls().framewarp_before_resize();
   if (calls().slfg_resizing) calls().slfg_resizing();
 }
 bool slfg_live() { return calls().slfg_live && calls().slfg_live(); }
@@ -101,8 +100,6 @@ void set_show_calls(const ShowCalls& c) {
   keep(t.planes_record, c.planes_record);
   keep(t.overlay_shown, c.overlay_shown);
   keep(t.overlay_record, c.overlay_record);
-  keep(t.framewarp_record, c.framewarp_record);
-  keep(t.framewarp_before_resize, c.framewarp_before_resize);
   keep(t.retire, c.retire);
   keep(t.execute_own, c.execute_own);
   keep(t.execute, c.execute);
@@ -277,15 +274,9 @@ std::optional<bool> present(Host& host, const resource::HostTexture& shown,
     c.barrier(list, Transition{back, static_cast<u32>(state), static_cast<u32>(next)});
     state = next;
   };
-  ID3D12Resource* src = texture;
   if (whole) {
-    if (c.framewarp_record) {
-      if (ID3D12Resource* warped = c.framewarp_record(host, list, texture, own.first, own.second, format)) {
-        src = warped;
-      }
-    }
     to(kBackCopyDest);
-    c.copy_resource(list, back, src);
+    c.copy_resource(list, back, texture);
   }
   if (drawn) {
     to(kBackRenderTarget);
@@ -300,7 +291,7 @@ std::optional<bool> present(Host& host, const resource::HostTexture& shown,
       to(kBackCopySource);
       capture = read_back(host, list, back);
     } else {
-      capture = read_back(host, list, src);
+      capture = read_back(host, list, texture);
     }
   }
   const bool overlay_shown = c.overlay_shown();

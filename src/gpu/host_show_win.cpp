@@ -15,7 +15,6 @@
 #include <cstdio>
 
 #include "larp/gpu/cardzones.h"
-#include "larp/gpu/framewarp.h"
 #include "larp/gpu/host.h"
 #include "larp/gpu/host_report.h"
 #include "larp/gpu/host_retire.h"
@@ -133,13 +132,6 @@ std::optional<std::vector<ID3D12Resource*>> real_overlay_record(const Host& host
   return buffers;
 }
 
-ID3D12Resource* real_framewarp_record(const Host& host, ID3D12GraphicsCommandList* list, ID3D12Resource* source,
-                                      u32 width, u32 height, i32 format) {
-  return framewarp::record(host.device, list, source, width, height, format);
-}
-
-void real_framewarp_before_resize() { framewarp::before_resize(); }
-
 // The overlay's buffers, held by the retirement until the list that copies from them has run.
 struct Held {
   std::vector<ID3D12Resource*> buffers;
@@ -197,8 +189,6 @@ ShowCalls detail::real_show_calls() {
   c.planes_record = &real_planes_record;
   c.overlay_shown = &real_overlay_shown;
   c.overlay_record = &real_overlay_record;
-  c.framewarp_record = &real_framewarp_record;
-  c.framewarp_before_resize = &real_framewarp_before_resize;
   c.retire = &real_retire;
   c.reflex_presenting = &real_reflex_presenting;
   c.now_ns = &real_now_ns;

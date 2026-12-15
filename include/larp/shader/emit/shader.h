@@ -39,6 +39,11 @@ inline constexpr u32 kSamplerSpace = 0;
 // Where root CBVs and SRVs are bound: `b<root parameter index>` and
 // `t<root parameter index>` in this space.
 inline constexpr u32 kRootCbvSpace = 1;
+// VODKA v0.7.2/v0.7.3 promoted direct root-signature bindings:
+inline constexpr u32 kPromotedTableSrvSpace = 2;
+inline constexpr u8 kPromotedCbvBase = 128;
+inline constexpr u8 kPromotedSrvBase = 128;
+inline constexpr u32 kUserPromotedSrvShifts = 0x112;
 
 // The root SRV `t<kSlotStrides>` in kRootCbvSpace of a shader that reads
 // buffers through descriptors it picks from the view heap at an index it
@@ -318,6 +323,15 @@ class Shader {
   std::vector<std::pair<u8, V>> root_srvs;
   // Root UAVs (raw buffers) read or written, likewise.
   std::vector<std::pair<u8, V>> root_uavs;
+  // VODKA v0.7.2/v0.7.3 promoted 1-DWORD descriptor-table SRVs and UAVs (space2).
+  struct PromotedView {
+    u8 reg = 0;
+    u8 shape = 0;
+    u32 props1 = 0;
+    V handle{};
+  };
+  std::vector<PromotedView> promoted_srvs_t;
+  std::vector<PromotedView> promoted_uavs_u;
   u64 flags = 0;
   // Every UAV heap handle is rasterizer ordered (`by_hash` ordered views).
   bool ordered_views = false;
@@ -394,6 +408,9 @@ class Shader {
   // The handle of the root UAV (a raw buffer) of root parameter `slot`:
   // `u<slot>` in kRootCbvSpace.
   V root_uav_handle(u8 slot);
+  // VODKA v0.7.2/v0.7.3 promoted descriptor-table SRV/UAV handles in kPromotedTableSrvSpace (space2).
+  V promoted_table_srv_handle(u8 reg, u32 props0, u32 props1);
+  V promoted_table_uav_handle(u8 reg, u32 props0, u32 props1);
   // The handle of immediate sampler `n` (a comparison sampler when its bit in
   // `cmp_samplers` is set).
   V sampler_handle(usize block, u32 n);

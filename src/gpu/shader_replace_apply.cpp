@@ -153,6 +153,36 @@ const std::string* apply(std::string_view hash, std::string_view stage, HostShad
                      hash, stage, wpath::display(f->path)));
     return nullptr;
   }
+  // Attach VODKA v0.7.3 promoted binding sidecars (.cbvs, .srvs, .tsrvs, .tuavs).
+  if (!f->promoted_cbvs.empty() || !f->promoted_srvs.empty() || !f->promoted_table_srvs.empty() ||
+      !f->promoted_table_uavs.empty()) {
+    with->promoted_cbvs = f->promoted_cbvs;
+    with->promoted_srvs = f->promoted_srvs;
+    with->promoted_table_srvs = f->promoted_table_srvs;
+    with->promoted_table_uavs = f->promoted_table_uavs;
+    with->promoted_bundle = 0;
+    with->promoted_samplers.clear();
+    for (const auto& [b_reg, tslot, entry] : with->promoted_cbvs) {
+      if (std::ranges::find(with->root_cbvs, b_reg) == with->root_cbvs.end()) with->root_cbvs.push_back(b_reg);
+    }
+    for (const auto& [t_reg, tslot, entry, max_b] : with->promoted_srvs) {
+      if (std::ranges::find(with->root_srvs, t_reg) == with->root_srvs.end()) with->root_srvs.push_back(t_reg);
+    }
+    if (f->promoted_srvs_shift) {
+      const u32 idx = *f->promoted_srvs_shift;
+      const auto shift_root = static_cast<shader::RootType>(shader::emit::shader::kUserPromotedSrvShifts);
+      std::erase_if(with->user_data, [&](const UserData& u) { return u.index == idx && u.root == shift_root; });
+      if (std::ranges::any_of(with->user_data, [&](const UserData& u) { return u.index == idx; })) {
+        detail::count_refused();
+        warn(std::format("shader replacement refused: promoted SRV shift dword {} collides with user data hash={} "
+                         "stage={} file={}",
+                         idx, hash, stage, wpath::display(f->path)));
+        return nullptr;
+      }
+      with->user_data.push_back(UserData{idx, 0, shift_root, 0});
+      std::ranges::stable_sort(with->user_data, {}, &UserData::index);
+    }
+  }
   const Binding* undeclared = nullptr;
   for (const Binding& b : f->bindings) {
     bool bad = b.upper < b.lower || b.upper - b.lower >= 256;

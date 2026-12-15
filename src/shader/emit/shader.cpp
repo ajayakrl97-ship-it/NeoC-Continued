@@ -430,6 +430,41 @@ V Shader::root_uav_handle(u8 slot) {
   return h;
 }
 
+V Shader::promoted_table_srv_handle(u8 reg, u32 props0, u32 props1) {
+  for (const auto& pv : promoted_srvs_t) {
+    if (pv.reg == reg) return pv.handle;
+  }
+  const V r = m.i32_const(u32{reg});
+  const std::array<V, 4> fields{r, r, m.i32_const(kPromotedTableSrvSpace), m.i8_const(0)};
+  const V bind = m.aggregate(t.bind, fields);
+  const V f = m.bool_const(false);
+  const usize block = entry;
+  V h = op(block, "createHandleFromBinding", Attr::ReadNone, t.handle, 217, {bind, r, f});
+  h = annotate(block, h, props0, props1);
+  const u8 shape = static_cast<u8>(props0 & 0xFFu);
+  if (shape == 11) flags |= flags::kRawBuffers;
+  promoted_srvs_t.push_back(PromotedView{reg, shape, props1, h});
+  return h;
+}
+
+V Shader::promoted_table_uav_handle(u8 reg, u32 props0, u32 props1) {
+  for (const auto& pv : promoted_uavs_u) {
+    if (pv.reg == reg) return pv.handle;
+  }
+  const V r = m.i32_const(u32{reg});
+  const std::array<V, 4> fields{r, r, m.i32_const(kPromotedTableSrvSpace), m.i8_const(1)};
+  const V bind = m.aggregate(t.bind, fields);
+  const V f = m.bool_const(false);
+  const usize block = entry;
+  V h = op(block, "createHandleFromBinding", Attr::ReadNone, t.handle, 217, {bind, r, f});
+  const u32 rov_bit = ordered_views ? 0x2000u : 0u;
+  h = annotate(block, h, props0 | rov_bit, props1);
+  const u8 shape = static_cast<u8>(props0 & 0xFFu);
+  if (shape == 11) flags |= flags::kRawBuffers;
+  promoted_uavs_u.push_back(PromotedView{reg, shape, props1, h});
+  return h;
+}
+
 V Shader::sampler_handle(usize block, u32 n) {
   const std::array<V, 4> fields{
       m.i32_const(n),
@@ -624,7 +659,7 @@ std::vector<u8> Shader::finish() {
     return m.md_value(c);
   };
   if (user_data > 0 || samplers > 0 || !root_cbvs.empty() || !table_cbvs.empty() ||
-      !root_srvs.empty() || !root_uavs.empty()) {
+      !root_srvs.empty() || !root_uavs.empty() || !promoted_srvs_t.empty() || !promoted_uavs_u.empty()) {
     const Md empty = m.md_str("");
     std::optional<Md> cbvs;
     Ops cbv_list;
@@ -664,7 +699,7 @@ std::vector<u8> Shader::finish() {
     }
     if (!cbv_list.empty()) cbvs = m.md_node(std::move(cbv_list));
     std::optional<Md> srvs;
-    if (!root_srvs.empty()) {
+    if (!root_srvs.empty() || !promoted_srvs_t.empty()) {
       const Ty ty = m.named_struct("struct.ByteAddressBuffer", {t.i32});
       const Ty p = m.ptr(ty);
       const V raw_undef = m.undef(p);
@@ -687,7 +722,7 @@ std::vector<u8> Shader::finish() {
           extra = m.md_node(std::move(extra_ops));
         }
         Ops ops{
-            i32c(static_cast<u32>(n)),
+            i32c(static_cast<u32>(list.size())),
             m.md_value(u),
             empty,
             i32c(kRootCbvSpace),
@@ -700,15 +735,46 @@ std::vector<u8> Shader::finish() {
         list.emplace_back(m.md_node(std::move(ops)));
         bindings.push_back(Binding{4, kRootCbvSpace, u32{slot}, shape});
       }
+      if (!promoted_srvs_t.empty()) {
+        const Ty tex_f32 = m.ptr(m.named_struct("struct.PromotedSrvF32", {t.f32}));
+        const Ty tex_i32 = m.ptr(m.named_struct("struct.PromotedSrvI32", {t.i32}));
+        const V undef_f32 = m.undef(tex_f32);
+        const V undef_i32 = m.undef(tex_i32);
+        for (const PromotedView& pv : promoted_srvs_t) {
+          const u32 elem = pv.props1 & 0xFFu;
+          const bool raw = pv.shape == 11;
+          const V u = raw ? raw_undef : (elem == 9 ? undef_f32 : undef_i32);
+          std::optional<Md> extra;
+          if (!raw) {
+            Ops extra_ops{i32c(0), i32c(elem ? elem : 9u)};
+            extra = m.md_node(std::move(extra_ops));
+          }
+          Ops ops{
+              i32c(static_cast<u32>(list.size())),
+              m.md_value(u),
+              empty,
+              i32c(kPromotedTableSrvSpace),
+              i32c(u32{pv.reg}),
+              i32c(1),
+              i32c(u32{pv.shape}),
+              i32c(0),
+              extra,
+          };
+          list.emplace_back(m.md_node(std::move(ops)));
+          bindings.push_back(Binding{raw ? 4u : 3u, kPromotedTableSrvSpace, u32{pv.reg}, u32{pv.shape}});
+        }
+      }
       srvs = m.md_node(std::move(list));
     }
     std::optional<Md> uavs;
-    if (!root_uavs.empty()) {
+    if (!root_uavs.empty() || !promoted_uavs_u.empty()) {
       const Ty ty = m.named_struct("struct.RWByteAddressBuffer", {t.i32});
       const Ty p = m.ptr(ty);
       const V u = m.undef(p);
       const V no_value = m.bool_const(false);
       const Md no = m.md_value(no_value);
+      const V rov_value = m.bool_const(ordered_views);
+      const Md rov_md = m.md_value(rov_value);
       Ops list;
       const auto uav_slots = root_uavs;
       for (usize n = 0; n < uav_slots.size(); ++n) {
@@ -717,7 +783,7 @@ std::vector<u8> Shader::finish() {
         // buffer), globally coherent, counter, rasterizer ordered, no extra
         // properties.
         Ops ops{
-            i32c(static_cast<u32>(n)),
+            i32c(static_cast<u32>(list.size())),
             m.md_value(u),
             empty,
             i32c(kRootCbvSpace),
@@ -731,6 +797,37 @@ std::vector<u8> Shader::finish() {
         };
         list.emplace_back(m.md_node(std::move(ops)));
         bindings.push_back(Binding{7, kRootCbvSpace, u32{slot}, 11});
+      }
+      if (!promoted_uavs_u.empty()) {
+        const Ty uav_f32 = m.ptr(m.named_struct("struct.PromotedUavF32", {t.f32}));
+        const Ty uav_i32 = m.ptr(m.named_struct("struct.PromotedUavI32", {t.i32}));
+        const V undef_f32 = m.undef(uav_f32);
+        const V undef_i32 = m.undef(uav_i32);
+        for (const PromotedView& pv : promoted_uavs_u) {
+          const u32 elem = pv.props1 & 0xFFu;
+          const bool raw = pv.shape == 11;
+          const V uv = raw ? u : (elem == 9 ? undef_f32 : undef_i32);
+          std::optional<Md> extra;
+          if (!raw) {
+            Ops extra_ops{i32c(0), i32c(elem ? elem : 9u)};
+            extra = m.md_node(std::move(extra_ops));
+          }
+          Ops ops{
+              i32c(static_cast<u32>(list.size())),
+              m.md_value(uv),
+              empty,
+              i32c(kPromotedTableSrvSpace),
+              i32c(u32{pv.reg}),
+              i32c(1),
+              i32c(u32{pv.shape}),
+              no,
+              no,
+              rov_md,
+              extra,
+          };
+          list.emplace_back(m.md_node(std::move(ops)));
+          bindings.push_back(Binding{raw ? 7u : 6u, kPromotedTableSrvSpace, u32{pv.reg}, u32{pv.shape}});
+        }
       }
       uavs = m.md_node(std::move(list));
     }

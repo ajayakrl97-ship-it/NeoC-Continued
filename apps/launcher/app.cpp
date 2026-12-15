@@ -279,15 +279,6 @@ void page_this_pc(Build& b, const State& s) {
   option_row(b, s, "hold_priority", "Startup compile priority",
              "normal: full CPU priority while compiling shaders at the startup menu (drops to below-normal in gameplay).",
              Kind::Segments);
-  b.group("NeoC features");
-  if (s.flavor != Flavor::Amd) {
-    option_row(b, s, "frame_warp", "Reflex 2 Frame Warp",
-               "Pure-rotation NVIDIA Reflex 2 late warp for lower camera latency. Off by default.", Kind::Segments);
-  }
-  option_row(b, s, "dynamic_weather", "Dynamic Weather",
-             "NeoC native dynamic weather engine (12 weather types; Ctrl+PgUp next, Ctrl+PgDn storm, Ctrl+Home spell, "
-             "Ctrl+End toggle).",
-             Kind::Segments);
   b.dim("Changes are written to options.ini at once (previous file kept as options.ini.bak).");
 }
 

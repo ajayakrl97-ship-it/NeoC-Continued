@@ -135,6 +135,7 @@ void State::tables_done() {
   dynamic.clear();
   held.clear();
   root_uav_slots.clear();
+  promoted_null_slots.clear();
   // The lists name the slots given back: built again at their next bind
   // (the tables stay described).
   for (auto& slots : table_slots)
@@ -226,16 +227,20 @@ std::optional<Constants> on_card(const HostList* list, const ShadowRef& shadow, 
   // The first copies in each 64 KiB of title memory, named: what the title
   // keeps there says what would let the view be bound.
   {
-    static std::mutex named_mu;
-    static std::vector<u64> named;
-    const std::lock_guard lock(named_mu);
-    if (named.size() < 32 && std::ranges::find(named, address >> 16) == named.end()) {
-      named.push_back(address >> 16);
-      const auto [start, len] = shadow->span();
-      log_text(Level::Debug, kModule,
-               std::format("constant view: copied on the card ({}): title {:#x}, {} bytes, {:#x} bytes into the "
-                           "copy of {:#x}+{:#x}",
-                           reason, address, size, address - start, start, len));
+    static std::atomic<bool> named_full{false};
+    if (!named_full.load(std::memory_order_relaxed)) {
+      static std::mutex named_mu;
+      static std::vector<u64> named;
+      const std::lock_guard lock(named_mu);
+      if (named.size() < 32 && std::ranges::find(named, address >> 16) == named.end()) {
+        named.push_back(address >> 16);
+        if (named.size() >= 32) named_full.store(true, std::memory_order_relaxed);
+        const auto [start, len] = shadow->span();
+        log_text(Level::Debug, kModule,
+                 std::format("constant view: copied on the card ({}): title {:#x}, {} bytes, {:#x} bytes into the "
+                             "copy of {:#x}+{:#x}",
+                             reason, address, size, address - start, start, len));
+      }
     }
   }
   const auto& h = draw_hooks();

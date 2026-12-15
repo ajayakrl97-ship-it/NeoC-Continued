@@ -212,6 +212,7 @@ Emitted emit_program(const Container& c, const NativeProgram& native, const ir::
       .outputs = std::move(outputs),
       .prims = std::move(prims),
       .mesh_stride = mesh_stride,
+      .program_hash = by_hash::hash(c),
   };
   auto lowered = shader::with_rt_temporal_cap(by_hash::rt_temporal_blend_cap(c), [&] {
     return lower::with_idle_lds_reads(by_hash::idle_lds_reads(c), [&] { return lower::lower(parts); });
@@ -235,6 +236,8 @@ Emitted emit_program(const Container& c, const NativeProgram& native, const ir::
   shader.table_cbvs = std::move(l.table_cbvs);
   shader.root_srvs = std::move(l.root_srvs);
   shader.root_uavs = std::move(l.root_uavs);
+  shader.promoted_table_srvs = std::move(l.promoted_table_srvs);
+  shader.promoted_table_uavs = std::move(l.promoted_table_uavs);
   shader.root_indexed_views = res.root_indexed_views;
   shader.half_views = std::move(l.half_views);
   shader.half_accesses = l.half_accesses;

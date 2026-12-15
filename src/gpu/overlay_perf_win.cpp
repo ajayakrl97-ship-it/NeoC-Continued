@@ -2063,13 +2063,7 @@ void show_menu(MenuView view) {
   show_painted(std::move(fn));
 }
 
-namespace {
-std::atomic<bool> g_pipeline_top_active{false};
-std::atomic<u64> g_weather_toast_gen{0};
-}  // namespace
-
 void show_pipeline_progress(std::string_view title, u64 made, u64 of, bool holding) {
-  g_pipeline_top_active.store(true, std::memory_order_release);
   auto held_title = std::make_shared<std::string>(title);
   auto fn = std::make_shared<const std::function<std::optional<Painted>(u32, u32)>>(
       [held_title = std::move(held_title), made, of, holding](u32 w, u32 h) {
@@ -2078,49 +2072,6 @@ void show_pipeline_progress(std::string_view title, u64 made, u64 of, bool holdi
   show_painted_at_top(std::move(fn));
 }
 
-void hide_pipeline_progress() {
-  g_pipeline_top_active.store(false, std::memory_order_release);
-  hide_top();
-}
-
-void show_weather_toast(std::string_view title, std::string_view detail) {
-  // Never collide with the compiling-pipelines top card.
-  if (g_pipeline_top_active.load(std::memory_order_acquire)) return;
-  const u64 gen = g_weather_toast_gen.fetch_add(1, std::memory_order_acq_rel) + 1;
-  auto t = std::make_shared<std::string>(title);
-  auto d = std::make_shared<std::string>(detail);
-  auto fn = std::make_shared<const std::function<std::optional<Painted>(u32, u32)>>(
-      [t = std::move(t), d = std::move(d)](u32 width, u32 height) -> std::optional<Painted> {
-        if (width < 320 || height < 200) return std::nullopt;
-        const f32 k = perf::detail::small_scale(height) * panels::scale();
-        const auto px = [k](f32 v) { return v * k; };
-        constexpr f32 kW = 280.0f;
-        constexpr f32 kH = 48.0f;
-        const u32 cw = static_cast<u32>(std::ceil(px(kW))) + 2;
-        const u32 ch = static_cast<u32>(std::ceil(px(kH))) + 2;
-        if (cw > width || ch > height) return std::nullopt;
-        perf::Painting c(cw, ch);
-        c.k = k;
-        c.face = perf::Face::Ui;
-        c.round_rect(0.0f, 0.0f, px(kW), px(kH), px(11.0f), {12, 15, 20}, 0.90f);
-        c.round_border(0.0f, 0.0f, px(kW), px(kH), px(11.0f), {255, 255, 255}, 0.08f);
-        c.round_rect(px(13.0f), px(19.0f), px(8.0f), px(8.0f), px(4.0f), {61, 214, 198}, 1.0f);
-        c.text(px(28.0f), px(8.0f), px(11.5f), 600, {231, 234, 240}, 1.0f, *t, true);
-        c.text(px(28.0f), px(25.0f), px(10.0f), 400, {154, 166, 180}, 1.0f, *d, true);
-        Painted out;
-        out.width = cw;
-        out.height = ch;
-        out.pixels = perf::detail::straight(c.px);
-        return out;
-      });
-  show_painted_at_top(std::move(fn));
-  std::thread([gen] {
-    std::this_thread::sleep_for(std::chrono::milliseconds(2500));
-    if (g_weather_toast_gen.load(std::memory_order_acquire) == gen &&
-        !g_pipeline_top_active.load(std::memory_order_acquire)) {
-      hide_top();
-    }
-  }).detach();
-}
+void hide_pipeline_progress() { hide_top(); }
 
 }  // namespace larp::gpu::overlay

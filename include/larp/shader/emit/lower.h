@@ -39,6 +39,8 @@ struct Lowered {
   std::vector<resource::TableCbv> table_cbvs;
   std::vector<u8> root_srvs;
   std::vector<u8> root_uavs;
+  std::vector<std::tuple<u8, u8, u32, u8>> promoted_table_srvs;
+  std::vector<std::tuple<u8, u8, u32, u8>> promoted_table_uavs;
   // See HostShader::half_views.
   std::vector<std::pair<u8, u32>> half_views;
   // See HostShader::half_accesses.
@@ -66,6 +68,8 @@ struct Parts {
   std::vector<container::SigElement> prims;
   // Mesh: what the group id arrives multiplied by.
   u32 mesh_stride = 0;
+  // First 8 bytes of the container's BLAKE3 hash (by_hash::hash(c)).
+  u64 program_hash = 0;
   TranslationOptions options = translation_options();
 };
 

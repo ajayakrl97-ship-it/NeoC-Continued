@@ -50,10 +50,6 @@ std::vector<OptionKey> option_keys(Flavor flavor) {
   keys.push_back({"preload_threads", flavor == Flavor::Nvidia ? "high" : "auto", {"max", "high", "auto"},
                   "preload_threads is max, high or auto"});
   keys.push_back({"hold_priority", "normal", {"normal", "below"}, "hold_priority is normal or below"});
-  if (!amd) {
-    keys.push_back({"frame_warp", "off", {"off", "on"}, "frame_warp is off or on"});
-  }
-  keys.push_back({"dynamic_weather", "on", {"on", "off"}, "dynamic_weather is on or off"});
   if (amd)
     keys.push_back({"frame_rate", "60", {"30", "40", "60", "120", "240"}, "frame_rate is 30, 40, 60, 120 or 240"});
   else
@@ -313,8 +309,6 @@ LaunchPlan plan_launch(const LaunchRequest& request) {
   neo_rr_env(request.root, env);
 
   // NeoC launcher toggles: apply after neo-rr.env so the Play page controls take effect cleanly.
-  if (request.flavor != Flavor::Amd && value("frame_warp") == "on") env[L"LARP_FRAME_WARP"] = L"1";
-  if (value("dynamic_weather") == "off") env[L"LARP_VARIABLE_WEATHER"] = L"0";
   if (value("hold_priority") == "normal") env[L"LARP_PIPELINE_HOLD_PRIORITY"] = L"1";
   else if (value("hold_priority") == "below") env[L"LARP_PIPELINE_HOLD_PRIORITY"] = L"0";
   if (value("preload_threads") == "max") env[L"LARP_PRELOAD_THREADS"] = L"max";

@@ -498,6 +498,7 @@ struct HostListCalls {
   void (*set_marker)(ID3D12GraphicsCommandList* list, u32 metadata, const u16* text, u32 bytes) = nullptr;
   void (*begin_event)(ID3D12GraphicsCommandList* list, u32 metadata, const u16* text, u32 bytes) = nullptr;
   void (*uav_barrier)(ID3D12GraphicsCommandList* list) = nullptr;
+  void (*uav_barrier_resources)(ID3D12GraphicsCommandList* list, std::span<ID3D12Resource* const> resources) = nullptr;
   void (*copy_buffer_region)(ID3D12GraphicsCommandList* list, ID3D12Resource* to, u64 to_at, ID3D12Resource* from,
                              u64 from_at, u64 bytes) = nullptr;
   void (*release_list)(ID3D12GraphicsCommandList* list) = nullptr;

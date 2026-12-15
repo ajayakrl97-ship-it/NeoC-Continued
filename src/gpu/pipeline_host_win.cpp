@@ -38,6 +38,12 @@ usize root_dwords(const HostShader& t, bool (*positions)(u8)) {
   usize total = t.user_data_dwords() + 2 * (t.root_cbvs.size() + t.table_cbvs.size());
   for (u8 slot : t.root_srvs) total += slot == kSlotTables ? 1u : 2u;
   for (u8 slot : t.root_uavs) total += tabled_uav(slot, positions) ? 1u : 2u;
+  const usize bundled = (t.promoted_bundle >= 2 && t.promoted_bundle <= t.promoted_table_srvs.size())
+                            ? usize{t.promoted_bundle}
+                            : usize{0};
+  total += (t.promoted_table_srvs.size() - bundled) + (bundled > 0 ? 1u : 0u);
+  total += t.promoted_samplers.size();
+  if (!t.promoted_table_uavs.empty()) total += 1u;
   return total;
 }
 
@@ -60,6 +66,10 @@ Plan Plan::of(const Translated& t) {
       slots.push_back(u.slot);
   for (const shader::UsedResource& u : plan.table_used) slots.push_back(u.slot);
   for (const auto& v : host.table_cbvs) slots.push_back(v.slot);
+  for (const auto& [b_reg, tslot, entry] : host.promoted_cbvs) slots.push_back(tslot);
+  for (const auto& [t_reg, tslot, entry, mb] : host.promoted_srvs) slots.push_back(tslot);
+  for (const auto& [t_reg, tslot, entry, sh] : host.promoted_table_srvs) slots.push_back(tslot);
+  for (const auto& [u_reg, tslot, entry, sh] : host.promoted_table_uavs) slots.push_back(tslot);
   std::ranges::sort(slots);
   slots.erase(std::unique(slots.begin(), slots.end()), slots.end());
   for (const u8 slot : slots) {
@@ -95,7 +105,9 @@ Plan Plan::of(const Translated& t) {
     plan.tables.push_back(std::move(table));
   }
   const auto reads = [&](u8 slot) { return std::ranges::find(host.root_srvs, slot) != host.root_srvs.end(); };
-  plan.lists = reads(kSlotTables) || !host.table_cbvs.empty() || host.direct_words();
+  plan.lists = reads(kSlotTables) || !host.table_cbvs.empty() || host.direct_words() ||
+               !host.promoted_cbvs.empty() || !host.promoted_srvs.empty() ||
+               !host.promoted_table_srvs.empty() || !host.promoted_table_uavs.empty();
   plan.memory = reads(kSlotMemory);
   plan.structures = std::ranges::any_of(host.root_srvs, is_rtas_slot);
   return plan;
@@ -517,7 +529,10 @@ std::unique_ptr<HostPipeline> HostPipeline::make(std::span<const std::shared_ptr
   for (Stage& stage : selected) {
     if (cost() <= 64) break;
     const auto& current = stage.translated();
-    if (!current.host.direct_words()) continue;
+    const bool has_promoted = !current.host.promoted_cbvs.empty() || !current.host.promoted_srvs.empty() ||
+                              !current.host.promoted_table_srvs.empty() || !current.host.promoted_table_uavs.empty() ||
+                              !current.host.promoted_samplers.empty();
+    if (!current.host.direct_words() && !has_promoted) continue;
     const auto emit = stage.quad ? translator.translate_quad_masked : translator.translate;
     if (!emit) return nullptr;
     auto host = shader::emit::with_table_cbv_limit(0, [&] { return emit(stage.shader->container()); });
@@ -613,7 +628,166 @@ std::unique_ptr<HostPipeline> HostPipeline::make(std::span<const std::shared_ptr
           p.ParameterType = views.kind;
           p.Descriptor = {slot, kRootCbvSpace, D3D12_ROOT_DESCRIPTOR_FLAG_DATA_VOLATILE};
         }
-        views.placed->emplace_back(slot, static_cast<u32>(params.size()));
+        const u32 param_idx = static_cast<u32>(params.size());
+        bool matched_promoted = false;
+        if (views.kind == D3D12_ROOT_PARAMETER_TYPE_CBV && slot >= kPromotedCbvBase) {
+          for (const auto& [b_reg, tslot, entry] : t.promoted_cbvs) {
+            if (b_reg == slot) {
+              stage.promoted_cbvs.emplace_back(tslot, entry, param_idx);
+              matched_promoted = true;
+              break;
+            }
+          }
+        } else if (views.kind == D3D12_ROOT_PARAMETER_TYPE_SRV && slot >= kPromotedSrvBase && !is_rtas_slot(slot)) {
+          for (const auto& [t_reg, tslot, entry, max_bytes] : t.promoted_srvs) {
+            if (t_reg == slot) {
+              stage.promoted_srvs.emplace_back(static_cast<u8>(slot - kPromotedSrvBase), tslot, entry, max_bytes,
+                                               param_idx);
+              matched_promoted = true;
+              break;
+            }
+          }
+        }
+        if (!matched_promoted) views.placed->emplace_back(slot, param_idx);
+        params.push_back(p);
+      }
+    }
+    // VODKA v0.7.2/v0.7.3 promoted 1-DWORD descriptor-table SRVs (space2).
+    {
+      const usize n_tsrv = t.promoted_table_srvs.size();
+      const usize bundled = (t.promoted_bundle >= 2 && t.promoted_bundle <= n_tsrv) ? usize{t.promoted_bundle} : 0u;
+      const usize indiv = n_tsrv - bundled;
+      for (usize k = 0; k < indiv; ++k) {
+        const auto [t_reg, tslot, entry, encoded_shape] = t.promoted_table_srvs[k];
+        const u8 base_shape = encoded_shape & 0x3Fu;
+        auto range = std::make_unique<D3D12_DESCRIPTOR_RANGE1>();
+        range->RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
+        range->NumDescriptors = 1;
+        range->BaseShaderRegister = t_reg;
+        range->RegisterSpace = kPromotedTableSrvSpace;
+        range->Flags = D3D12_DESCRIPTOR_RANGE_FLAG_DESCRIPTORS_VOLATILE | D3D12_DESCRIPTOR_RANGE_FLAG_DATA_VOLATILE;
+        range->OffsetInDescriptorsFromTableStart = 0;
+        const u8 shift_idx = (base_shape == 11 && t_reg < 16) ? static_cast<u8>(15u - t_reg) : u8{0xFF};
+        stage.promoted_table_srvs.emplace_back(shift_idx, tslot, entry, encoded_shape,
+                                               static_cast<u32>(params.size()));
+        D3D12_ROOT_PARAMETER1 p{};
+        p.ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+        p.DescriptorTable = {1, range.get()};
+        p.ShaderVisibility = source.visibility;
+        ranges.push_back(std::move(range));
+        params.push_back(p);
+      }
+      if (bundled >= 2) {
+        u8 first_t = 255, last_t = 0;
+        bool has_buf = false;
+        for (usize k = indiv; k < n_tsrv; ++k) {
+          const auto [t_reg, tslot, entry, encoded_shape] = t.promoted_table_srvs[k];
+          first_t = std::min(first_t, t_reg);
+          last_t = std::max(last_t, t_reg);
+          const u8 base_shape = encoded_shape & 0x3Fu;
+          if (base_shape == 10 || base_shape == 11) has_buf = true;
+        }
+        const u8 count = static_cast<u8>(last_t - first_t + 1);
+        auto range = std::make_unique<D3D12_DESCRIPTOR_RANGE1>();
+        range->RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
+        range->NumDescriptors = count;
+        range->BaseShaderRegister = first_t;
+        range->RegisterSpace = kPromotedTableSrvSpace;
+        range->Flags = has_buf ? (D3D12_DESCRIPTOR_RANGE_FLAG_DATA_VOLATILE |
+                                  D3D12_DESCRIPTOR_RANGE_FLAG_DESCRIPTORS_STATIC_KEEPING_BUFFER_BOUNDS_CHECKS)
+                               : D3D12_DESCRIPTOR_RANGE_FLAG_DATA_VOLATILE;
+        range->OffsetInDescriptorsFromTableStart = 0;
+        BundlePlan bp;
+        bp.param = static_cast<u32>(params.size());
+        bp.count = count;
+        for (usize k = indiv; k < n_tsrv; ++k) {
+          const auto [t_reg, tslot, entry, encoded_shape] = t.promoted_table_srvs[k];
+          const u8 base_shape = encoded_shape & 0x3Fu;
+          const u8 shift_idx = (base_shape == 11 && t_reg < 16) ? static_cast<u8>(15u - t_reg) : u8{0xFF};
+          bp.entries.emplace_back(static_cast<u8>(t_reg - first_t), shift_idx, tslot, entry, encoded_shape);
+        }
+        stage.promoted_bundle = std::move(bp);
+        D3D12_ROOT_PARAMETER1 p{};
+        p.ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+        p.DescriptorTable = {1, range.get()};
+        p.ShaderVisibility = source.visibility;
+        ranges.push_back(std::move(range));
+        params.push_back(p);
+      }
+      // Promoted sampler tables (space2).
+      for (const auto& [first_s, tslot, first_entry, count] : t.promoted_samplers) {
+        auto range = std::make_unique<D3D12_DESCRIPTOR_RANGE1>();
+        range->RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SAMPLER;
+        range->NumDescriptors = count;
+        range->BaseShaderRegister = first_s;
+        range->RegisterSpace = kPromotedTableSrvSpace;
+        range->Flags = D3D12_DESCRIPTOR_RANGE_FLAG_NONE;
+        range->OffsetInDescriptorsFromTableStart = 0;
+        stage.promoted_samplers.emplace_back(tslot, first_entry, count, static_cast<u32>(params.size()));
+        D3D12_ROOT_PARAMETER1 p{};
+        p.ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+        p.DescriptorTable = {1, range.get()};
+        p.ShaderVisibility = source.visibility;
+        ranges.push_back(std::move(range));
+        params.push_back(p);
+      }
+      // Promoted table UAVs (space2: single entry or bundled table).
+      if (t.promoted_table_uavs.size() == 1) {
+        const auto [u_reg, tslot, entry, encoded_shape] = t.promoted_table_uavs[0];
+        const u8 base_shape = encoded_shape & 0x3Fu;
+        auto range = std::make_unique<D3D12_DESCRIPTOR_RANGE1>();
+        range->RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_UAV;
+        range->NumDescriptors = 1;
+        range->BaseShaderRegister = u_reg;
+        range->RegisterSpace = kPromotedTableSrvSpace;
+        range->Flags = D3D12_DESCRIPTOR_RANGE_FLAG_DESCRIPTORS_VOLATILE | D3D12_DESCRIPTOR_RANGE_FLAG_DATA_VOLATILE;
+        range->OffsetInDescriptorsFromTableStart = 0;
+        const u8 shift_idx = (base_shape == 11 && u32{t.raw_uav_shift_base} + u_reg < 16)
+                                 ? static_cast<u8>(15u - t.raw_uav_shift_base - u_reg)
+                                 : u8{0xFF};
+        stage.promoted_table_uavs.emplace_back(shift_idx, tslot, entry, encoded_shape,
+                                               static_cast<u32>(params.size()));
+        D3D12_ROOT_PARAMETER1 p{};
+        p.ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+        p.DescriptorTable = {1, range.get()};
+        p.ShaderVisibility = source.visibility;
+        ranges.push_back(std::move(range));
+        params.push_back(p);
+      } else if (t.promoted_table_uavs.size() >= 2) {
+        u8 first_u = 255, last_u = 0;
+        bool has_buf = false;
+        for (const auto& [u_reg, tslot, entry, encoded_shape] : t.promoted_table_uavs) {
+          first_u = std::min(first_u, u_reg);
+          last_u = std::max(last_u, u_reg);
+          const u8 base_shape = encoded_shape & 0x3Fu;
+          if (base_shape == 10 || base_shape == 11) has_buf = true;
+        }
+        const u8 count = static_cast<u8>(last_u - first_u + 1);
+        auto range = std::make_unique<D3D12_DESCRIPTOR_RANGE1>();
+        range->RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_UAV;
+        range->NumDescriptors = count;
+        range->BaseShaderRegister = first_u;
+        range->RegisterSpace = kPromotedTableSrvSpace;
+        range->Flags = has_buf ? (D3D12_DESCRIPTOR_RANGE_FLAG_DATA_VOLATILE |
+                                  D3D12_DESCRIPTOR_RANGE_FLAG_DESCRIPTORS_STATIC_KEEPING_BUFFER_BOUNDS_CHECKS)
+                               : D3D12_DESCRIPTOR_RANGE_FLAG_DATA_VOLATILE;
+        range->OffsetInDescriptorsFromTableStart = 0;
+        BundlePlan bp;
+        bp.param = static_cast<u32>(params.size());
+        bp.count = count;
+        for (const auto& [u_reg, tslot, entry, encoded_shape] : t.promoted_table_uavs) {
+          const u8 base_shape = encoded_shape & 0x3Fu;
+          const u8 shift_idx = (base_shape == 11 && u32{t.raw_uav_shift_base} + u_reg < 16)
+                                   ? static_cast<u8>(15u - t.raw_uav_shift_base - u_reg)
+                                   : u8{0xFF};
+          bp.entries.emplace_back(static_cast<u8>(u_reg - first_u), shift_idx, tslot, entry, encoded_shape);
+        }
+        stage.promoted_uav_bundle = std::move(bp);
+        D3D12_ROOT_PARAMETER1 p{};
+        p.ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+        p.DescriptorTable = {1, range.get()};
+        p.ShaderVisibility = source.visibility;
+        ranges.push_back(std::move(range));
         params.push_back(p);
       }
     }

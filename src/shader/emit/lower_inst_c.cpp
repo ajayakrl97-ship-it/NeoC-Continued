@@ -173,6 +173,47 @@ V Lower::handle(resource::Site site, const resource::Source& src, bool sampler, 
       if (const auto h = handles_.find(key); h != handles_.end()) {
         return h->second;
       }
+      // VODKA v0.7.3 promoted 1-DWORD descriptor-table texture & typed-buffer SRVs/UAVs (space2).
+      if (!sampler && !contains(x_.res.waterfall.loads, src.load)) {
+        const u8 shape = static_cast<u8>(props.first & 0xFFu);
+        const bool is_uav = (props.first & 0x1000u) != 0;
+        if ((shape >= 1 && shape <= 8) || shape == 10) {
+          if (const auto found = scalar_.find(src.load); found != scalar_.end()) {
+            const resource::Address& a = found->second;
+            if (!a.dynamic && a.param < x_.native.layout.size() &&
+                x_.native.layout[a.param].root == RootType::Table) {
+              const u32 byte = a.offset + 4u * src.first;
+              if (byte % 32 == 0 && byte < 32u * 16384u) {
+                const u8 tslot = x_.native.layout[a.param].slot;
+                const u32 entry = byte / 32u;
+                const std::pair<u8, u32> place{tslot, entry};
+                const auto& cands = is_uav ? promoted_uav_candidates_ : promoted_srv_candidates_;
+                if (cands.contains(place)) {
+                  auto& assigned = is_uav ? promoted_uav_assigned_ : promoted_srv_assigned_;
+                  auto& list = is_uav ? promoted_table_uavs_ : promoted_table_srvs_;
+                  std::optional<u8> reg;
+                  if (const auto it = assigned.find(place); it != assigned.end()) {
+                    if (it->second.second == props) reg = it->second.first;
+                  } else if (list.size() < 250) {
+                    const u8 r = static_cast<u8>(list.size());
+                    const u8 encoded = static_cast<u8>(shape | ((props.second & 0xFFu) == 5u ? 0x80u : 0u));
+                    list.emplace_back(r, tslot, entry, encoded);
+                    assigned.emplace(place, std::pair{r, props});
+                    reg = r;
+                  }
+                  if (reg) {
+                    slot_entries_.insert(place);
+                    const V h = is_uav ? s_.promoted_table_uav_handle(*reg, props.first, props.second)
+                                       : s_.promoted_table_srv_handle(*reg, props.first, props.second);
+                    handles_[key] = h;
+                    return h;
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
       V index = heap_index(src.load, src.first, sampler);
       index = listed(src, index, sampler, props);
       // A waterfall loop's load at the first lane's offset reads

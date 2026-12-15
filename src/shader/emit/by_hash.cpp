@@ -430,6 +430,20 @@ std::array<u8, 32> rules_digest(const NativeProgram* program, std::optional<u64>
     tag(34);
     any = true;
   }
+  // Wave V3B-2 (VODKA v0.7.3): opt-in compiler promoted 1-DWORD descriptor-table SRVs/UAVs (tag 36).
+  {
+    static const bool promote_on = [] {
+      const char* v = std::getenv("LARP_PROMOTE_BINDINGS");
+      if (v == nullptr || v[0] == '\0') return false;
+      const std::string_view s{v};
+      return s == "1" || s == "on" || s == "true" || s == "ON" || s == "TRUE";
+    }();
+    if (promote_on) {
+      tag(36);
+      f.bool_(host_nvidia());
+      any = true;
+    }
+  }
   // Neo RR (rr/0318, rr/0328, rr/0352): reflection temporal-resolve history cap (tag 31).
   if (const auto cap = rt_temporal_blend_cap_of(h)) {
     tag(31);

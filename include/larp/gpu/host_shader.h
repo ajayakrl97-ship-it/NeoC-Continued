@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <array>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -65,6 +66,16 @@ struct HostShader {
   // as a view's heap slot alone; kEveryEntry: any entry of the table.
   std::vector<std::pair<u8, u32>> slot_views;
 
+  // VODKA v0.7.2/v0.7.3 promoted direct root-signature bindings:
+  std::vector<std::tuple<u8, u8, u32>> promoted_cbvs;
+  std::vector<std::tuple<u8, u8, u32, u32>> promoted_srvs;
+  std::vector<std::tuple<u8, u8, u32, u8>> promoted_table_srvs;
+  u8 promoted_bundle = 0;
+  std::vector<std::tuple<u8, u8, u32, u8>> promoted_samplers;
+  std::vector<std::tuple<u8, u8, u32, u8>> promoted_table_uavs;
+  u8 raw_uav_shift_base = 0;
+  bool packed_shifts = false;
+
   [[nodiscard]] bool direct_words() const noexcept {
     return std::ranges::any_of(user_data, [](const UserData& u) {
       return static_cast<u32>(u.root) == shader::resource::kUserTableWord;
@@ -88,6 +99,10 @@ inline constexpr u32 kEveryEntry = ~u32{0};
 inline constexpr u32 kUserDataSpace = 0;
 inline constexpr u32 kSamplerSpace = 0;
 inline constexpr u32 kRootCbvSpace = 1;
+inline constexpr u32 kPromotedTableSrvSpace = 2;
+inline constexpr u8 kPromotedCbvBase = 128;
+inline constexpr u8 kPromotedSrvBase = 128;
+inline constexpr u32 kUserPromotedSrvShifts = 0x112;
 // The root SRV of the table lists, of title memory by address, and the root
 // UAV of its fault notes.
 inline constexpr u8 kSlotTables = 252;

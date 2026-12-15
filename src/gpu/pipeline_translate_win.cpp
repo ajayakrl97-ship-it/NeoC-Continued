@@ -254,8 +254,9 @@ const Translated* Shader::translated() const {
     if (done && !stripped) {
       // Replacements target the original binding layout, including the
       // table SRV and host-word indices. Give them that exact interface.
-      if ((!done->host.table_cbvs.empty() || done->host.direct_words()) && hooks.replace_present &&
-          hooks.replace_present(hash, stage)) {
+      if ((!done->host.table_cbvs.empty() || done->host.direct_words() ||
+           !done->host.promoted_table_srvs.empty() || !done->host.promoted_table_uavs.empty()) &&
+          hooks.replace_present && hooks.replace_present(hash, stage)) {
         const auto raw = shader_cache::translator_hooks().translate;
         if (raw) {
           auto base = shader::emit::with_table_cbv_limit(0, [&] { return raw(container_); });

@@ -560,10 +560,11 @@ std::optional<Taken> take_carried(const Carried& c) noexcept {
 // The frame number a use is noted at.
 u64 now_frame() noexcept { return frame::current() + 1; }
 
-// A use at frame `now` noted in `used`: written only if it is another
-// frame's.
+// A use at frame `now` noted in `used`: monotonic max so an older thread never
+// overwrites a newer frame's touch timestamp (VODKA v0.7.3).
 void touch(std::atomic<u64>& used, u64 now) noexcept {
-  if (used.load(std::memory_order_relaxed) != now) used.store(now, std::memory_order_relaxed);
+  u64 cur = used.load(std::memory_order_relaxed);
+  while (cur < now && !used.compare_exchange_weak(cur, now, std::memory_order_relaxed, std::memory_order_relaxed)) {}
 }
 
 // Whether kept view `k` is the one an entry whose key is `key` answers with
@@ -586,10 +587,11 @@ const KeptView* kept_answering(const Entry& e, u64 key, u32 generation, std::opt
 // its place first, then the key, so a bind that reads the key finds the
 // place. The view it replaces, if any: it answers no more once this returns,
 // and the caller retires it.
-std::shared_ptr<KeptView> put_kept(Entry& e, const std::shared_ptr<KeptView>& kept, u64 fresh, u64 now) {
+std::shared_ptr<KeptView> put_kept(Entry& e, const std::shared_ptr<KeptView>& kept, u64 fresh, u64) {
   std::shared_ptr<KeptView> old = std::exchange(e.kept, kept);
   e.view.store(kept.get(), std::memory_order_release);
-  e.used.store(now, std::memory_order_relaxed);
+  // Sample under the entry lock just before exposing the new view (VODKA v0.7.3).
+  e.used.store(now_frame(), std::memory_order_relaxed);
   const u64 was = e.key.exchange(fresh, std::memory_order_acq_rel);
   if (was != 0 && was != fresh) moved_now();
   return old;

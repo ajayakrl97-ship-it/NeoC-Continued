@@ -6,14 +6,17 @@
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
+#include <deque>
 #include <iterator>
 #include <map>
 #include <mutex>
 #include <string_view>
+#include <thread>
 #include <utility>
 #include <vector>
 
 #include "larp/core/log.h"
+#include "larp/gpu/cardmem.h"
 #include "larp/gpu/object.h"
 #include "larp/gpu/residency.h"
 
@@ -257,6 +260,57 @@ std::optional<Took> take(ID3D12Device* device, Kind kind, u64 len, const std::so
   return Took{std::move(heap), number, 0};
 }
 
+// VODKA v0.7.3: WDDM heap destruction can stall a render/submit thread for tens of ms.
+// Offload to a background reaper up to 256 MiB pending; bypass under VRAM pressure.
+constexpr u64 kMaxDeferredHeapBytes = u64{256} << 20;
+
+struct HeapReaper {
+  std::mutex lock;
+  std::condition_variable cv;
+  std::deque<std::pair<Heap, u64>> queue;
+  std::atomic<u64> pending{0};
+  bool started = false;
+
+  void retire(Heap heap, u64 bytes) {
+    if (const auto f = cardmem::figures(); f && f->budget != 0 && f->used >= f->target()) {
+      return;  // Under VRAM pressure: release synchronously off-lock right away.
+    }
+    u64 cur = pending.load(std::memory_order_relaxed);
+    for (;;) {
+      if (cur + bytes > kMaxDeferredHeapBytes) return;
+      if (pending.compare_exchange_weak(cur, cur + bytes, std::memory_order_acq_rel, std::memory_order_relaxed)) break;
+    }
+    {
+      std::lock_guard guard(lock);
+      if (!started) {
+        started = true;
+        std::thread([this] {
+          SetThreadDescription(GetCurrentThread(), L"larp-heap-release");
+          for (;;) {
+            std::pair<Heap, u64> item;
+            {
+              std::unique_lock held(lock);
+              cv.wait(held, [&] { return !queue.empty(); });
+              item = std::move(queue.front());
+              queue.pop_front();
+            }
+            const u64 b = item.second;
+            item.first.heap = {};  // Release D3D12 heap outside lock.
+            pending.fetch_sub(b, std::memory_order_release);
+          }
+        }).detach();
+      }
+      queue.emplace_back(std::move(heap), bytes);
+    }
+    cv.notify_one();
+  }
+};
+
+HeapReaper& heap_reaper() {
+  static HeapReaper r;
+  return r;
+}
+
 // A piece free again: joined with the free pieces beside it. A heap it leaves
 // empty is released unless it is its kind's spare.
 void put_back(usize kind, usize heap, u64 at, u64 len) {
@@ -293,12 +347,13 @@ void put_back(usize kind, usize heap, u64 at, u64 len) {
       }
     }
   }
-  // Let go outside the lock: the host's release of the heap.
+  // Let go outside the lock: offload WDDM heap destruction to larp-heap-release (VODKA v0.7.3).
   if (released) {
     const Place place = kind == static_cast<usize>(Kind::Card) ? Place::Card : Place::Pc;
-    if (const auto f = g_heap_of_pieces_gone.load(std::memory_order_acquire)) f(place, block_bytes());
+    const u64 sz = block_bytes();
+    if (const auto f = g_heap_of_pieces_gone.load(std::memory_order_acquire)) f(place, sz);
     g_count[3].fetch_add(1, std::memory_order_relaxed);
-    released.reset();
+    heap_reaper().retire(std::move(*released), sz);
   }
 }
 

@@ -34,6 +34,7 @@
 
 #include "larp/gpu/draw.h"
 #include "larp/gpu/host_shader.h"
+#include "larp/shader/emit/shader.h"
 
 namespace larp::gpu::draw {
 
@@ -191,6 +192,16 @@ template <class A, class St, class P>
         return false;
       }
     }
+    // VODKA v0.7.2/v0.7.3 promoted direct root-signature bindings (must run before user_data so
+    // promoted_shifts is populated for kUserPromotedSrvShifts).
+    u32 promoted_shifts = 0;
+    if constexpr (requires { a.bind_promoted(st, list, stage, compute, made, promoted_shifts); }) {
+      if (!stage.promoted_cbvs.empty() || !stage.promoted_srvs.empty() || !stage.promoted_table_srvs.empty() ||
+          stage.promoted_bundle.has_value() || !stage.promoted_samplers.empty() ||
+          !stage.promoted_table_uavs.empty() || stage.promoted_uav_bundle.has_value()) {
+        if (!a.bind_promoted(st, list, stage, compute, made, promoted_shifts)) return false;
+      }
+    }
     if (stage.user_data) {
       const auto [param, dwords] = *stage.user_data;
       std::vector<u32> values = std::move(st.scratch.values);
@@ -198,6 +209,10 @@ template <class A, class St, class P>
       values.clear();
       values.resize(dwords, 0);
       for (const auto& u : t.host.user_data) {
+        if (static_cast<u32>(u.root) == shader::emit::shader::kUserPromotedSrvShifts) {
+          values[u.index] = promoted_shifts;
+          continue;
+        }
         if constexpr (requires { a.table_word(st, compute, u.slot, u.dword, made); }) {
           if (static_cast<u32>(u.root) == shader::resource::kUserTableWord) {
             values[u.index] = a.table_word(st, compute, u.slot, u.dword, made);

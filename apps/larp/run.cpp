@@ -62,7 +62,6 @@
 #include "larp/hle/modules/xmem.h"
 #include "larp/hle/mapmouse.h"
 #include "larp/hle/mousehook.h"
-#include "larp/hle/weather.h"
 #include "larp/hle/vehicle.h"
 #include "larp/hle/registry.h"
 #include "larp/hle/resolver.h"
@@ -532,9 +531,6 @@ int run(const RunArgs& args, const nvprofile::StartHeap& heap) {
     // direct camera is in).
     hle::mapmouse::install(base);
     hle::mousehook::install(base);
-    hle::weather::set_toast_hook(
-        [](std::string_view title, std::string_view detail) { gpu::overlay::show_weather_toast(title, detail); });
-    hle::weather::install(base);
     hle::vehicle::install(hash, base);
     title_hooks::render_phases(hash, base);
     title_hooks::render_phases_create(hash, base);
